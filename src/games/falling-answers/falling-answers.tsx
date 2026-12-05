@@ -3,6 +3,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { AnswerFeedback } from "@/components/play/answer-feedback";
+import {
+  AnswerContent,
+  answerClasses,
+  answerState,
+  type AnswerPhase,
+} from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
 import { DifficultyBadge } from "@/components/ui/badge";
 import { FALLING_DURATION_MS, FALLING_STAGGER_MS } from "@/lib/config/game";
@@ -85,6 +91,12 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
   }
 
   const revealed = phase.kind === "revealed" ? phase : null;
+  // The right answer only exists once the server revealed it; until then the tapped one waits.
+  const answerPhase: AnswerPhase = revealed
+    ? { revealed: { choice: revealed.choice, correctIndex: revealed.result.correctIndex } }
+    : phase.kind === "submitting"
+      ? { pendingChoice: phase.choice }
+      : { closed: !falling };
   const isLast = index + 1 >= questions.length;
   const playState = falling ? "running" : "paused";
   // Render in falling order so the reduced-motion static grid reads in that order too.
@@ -99,13 +111,15 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
           Question {index + 1}/{questions.length}
         </span>
         <DifficultyBadge difficulty={question.difficulty} />
-        <span className="font-semibold text-primary">{score} pts</span>
+        <span className="font-display text-xl font-semibold tabular-nums text-primary">
+          {score} pts
+        </span>
       </header>
 
       <div
         role="progressbar"
         aria-label="Temps restant"
-        className="h-3 w-full overflow-hidden rounded-full bg-muted"
+        className="h-3 w-full overflow-hidden bg-primary-soft"
       >
         <div
           key={`bar-${index}`}
@@ -119,28 +133,22 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
         />
       </div>
 
-      <h2 className="text-xl font-semibold leading-8">{question.prompt}</h2>
+      <h2 className="text-xl font-bold leading-8 sm:text-2xl sm:leading-9">{question.prompt}</h2>
 
       <div
         key={`area-${index}`}
-        className="relative h-[60dvh] overflow-hidden rounded-lg border-2 border-border bg-muted/40 motion-reduce:grid motion-reduce:h-auto motion-reduce:grid-cols-2 motion-reduce:gap-3 motion-reduce:p-3"
+        className="relative h-[60dvh] overflow-hidden rounded-md border border-border bg-muted motion-reduce:grid motion-reduce:h-auto motion-reduce:grid-cols-2 motion-reduce:gap-3 motion-reduce:p-3"
       >
         {renderOrder.map((i) => {
           const lane = lanes[i];
-          let tone = "border-border bg-card";
-          if (revealed) {
-            if (i === revealed.result.correctIndex) tone = "border-success bg-success/15";
-            else if (i === revealed.choice) tone = "border-danger bg-danger/15";
-          } else if (phase.kind === "late" || phase.kind === "error") {
-            tone = "border-border bg-card opacity-60";
-          }
+          const state = answerState(i, answerPhase);
           return (
             <button
               key={i}
               type="button"
               disabled={!falling}
               onClick={() => void choose(i)}
-              className={`falling-item absolute flex h-14 w-[calc(50%-0.75rem)] items-center justify-center rounded-full border-2 px-3 text-center text-base font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:static motion-reduce:h-auto motion-reduce:min-h-14 motion-reduce:w-auto motion-reduce:py-2 ${lane.column === 0 ? "left-2" : "right-2"} ${tone}`}
+              className={`falling-item absolute flex h-14 w-[calc(50%-0.75rem)] items-center gap-2 rounded-md border-2 px-2 text-left text-sm font-bold leading-tight transition-[background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default motion-reduce:static motion-reduce:h-auto motion-reduce:min-h-14 motion-reduce:w-auto motion-reduce:py-2 ${lane.column === 0 ? "left-2" : "right-2"} ${answerClasses(i, state)}`}
               style={
                 {
                   "--falling-duration": `${FALLING_DURATION_MS}ms`,
@@ -149,7 +157,9 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
                 } as CSSProperties
               }
             >
-              {question.choices[i]}
+              <AnswerContent index={i} state={state}>
+                {question.choices[i]}
+              </AnswerContent>
             </button>
           );
         })}
@@ -158,7 +168,7 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
       {revealed ? (
         <div className="flex flex-col gap-3">
           <p
-            className={`text-lg font-semibold ${revealed.result.correct ? "text-success" : "text-danger"}`}
+            className={`rounded-md px-4 py-3 text-lg font-bold ${revealed.result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}
           >
             {revealed.result.correct ? `Bravo ! +${revealed.result.points} pts` : "Raté, +0 pt"}
           </p>

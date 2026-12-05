@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Page } from "@/components/layout/page";
 import { CourseHome } from "@/components/play/course-home";
 import { listLessons } from "@/lib/lessons/service";
 import { getPublishedCourseByShareCode, listAvailableGameIds } from "@/lib/play/service";
@@ -11,11 +12,11 @@ import { getPublishedCourseByShareCode, listAvailableGameIds } from "@/lib/play/
  */
 export default function CoursePage({ params }: PageProps<"/c/[shareCode]">) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+    <Page>
       <Suspense fallback={<p className="text-muted-foreground">Chargement du cours…</p>}>
         <CourseContent params={params} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 

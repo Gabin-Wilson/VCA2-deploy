@@ -3,6 +3,13 @@
 import { useEffect, useId, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+
+/** Rank chip colours of the podium; other ranks sit on the muted surface. */
+const PODIUM: Record<number, string> = {
+  1: "bg-accent text-on-accent",
+  2: "bg-podium-silver text-on-accent",
+  3: "bg-podium-bronze text-on-accent",
+};
 import { GAME_IDS, type GameId } from "@/lib/config/game";
 import {
   GAME_LABELS,
@@ -119,11 +126,15 @@ export function LiveLeaderboard({
     <section aria-label="Classement" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {projected || gameId ? (
-          <h2 className={projected ? "text-3xl font-semibold" : "text-lg font-semibold"}>
+          <h2 className={`font-display font-semibold ${projected ? "text-3xl" : "text-lg"}`}>
             {title}
           </h2>
         ) : (
-          <div role="tablist" aria-label="Classements" className="flex flex-wrap gap-2">
+          <div
+            role="tablist"
+            aria-label="Classements"
+            className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 pb-1"
+          >
             {(["global", ...GAME_IDS] as Tab[]).map((id) => (
               <button
                 key={id}
@@ -131,10 +142,10 @@ export function LiveLeaderboard({
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+                className={`min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   tab === id
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground"
+                    ? "bg-primary text-on-primary"
+                    : "bg-muted text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {id === "global" ? GLOBAL_LABEL : GAME_LABELS[id]}
@@ -142,7 +153,12 @@ export function LiveLeaderboard({
             ))}
           </div>
         )}
-        {live ? <Badge tone="success">En direct</Badge> : null}
+        {live ? (
+          <Badge tone="danger">
+            <span className="size-2 rounded-full bg-current" aria-hidden="true" />
+            En direct
+          </Badge>
+        ) : null}
       </div>
 
       {status === "error" ? (
@@ -161,13 +177,22 @@ export function LiveLeaderboard({
               <li
                 key={entry.playerId}
                 aria-current={mine ? "true" : undefined}
-                className={`flex items-center gap-3 rounded-lg border px-3 ${
+                className={`flex items-center gap-3 rounded-md border px-3 ${
                   projected ? "py-3 text-2xl" : "py-2"
-                } ${mine ? "border-primary bg-primary/10 font-semibold" : "border-border bg-card"}`}
+                } ${mine ? "border-primary bg-primary-soft font-bold" : "border-border bg-card"}`}
               >
-                <span className="w-8 shrink-0 text-center font-mono font-bold">{entry.rank}</span>
-                <span className="min-w-0 flex-1 truncate">{entry.nickname}</span>
-                <span className="font-mono tabular-nums">{entry.points}</span>
+                <span
+                  className={`grid shrink-0 place-items-center rounded-full font-display font-bold tabular-nums ${
+                    projected ? "size-12" : "size-8"
+                  } ${PODIUM[entry.rank] ?? "bg-muted text-foreground"}`}
+                >
+                  {entry.rank}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {entry.nickname}
+                  {mine ? <span className="font-semibold text-primary-strong"> (toi)</span> : null}
+                </span>
+                <span className="font-display font-semibold tabular-nums">{entry.points}</span>
               </li>
             );
           })}

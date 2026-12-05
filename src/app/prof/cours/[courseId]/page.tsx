@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Page } from "@/components/layout/page";
 import { CourseAdmin } from "@/app/admin/[token]/course-admin";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
@@ -24,14 +25,17 @@ export const metadata: Metadata = {
  */
 export default function OwnerCoursePage({ params }: PageProps<"/prof/cours/[courseId]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
-      <Link href={TEACHER_HOME_PATH} className="text-muted-foreground underline">
-        Retour à mes cours
+    <Page>
+      <Link
+        href={TEACHER_HOME_PATH}
+        className="self-start text-sm font-bold text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      >
+        ← Mes cours
       </Link>
       <Suspense fallback={<p className="text-muted-foreground">Chargement du cours…</p>}>
         <OwnerCourseContent params={params} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
@@ -58,7 +62,7 @@ function LibrarySection({ course }: { course: CourseRow }) {
 
   return (
     <section aria-labelledby="library-title" className="flex flex-col gap-4">
-      <h2 id="library-title" className="text-xl font-semibold">
+      <h2 id="library-title" className="font-display text-xl font-semibold">
         Bibliothèque
       </h2>
       {isPublic ? (

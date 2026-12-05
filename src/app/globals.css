@@ -1,54 +1,141 @@
 @import "tailwindcss";
 
-/* Theme tokens: use them through Tailwind classes (bg-background, text-foreground, bg-primary...). */
+/* `dark-theme:` applies when the dark theme is active on the element or an ancestor. */
+@custom-variant dark-theme (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Theme tokens of the VCA2 design system (flat, palette at 65 % between the soft and the vivid
+ * versions). Use them through Tailwind classes (bg-background, text-foreground, bg-answer-b...).
+ * Each token holds its light and dark value; the theme follows the system preference, and
+ * `data-theme="dark"` or `data-theme="light"` on any element forces it for that subtree
+ * (the projected leaderboard is always dark). Reference: docs/design-system.md.
+ */
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --card: #ffffff;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --border: #d4d4d8;
-  --primary: #4338ca;
-  --primary-foreground: #ffffff;
-  --success: #15803d;
-  --warning: #b45309;
-  --danger: #b91c1c;
-  --danger-foreground: #ffffff;
+  color-scheme: light dark;
+}
+
+/*
+ * Tokens are declared on :root and again on every [data-theme] element. Tailwind compiles
+ * light-dark() into variables that are resolved where a token is declared, so a subtree
+ * that forces its theme must declare the tokens itself to get its own values.
+ */
+:root,
+[data-theme] {
+  /* Surfaces and text */
+  --background: light-dark(#f7f6f3, #15171d);
+  --card: light-dark(#ffffff, #1d2029);
+  --muted: light-dark(#efede8, #262a35);
+  --foreground: light-dark(#1f2430, #e6e4df);
+  --muted-foreground: light-dark(#5b6170, #a3a7b3);
+  --border: light-dark(#e6e2da, #2e333f);
+  --border-strong: light-dark(#878c99, #7d8291);
+
+  /* Brand */
+  --primary: light-dark(#3663df, #74a6f7);
+  --primary-strong: light-dark(#294fc7, #a1c5fb);
+  --primary-soft: light-dark(#dee9fc, #1c2c50);
+  --on-primary: light-dark(#ffffff, #15171d);
+  --secondary: light-dark(#794be1, #bc91f7);
+  --on-secondary: light-dark(#ffffff, #15171d);
+  --accent: light-dark(#f1a634, #f5c04d);
+  --on-accent: light-dark(#1f2430, #15171d);
+
+  /* Signals */
+  --success: light-dark(#1f7a42, #61d88a);
+  --on-success: light-dark(#ffffff, #15171d);
+  --success-soft: light-dark(#dff8e7, #153121);
+  --warning: light-dark(#a9550c, #f3bc48);
+  --warning-soft: light-dark(#fcf0cc, #35280e);
+  --danger: light-dark(#b72925, #f67e7a);
+  --on-danger: light-dark(#ffffff, #15171d);
+  --danger-soft: light-dark(#fce2e1, #3b1a19);
+
+  /* Answers A to D: fill, letter chip, and the vivid colour of the correct answer once revealed */
+  --answer-a: light-dark(#6492f3, #719fe6);
+  --answer-b: light-dark(#9c7cf4, #b58ce9);
+  --answer-c: light-dark(#f7b866, #c29733);
+  --answer-d: light-dark(#c67861, #c79263);
+  --on-answer: light-dark(#1f2430, #15171d);
+  --answer-a-key: light-dark(#2e4db8, #bbd5ff);
+  --answer-b-key: light-dark(#633bbd, #e4d1ff);
+  --answer-c-key: light-dark(#ca782f, #f7e1ac);
+  --answer-d-key: light-dark(#903b20, #f8d1b8);
+  --on-answer-key: light-dark(#ffffff, #15171d);
+  --answer-a-vivid: light-dark(#2563eb, #60a5fa);
+  --answer-b-vivid: light-dark(#7c3aed, #c084fc);
+  --answer-c-vivid: light-dark(#f59e0b, #fbbf24);
+  --answer-d-vivid: light-dark(#9a3412, #fdba74);
+  --on-answer-vivid: light-dark(#ffffff, #15171d);
+
+  /* Podium */
+  --podium-silver: #cfd6e0;
+  --podium-bronze: light-dark(#d56e47, #ef9858);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* A game and the projected leaderboard take the whole screen: they mark their root with
+   data-fullscreen and the site header steps aside (no client code has to read the URL). */
+body:has([data-fullscreen]) [data-site-header] {
+  display: none;
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-success: var(--success);
+  --color-on-success: var(--on-success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
-  --color-danger-foreground: var(--danger-foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-on-danger: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-answer-a: var(--answer-a);
+  --color-answer-b: var(--answer-b);
+  --color-answer-c: var(--answer-c);
+  --color-answer-d: var(--answer-d);
+  --color-on-answer: var(--on-answer);
+  --color-answer-a-key: var(--answer-a-key);
+  --color-answer-b-key: var(--answer-b-key);
+  --color-answer-c-key: var(--answer-c-key);
+  --color-answer-d-key: var(--answer-d-key);
+  --color-on-answer-key: var(--on-answer-key);
+  --color-answer-a-vivid: var(--answer-a-vivid);
+  --color-answer-b-vivid: var(--answer-b-vivid);
+  --color-answer-c-vivid: var(--answer-c-vivid);
+  --color-answer-d-vivid: var(--answer-d-vivid);
+  --color-on-answer-vivid: var(--on-answer-vivid);
+  --color-podium-silver: var(--podium-silver);
+  --color-podium-bronze: var(--podium-bronze);
+  --font-sans: var(--font-nunito);
+  --font-display: var(--font-fredoka);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --card: #171717;
-    --muted: #262626;
-    --muted-foreground: #a3a3a3;
-    --border: #3f3f46;
-    --primary: #818cf8;
-    --primary-foreground: #0a0a0a;
-    --success: #4ade80;
-    --warning: #fbbf24;
-    --danger: #f87171;
-    --danger-foreground: #0a0a0a;
-  }
+/* Flat corners: 2px for badges, 4px for everything else. Larger radii are not part of the system. */
+@theme {
+  --radius-sm: 2px;
+  --radius-md: 4px;
 }
 
 /* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component. */

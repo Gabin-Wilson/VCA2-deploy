@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getCourseOverview, listLessons } from "@/lib/lessons/service";
@@ -14,11 +15,11 @@ import { getPublishedCourseByShareCode } from "@/lib/play/service";
  */
 export default function CourseLessonsPage({ params }: PageProps<"/c/[shareCode]/cours">) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+    <Page>
       <Suspense fallback={<p className="text-muted-foreground">Chargement du cours…</p>}>
         <CourseLessonsContent params={params} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
@@ -34,23 +35,30 @@ async function CourseLessonsContent({ params }: Pick<PageProps<"/c/[shareCode]/c
 
   return (
     <>
-      <Link href={home} className="text-sm font-medium text-primary underline underline-offset-4">
-        ← Retour aux jeux
-      </Link>
-      <header className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-muted-foreground">Cours</p>
-        <h1 className="text-3xl font-semibold tracking-tight">{course.title}</h1>
-      </header>
+      <PageHeader
+        eyebrow={
+          <Link href={home} className="underline underline-offset-4 hover:text-foreground">
+            ← Retour aux jeux
+          </Link>
+        }
+        title={course.title}
+        description="Les notions du cours, à relire avant de jouer ou après une erreur."
+        actions={
+          <Link href={home} className={buttonClasses({ size: "lg" })}>
+            Jouer
+          </Link>
+        }
+      />
 
       {overview ? (
-        <Card className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Synthèse</h2>
-          <p className="whitespace-pre-line leading-7">{overview}</p>
+        <Card className="flex max-w-4xl flex-col gap-2">
+          <h2 className="font-display text-xl font-semibold">Synthèse</h2>
+          <p className="whitespace-pre-line text-lg leading-8">{overview}</p>
         </Card>
       ) : null}
 
       <section aria-labelledby="lessons-title" className="flex flex-col gap-3">
-        <h2 id="lessons-title" className="text-xl font-semibold">
+        <h2 id="lessons-title" className="font-display text-2xl font-semibold">
           Notions ({lessons.length})
         </h2>
         {lessons.length === 0 ? (
@@ -59,21 +67,21 @@ async function CourseLessonsContent({ params }: Pick<PageProps<"/c/[shareCode]/c
             réponse dans les jeux.
           </p>
         ) : (
-          <ol className="flex flex-col gap-3">
+          <ol className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {lessons.map((lesson, index) => (
-              <li key={lesson.id}>
+              <li key={lesson.id} className="flex">
                 <Link
                   href={`${home}/cours/${lesson.id}`}
-                  className="flex gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="flex w-full gap-4 rounded-md border border-border bg-card p-5 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <span
                     aria-hidden="true"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft font-display text-lg font-semibold text-primary-strong"
                   >
                     {index + 1}
                   </span>
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="font-semibold">{lesson.title}</span>
+                    <span className="font-bold">{lesson.title}</span>
                     <span className="line-clamp-2 text-sm text-muted-foreground">
                       {lesson.summary}
                     </span>
@@ -84,10 +92,6 @@ async function CourseLessonsContent({ params }: Pick<PageProps<"/c/[shareCode]/c
           </ol>
         )}
       </section>
-
-      <Link href={home} className={buttonClasses({ size: "lg", fullWidth: true })}>
-        Jouer
-      </Link>
     </>
   );
 }

@@ -18,7 +18,7 @@ export interface DocumentsSectionProps {
 export function DocumentsSection({ documentsSlot }: DocumentsSectionProps) {
   return (
     <section id="documents" aria-labelledby="documents-title" className="flex flex-col gap-3">
-      <h2 id="documents-title" className="text-xl font-semibold">
+      <h2 id="documents-title" className="font-display text-xl font-semibold">
         Documents et génération IA
       </h2>
       {documentsSlot ?? (

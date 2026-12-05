@@ -25,8 +25,8 @@ export function AnswerFeedback({ result, choice, choices }: AnswerFeedbackProps)
   return (
     <div className="flex flex-col gap-3">
       {whyWrong ? (
-        <p className="rounded-lg border border-danger/30 bg-danger/10 p-3">
-          <span className="font-semibold">« {choices[choice]} » : </span>
+        <p className="rounded-md bg-danger-soft p-3">
+          <span className="font-bold">« {choices[choice]} » : </span>
           {whyWrong}
         </p>
       ) : null}

@@ -189,7 +189,7 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
 
   return (
     <Card className="flex flex-col gap-6">
-      <h2 className="text-xl font-semibold">Générer des questions avec l&apos;IA</h2>
+      <h2 className="font-display text-xl font-semibold">Générer des questions avec l&apos;IA</h2>
 
       <div className="flex flex-col gap-3">
         <Field
@@ -204,7 +204,7 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
             accept={DOCUMENT_ACCEPT_ATTRIBUTE}
             disabled={busy || !roomLeft}
             onChange={handleFiles}
-            className="block w-full text-sm text-foreground file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-muted file:px-4 file:font-semibold file:text-foreground disabled:opacity-50"
+            className="block w-full text-sm text-foreground file:mr-3 file:min-h-11 file:rounded-md file:border-0 file:bg-muted file:px-4 file:font-semibold file:text-foreground disabled:opacity-50"
           />
         </Field>
         {status.kind === "uploading" && (
@@ -220,7 +220,7 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
           </ul>
         )}
         {documents.length > 0 && (
-          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
             {documents.map((document) => (
               <li key={document.id} className="flex items-center justify-between gap-3 px-3 py-1">
                 <span className="min-w-0 truncate">
