@@ -49,7 +49,13 @@ describe("orderByDifficulty", () => {
 describe("toPublicQuestion", () => {
   it("drops the answer and the explanation", () => {
     const publicQuestion = toPublicQuestion(MOCK_QUESTIONS[0]);
-    expect(Object.keys(publicQuestion).sort()).toEqual(["choices", "difficulty", "id", "prompt"]);
+    expect(Object.keys(publicQuestion).sort()).toEqual([
+      "answerFormat",
+      "choices",
+      "difficulty",
+      "id",
+      "prompt",
+    ]);
     expect(publicQuestion).not.toHaveProperty("correctIndex");
     expect(publicQuestion).not.toHaveProperty("explanation");
   });

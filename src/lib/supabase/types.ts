@@ -3,6 +3,8 @@
  * hand to match `supabase/migrations/`. Update both together.
  */
 
+import type { AnswerFormat } from "@/lib/config/answers";
+
 export type Database = {
   public: {
     Tables: {
@@ -71,6 +73,7 @@ export type Database = {
           allow_remix: boolean;
           forked_from: string | null;
           overview: string;
+          disabled_games: string[];
         };
         Insert: {
           id?: string;
@@ -88,6 +91,7 @@ export type Database = {
           allow_remix?: boolean;
           forked_from?: string | null;
           overview?: string;
+          disabled_games?: string[];
         };
         Update: {
           id?: string;
@@ -105,6 +109,7 @@ export type Database = {
           allow_remix?: boolean;
           forked_from?: string | null;
           overview?: string;
+          disabled_games?: string[];
         };
         Relationships: [];
       };
@@ -186,6 +191,7 @@ export type Database = {
           created_at: string;
           lesson_id: string | null;
           choice_explanations: string[];
+          answer_format: AnswerFormat;
         };
         Insert: {
           id?: string;
@@ -198,6 +204,7 @@ export type Database = {
           created_at?: string;
           lesson_id?: string | null;
           choice_explanations?: string[];
+          answer_format?: AnswerFormat;
         };
         Update: {
           id?: string;
@@ -210,6 +217,7 @@ export type Database = {
           created_at?: string;
           lesson_id?: string | null;
           choice_explanations?: string[];
+          answer_format?: AnswerFormat;
         };
         Relationships: [];
       };
@@ -272,7 +280,10 @@ export type Database = {
           id: string;
           run_id: string;
           question_id: string;
-          choice_index: number;
+          /** `null` when the student typed the answer. */
+          choice_index: number | null;
+          /** Set instead of `choice_index` when the student typed the answer. */
+          typed_answer: string | null;
           is_correct: boolean;
           elapsed_ms: number;
           points: number;
@@ -282,7 +293,8 @@ export type Database = {
           id?: string;
           run_id: string;
           question_id: string;
-          choice_index: number;
+          choice_index?: number | null;
+          typed_answer?: string | null;
           is_correct: boolean;
           elapsed_ms: number;
           points: number;
@@ -292,7 +304,8 @@ export type Database = {
           id?: string;
           run_id?: string;
           question_id?: string;
-          choice_index?: number;
+          choice_index?: number | null;
+          typed_answer?: string | null;
           is_correct?: boolean;
           elapsed_ms?: number;
           points?: number;
@@ -334,12 +347,15 @@ export type Database = {
         Args: {
           p_run_id: string;
           p_question_id: string;
-          p_choice_index: number;
+          /** `null` when the student typed the answer. */
+          p_choice_index: number | null;
           p_is_correct: boolean;
           p_elapsed_ms: number;
           p_points: number;
           /** Wrong answers after which the run is over; `null` when the game has no limit. */
           p_max_wrong: number | null;
+          /** What the student typed, when the answer was not a choice. */
+          p_typed_answer?: string | null;
         };
         Returns: number;
       };

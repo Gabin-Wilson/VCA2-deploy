@@ -31,6 +31,7 @@ export function toPublicQuestion(question: Question): PublicQuestion {
     prompt: question.prompt,
     choices: [...question.choices],
     difficulty: question.difficulty,
+    answerFormat: question.answerFormat,
   };
 }
 

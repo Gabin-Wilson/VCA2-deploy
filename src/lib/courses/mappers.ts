@@ -13,6 +13,7 @@ export function rowToQuestion(row: QuestionRow): Question {
     correctIndex: row.correct_index,
     explanation: row.explanation,
     difficulty: row.difficulty as Difficulty,
+    answerFormat: row.answer_format,
     lessonId: row.lesson_id,
     choiceExplanations: [...row.choice_explanations],
   };

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
 
 export type { Difficulty } from "@/lib/config/game";
+import type { AnswerFormat } from "@/lib/config/answers";
 import type { Difficulty } from "@/lib/config/game";
 import type { Lesson } from "@/lib/lessons/types";
 
@@ -14,6 +15,8 @@ export interface Question {
   correctIndex: number;
   explanation: string;
   difficulty: Difficulty;
+  /** Whether the right answer can also be typed, detected from the choices. */
+  answerFormat: AnswerFormat;
   /** Lesson ("notion") the question checks; `null` when it has none. */
   lessonId: string | null;
   /** Why each choice is right or wrong, in the order of `choices`; empty when unknown. */

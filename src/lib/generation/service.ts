@@ -16,6 +16,7 @@ import {
   nextLessonPosition,
   updateCourseOverview,
 } from "@/lib/lessons/service";
+import { detectAnswerFormat } from "@/lib/game/answer-format";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { DocumentRow } from "@/lib/supabase/types";
 
@@ -388,6 +389,7 @@ export async function runGeneration(
         correct_index: question.correctIndex,
         explanation: question.explanation,
         choice_explanations: question.choiceExplanations,
+        answer_format: detectAnswerFormat(question.choices),
         difficulty: question.difficulty,
         lesson_id: question.lessonKey === null ? null : (lessonIds.get(question.lessonKey) ?? null),
       })),
