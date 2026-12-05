@@ -1,0 +1,313 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+
+import { DOCUMENTS_BUCKET } from "@/lib/config/storage";
+import { ConfigError } from "@/lib/config/env";
+import {
+  MAX_DOCUMENT_SIZE_BYTES,
+  MAX_DOCUMENTS_PER_COURSE,
+  MAX_GENERATIONS_PER_COURSE,
+} from "@/lib/config/generation";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import type { DocumentRow } from "@/lib/supabase/types";
+
+import type { DocumentSummary, DocumentUpload, GenerationResult } from "./api";
+import { createClaudeClient, type ClaudeGenerationClient } from "./client";
+import {
+  resolveDocumentType,
+  toStorageSafeName,
+  type AcceptedDocumentType,
+} from "./document-types";
+import { prepareModelInput, type SourceDocument } from "./documents";
+import { GenerationError } from "./errors";
+import { generateQuestions } from "./generate";
+
+/**
+ * Server-side document and generation workflow for one course: signed
+ * uploads, document records, and question generation. Callers check the
+ * admin token first (`findCourseByAdminToken`) and pass the course id.
+ */
+
+/** Postgres code of a unique constraint violation. */
+const UNIQUE_VIOLATION = "23505";
+
+/** Object name inside a course folder: a UUID, a dash, then a `toStorageSafeName` result. */
+const UPLOAD_NAME_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-[A-Za-z0-9._-]+$/;
+
+/** File metadata announced by the browser before or after an upload. */
+export interface DocumentFileInfo {
+  fileName: string;
+  mimeType: string;
+  size: number;
+}
+
+function toSummary(row: DocumentRow): DocumentSummary {
+  return { id: row.id, fileName: row.file_name, sizeBytes: row.size_bytes };
+}
+
+function storage() {
+  return getSupabaseAdmin().storage.from(DOCUMENTS_BUCKET);
+}
+
+/** Checks the format and size announced for a file. */
+function checkFile(info: DocumentFileInfo): AcceptedDocumentType {
+  const type = resolveDocumentType(info.fileName, info.mimeType);
+  if (!type) {
+    throw new GenerationError(
+      `Le format du fichier « ${info.fileName} » n'est pas accepté (PDF, Word, PowerPoint, texte, Markdown ou image).`,
+      415,
+    );
+  }
+  if (info.size > MAX_DOCUMENT_SIZE_BYTES) throw tooLargeError(info.fileName);
+  return type;
+}
+
+function tooLargeError(fileName: string): GenerationError {
+  const maxMegabytes = Math.floor(MAX_DOCUMENT_SIZE_BYTES / (1024 * 1024));
+  return new GenerationError(`Le fichier « ${fileName} » dépasse ${maxMegabytes} Mo.`, 413);
+}
+
+/** Counts the documents of a course. */
+async function countDocuments(courseId: string): Promise<number> {
+  const { count, error } = await getSupabaseAdmin()
+    .from("documents")
+    .select("id", { count: "exact", head: true })
+    .eq("course_id", courseId);
+  if (error) throw new Error(`Document count failed: ${error.message}`);
+  return count ?? 0;
+}
+
+async function checkDocumentRoom(courseId: string): Promise<void> {
+  if ((await countDocuments(courseId)) >= MAX_DOCUMENTS_PER_COURSE) {
+    throw new GenerationError(
+      `Un cours accepte au plus ${MAX_DOCUMENTS_PER_COURSE} documents. En supprimer un avant d'en ajouter.`,
+      409,
+    );
+  }
+}
+
+/** Whether `path` has the exact shape `createDocumentUpload` gives for this course. */
+function isUploadPathOf(courseId: string, path: string): boolean {
+  const prefix = `${courseId}/`;
+  return path.startsWith(prefix) && UPLOAD_NAME_PATTERN.test(path.slice(prefix.length));
+}
+
+/**
+ * Prepares the upload of a document: checks its format, its size and the
+ * course's document count, then creates a signed upload URL. Nothing is
+ * recorded until `registerDocument`.
+ *
+ * @throws {GenerationError} When the file or the course cap is refused.
+ */
+export async function createDocumentUpload(
+  courseId: string,
+  info: DocumentFileInfo,
+): Promise<DocumentUpload> {
+  const type = checkFile(info);
+  await checkDocumentRoom(courseId);
+  const path = `${courseId}/${randomUUID()}-${toStorageSafeName(info.fileName)}`;
+  const { data, error } = await storage().createSignedUploadUrl(path);
+  if (error) throw new Error(`Signed upload URL failed: ${error.message}`);
+  return { path: data.path, token: data.token, signedUrl: data.signedUrl, mimeType: type.mimeType };
+}
+
+/**
+ * Records a document uploaded through `createDocumentUpload`. The path must
+ * belong to the course, and the stored object's real size is checked: the
+ * signed URL does not limit it, so an oversized object is deleted.
+ *
+ * @throws {GenerationError} When the path, the file or the course cap is refused.
+ */
+export async function registerDocument(
+  courseId: string,
+  info: DocumentFileInfo & { path: string },
+): Promise<DocumentSummary> {
+  if (!isUploadPathOf(courseId, info.path)) {
+    throw new GenerationError("Chemin de document invalide.", 400);
+  }
+  const type = checkFile(info);
+
+  const { data: object, error: infoError } = await storage().info(info.path);
+  if (infoError || !object) {
+    throw new GenerationError("Le fichier n'a pas été reçu. Le déposer à nouveau.", 404, infoError);
+  }
+  const size = object.size ?? info.size;
+  if (size > MAX_DOCUMENT_SIZE_BYTES) {
+    await removeObjects([info.path]);
+    throw tooLargeError(info.fileName);
+  }
+
+  try {
+    await checkDocumentRoom(courseId);
+  } catch (error) {
+    await removeObjects([info.path]);
+    throw error;
+  }
+  const { data, error } = await getSupabaseAdmin()
+    .from("documents")
+    .insert({
+      course_id: courseId,
+      storage_path: info.path,
+      file_name: info.fileName,
+      mime_type: type.mimeType,
+      size_bytes: size,
+    })
+    .select("*")
+    .single();
+  if (error?.code === UNIQUE_VIOLATION) {
+    throw new GenerationError("Ce document est déjà enregistré.", 409, error);
+  }
+  if (error) throw new Error(`Document insert failed: ${error.message}`);
+  return toSummary(data);
+}
+
+/** Deletes storage objects, logging failures: an orphan file is harmless. */
+async function removeObjects(paths: string[]): Promise<void> {
+  const { error } = await storage().remove(paths);
+  if (error) console.error("Document storage removal failed:", error.message);
+}
+
+/**
+ * Deletes a document of the course: its record, then its stored file.
+ * Questions already generated from it are kept.
+ *
+ * @throws {GenerationError} 404 when the document is not in this course.
+ */
+export async function deleteDocument(courseId: string, documentId: string): Promise<void> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("documents")
+    .delete()
+    .eq("id", documentId)
+    .eq("course_id", courseId)
+    .select("storage_path");
+  if (error) throw new Error(`Document delete failed: ${error.message}`);
+  if (!data || data.length === 0) {
+    throw new GenerationError("Document introuvable.", 404);
+  }
+  await removeObjects(data.map((row) => row.storage_path));
+}
+
+/**
+ * Lists the documents of a course, oldest first.
+ *
+ * @throws If the database query fails.
+ */
+export async function listDocuments(courseId: string): Promise<DocumentRow[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("documents")
+    .select("*")
+    .eq("course_id", courseId)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`Document list failed: ${error.message}`);
+  return data;
+}
+
+/**
+ * Lists the documents of a course in the shape expected by the teacher
+ * panel (`initialDocuments` of `GenerationPanel`).
+ *
+ * @throws If the database query fails.
+ */
+export async function listDocumentsForPanel(courseId: string): Promise<DocumentSummary[]> {
+  return (await listDocuments(courseId)).map(toSummary);
+}
+
+async function downloadDocument(row: DocumentRow): Promise<SourceDocument> {
+  const { data, error } = await storage().download(row.storage_path);
+  if (error || !data) {
+    throw new GenerationError(
+      `Le fichier « ${row.file_name} » est introuvable. Le supprimer puis le déposer à nouveau.`,
+      404,
+      error,
+    );
+  }
+  return {
+    fileName: row.file_name,
+    mimeType: row.mime_type,
+    data: new Uint8Array(await data.arrayBuffer()),
+  };
+}
+
+function claudeClientOrThrow(): ClaudeGenerationClient {
+  try {
+    return createClaudeClient();
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      throw new GenerationError(
+        "La génération IA n'est pas configurée sur ce serveur.",
+        503,
+        error,
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * Takes one of the course's generation slots, atomically. The slot is spent
+ * for good, even if the Claude API call then fails: the call is what costs money.
+ *
+ * @throws {GenerationError} 429 when the course reached `MAX_GENERATIONS_PER_COURSE`.
+ */
+async function claimGenerationSlot(courseId: string): Promise<void> {
+  const { data, error } = await getSupabaseAdmin().rpc("claim_generation_slot", {
+    p_course_id: courseId,
+    p_max: MAX_GENERATIONS_PER_COURSE,
+  });
+  if (error) throw new Error(`Generation slot claim failed: ${error.message}`);
+  if (!data) throw new GenerationError("Limite de générations atteinte pour ce cours", 429);
+}
+
+/**
+ * Generates questions from the course documents and the pasted text, then
+ * adds the valid ones to the course. Existing questions and the course status
+ * are left untouched, so a failure never loses anything. Each call uses one
+ * of the course's `MAX_GENERATIONS_PER_COURSE` generations.
+ *
+ * @param courseId - Course checked by the caller.
+ * @param options - Questions requested and optional pasted text.
+ * @throws {GenerationError} With a French message for the teacher, 429 when the
+ *   course has no generation left.
+ */
+export async function runGeneration(
+  courseId: string,
+  options: { count: number; pastedText?: string },
+): Promise<GenerationResult> {
+  // Fail fast on a missing key, before downloading anything.
+  const { client, model } = claudeClientOrThrow();
+
+  const rows = await listDocuments(courseId);
+  const documents = await Promise.all(rows.map(downloadDocument));
+  const input = await prepareModelInput({ documents, pastedText: options.pastedText });
+  // After the input checks, so an empty request does not spend a slot, and
+  // before the only call that costs money.
+  await claimGenerationSlot(courseId);
+  const { questions, rejected } = await generateQuestions({
+    client,
+    model,
+    inputs: input.parts,
+    count: options.count,
+  });
+
+  const { error } = await getSupabaseAdmin()
+    .from("questions")
+    .insert(
+      questions.map((question) => ({
+        course_id: courseId,
+        prompt: question.prompt,
+        choices: question.choices,
+        correct_index: question.correctIndex,
+        explanation: question.explanation,
+        difficulty: question.difficulty,
+      })),
+    );
+  if (error) {
+    throw new GenerationError(
+      "Les questions ont été générées mais n'ont pas pu être enregistrées. Réessayer.",
+      500,
+      error,
+    );
+  }
+  return { inserted: questions.length, rejected, truncated: input.truncated };
+}

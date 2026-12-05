@@ -17,7 +17,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - le schéma initial de la base est une migration dans `supabase/migrations/` ;
   - un push sur `main` met à jour l'URL publique Vercel.
 - Depends on : aucun.
-- Status : in progress (projet outillé et configuration faits ; reste la migration initiale et le déploiement Vercel)
+- Status : in progress (projet outillé, configuration et migrations faits ; reste à les appliquer sur le projet Supabase réel et à déployer sur Vercel)
 
 ### 2. Génération IA des questions
 
@@ -26,10 +26,10 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - chaque format accepté (PDF, texte collé, `.txt`, `.md`, PowerPoint, Word, image) produit des questions à partir d'un fichier d'exemple ;
   - chaque question enregistrée a 4 choix, une bonne réponse, une explication et une difficulté ;
   - une sortie invalide du modèle est rejetée avec un message clair, sans planter ;
-  - la clé OpenAI n'apparaît dans aucun fichier envoyé au navigateur ;
+  - la clé de l'API Claude n'apparaît dans aucun fichier envoyé au navigateur ;
   - les plafonds de taille de document et de nombre de questions sont appliqués.
 - Depends on : 1.
-- Status : planned
+- Status : in progress (code fait ; à tester de bout en bout avec un vrai projet Supabase, une vraie clé de l'API Claude et des téléphones)
 
 ### 3. Espace professeur et lien d'accès
 
@@ -40,7 +40,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - publier le cours affiche le lien élève et son QR code ;
   - sans le jeton d'administration, les pages du professeur sont refusées.
 - Depends on : 1. Le parcours complet demande aussi 2 ; l'interface peut avancer avec des questions factices.
-- Status : planned
+- Status : in progress (code fait ; à tester de bout en bout avec un vrai projet Supabase, une vraie clé de l'API Claude et des téléphones)
 
 ### 4. Moteur de jeu et mini-jeux
 
@@ -52,7 +52,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - au moins 2 mini-jeux sont jouables ;
   - ajouter un mini-jeu ne demande qu'un dossier dans `src/games/` et une entrée au registre.
 - Depends on : 1. Utilise des questions factices tant que 2 n'est pas terminé. Mini-jeux retenus, dans l'ordre : quiz chrono, survie, réponses qui tombent (`project.md`).
-- Status : planned
+- Status : in progress (code fait ; à tester de bout en bout avec un vrai projet Supabase, une vraie clé de l'API Claude et des téléphones)
 
 ### 5. Classements live
 
@@ -62,7 +62,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - le classement global est la somme des points de tous les mini-jeux ;
   - le professeur dispose d'une vue de classement projetable.
 - Depends on : 1, 4.
-- Status : planned
+- Status : in progress (code fait ; à tester de bout en bout avec un vrai projet Supabase, une vraie clé de l'API Claude et des téléphones)
 
 ### 6. Release et démo
 
@@ -71,7 +71,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - l'URL publique sert le parcours complet, du dépôt d'un document au classement ;
   - un cours de démonstration est préchargé ;
   - le parcours est testé sur 3 téléphones en même temps ;
-  - une limite de dépense est posée sur le compte OpenAI ;
+  - une limite de dépense est posée sur le compte de l'API Claude ;
   - le pitch et un plan de secours (vidéo ou captures) sont prêts.
 - Depends on : 2, 3, 4, 5.
-- Status : planned
+- Status : planned (cours de démonstration `supabase/seed.sql` fait ; reste le déploiement, le test sur 3 téléphones, la limite de dépense de l'API Claude, le pitch et le plan de secours)

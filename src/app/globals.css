@@ -1,15 +1,35 @@
 @import "tailwindcss";
 
-/* Theme tokens: use them through Tailwind classes (bg-background, text-foreground). */
+/* Theme tokens: use them through Tailwind classes (bg-background, text-foreground, bg-primary...). */
 
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --card: #ffffff;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --border: #d4d4d8;
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --danger-foreground: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -18,5 +38,48 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --card: #171717;
+    --muted: #262626;
+    --muted-foreground: #a3a3a3;
+    --border: #3f3f46;
+    --primary: #818cf8;
+    --primary-foreground: #0a0a0a;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --danger-foreground: #0a0a0a;
+  }
+}
+
+/* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component. */
+@keyframes falling-fall {
+  from {
+    top: -4rem;
+  }
+  to {
+    top: calc(100% - 3.5rem);
+  }
+}
+
+@keyframes falling-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.falling-item {
+  animation: falling-fall var(--falling-duration) linear var(--falling-delay) both;
+}
+
+.falling-bar {
+  animation: falling-countdown var(--falling-total) linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .falling-item {
+    animation: none;
   }
 }

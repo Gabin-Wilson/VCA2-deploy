@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+
+import { courseTitleSchema, questionInputSchema } from "./schemas";
+
+const valid = {
+  prompt: "Quelle est la capitale de la France ?",
+  choices: ["Paris", "Lyon", "Marseille", "Lille"],
+  correctIndex: 0,
+  explanation: "Paris est la capitale depuis des siècles.",
+  difficulty: 1,
+};
+
+describe("questionInputSchema", () => {
+  it("accepts a valid question", () => {
+    expect(questionInputSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("trims text and accepts an empty explanation", () => {
+    const parsed = questionInputSchema.parse({ ...valid, prompt: "  Q ?  ", explanation: "" });
+    expect(parsed.prompt).toBe("Q ?");
+    expect(parsed.explanation).toBe("");
+  });
+
+  it("rejects a wrong number of choices", () => {
+    expect(questionInputSchema.safeParse({ ...valid, choices: ["A", "B", "C"] }).success).toBe(
+      false,
+    );
+    expect(
+      questionInputSchema.safeParse({ ...valid, choices: ["A", "B", "C", "D", "E"] }).success,
+    ).toBe(false);
+  });
+
+  it("rejects an empty choice", () => {
+    expect(
+      questionInputSchema.safeParse({ ...valid, choices: ["A", "  ", "C", "D"] }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a correctIndex out of range", () => {
+    expect(questionInputSchema.safeParse({ ...valid, correctIndex: 4 }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, correctIndex: -1 }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, correctIndex: 1.5 }).success).toBe(false);
+  });
+
+  it("rejects an unknown difficulty", () => {
+    expect(questionInputSchema.safeParse({ ...valid, difficulty: 0 }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, difficulty: 4 }).success).toBe(false);
+  });
+
+  it("rejects an empty or too long prompt", () => {
+    expect(questionInputSchema.safeParse({ ...valid, prompt: "   " }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, prompt: "x".repeat(501) }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("courseTitleSchema", () => {
+  it("trims and accepts a title", () => {
+    expect(courseTitleSchema.parse("  Histoire  ")).toBe("Histoire");
+  });
+
+  it("rejects an empty or too long title", () => {
+    expect(courseTitleSchema.safeParse("  ").success).toBe(false);
+    expect(courseTitleSchema.safeParse("x".repeat(201)).success).toBe(false);
+  });
+});

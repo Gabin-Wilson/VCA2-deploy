@@ -4,7 +4,7 @@ Instructions pour les agents de code qui travaillent sur ce projet (Claude Code,
 
 ## Projet
 
-Plateforme web de révision par mini-jeux, construite en 24 heures par 3 personnes pour le hackathon VCA #2 (track Education of tomorrow). Un professeur dépose ses documents de cours, l'API OpenAI en tire des QCM classés par difficulté, les élèves rejoignent par un lien, jouent à des mini-jeux et se classent en direct. Contraintes principales : délai très court, clé OpenAI personnelle à protéger, usage sur téléphone. Brief : `project.md`. Roadmap : `docs/roadmap.md`.
+Plateforme web de révision par mini-jeux, construite en 24 heures par 3 personnes pour le hackathon VCA #2 (track Education of tomorrow). Un professeur dépose ses documents de cours, l'API Claude en tire des QCM classés par difficulté, les élèves rejoignent par un lien, jouent à des mini-jeux et se classent en direct. Contraintes principales : délai très court, clé de l'API Claude personnelle à protéger, usage sur téléphone. Brief : `project.md`. Roadmap : `docs/roadmap.md`.
 
 ## Commandes
 
@@ -23,7 +23,7 @@ Structure cible, détaillée dans `docs/architecture.md`.
 - `src/app/` : pages et routes serveur Next.js.
 - `src/components/` : composants d'interface partagés.
 - `src/games/` : un dossier par mini-jeu et le registre des jeux.
-- `src/lib/` : configuration, clients Supabase et OpenAI, génération, progression, points.
+- `src/lib/` : configuration, clients Supabase et Claude (API Anthropic), génération, progression, points.
 - `supabase/migrations/` : schéma de la base.
 - `docs/` : architecture, roadmap, ADR.
 
@@ -45,13 +45,13 @@ Structure cible, détaillée dans `docs/architecture.md`.
 
 ## Limites
 
-- Ne jamais committer de secret, ni `.env`. Ne jamais afficher ou journaliser la clé OpenAI ou la clé secrète Supabase.
-- Ne jamais importer la clé OpenAI ou la clé secrète Supabase dans du code exécuté par le navigateur.
+- Ne jamais committer de secret, ni `.env`. Ne jamais afficher ou journaliser la clé de l'API Claude ou la clé secrète Supabase.
+- Ne jamais importer la clé de l'API Claude ou la clé secrète Supabase dans du code exécuté par le navigateur.
 - Ne jamais écrire en base depuis le navigateur, ni envoyer la bonne réponse d'une question avant la réponse de l'élève (invariants de `docs/architecture.md`).
 - Ne jamais modifier une migration déjà appliquée : en ajouter une nouvelle.
 - Ne pas changer le contrat des mini-jeux ni le schéma de la base sans prévenir l'équipe.
 - Ne pas committer le contenu de `.lbdev/`.
-- Ne pas lancer d'appel réel à l'API OpenAI dans les tests automatiques : la clé est personnelle et payante.
+- Ne pas lancer d'appel réel à l'API Claude dans les tests automatiques : la clé est personnelle et payante.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

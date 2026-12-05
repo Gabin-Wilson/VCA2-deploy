@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+
+import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
+
+import { answerRequestSchema, joinRequestSchema, startRunRequestSchema } from "./schemas";
+
+const UUID = "3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+
+describe("joinRequestSchema", () => {
+  it("normalises the share code and the nickname", () => {
+    const parsed = joinRequestSchema.parse({
+      shareCode: "  abcd2345 ",
+      nickname: "  Jean   Paul ",
+    });
+    expect(parsed).toEqual({ shareCode: "ABCD2345", nickname: "Jean Paul" });
+  });
+
+  it("rejects an empty or blank nickname", () => {
+    expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname: "" }).success).toBe(
+      false,
+    );
+    expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname: "   " }).success).toBe(
+      false,
+    );
+  });
+
+  it("accepts the longest nickname and rejects one more character", () => {
+    const ok = "a".repeat(NICKNAME_MAX_LENGTH);
+    expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname: ok }).success).toBe(true);
+    expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname: ok + "a" }).success).toBe(
+      false,
+    );
+  });
+
+  it("counts characters, not UTF-16 units", () => {
+    const emojis = "😀".repeat(NICKNAME_MAX_LENGTH);
+    expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname: emojis }).success).toBe(
+      true,
+    );
+  });
+
+  it("rejects control characters", () => {
+    for (const nickname of ["a\u0000b", "a\nb", "a\tb", "a\u001bb"]) {
+      expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname }).success).toBe(false);
+    }
+  });
+
+  it("rejects invisible format characters (zero-width, bidi overrides)", () => {
+    for (const nickname of ["a\u200Bb", "a\u200Fb", "\u202Eabc", "a\u2066b", "\uFEFFa"]) {
+      expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname }).success).toBe(false);
+    }
+  });
+
+  it("rejects a missing or oversized share code", () => {
+    expect(joinRequestSchema.safeParse({ nickname: "Léa" }).success).toBe(false);
+    expect(joinRequestSchema.safeParse({ shareCode: "  ", nickname: "Léa" }).success).toBe(false);
+    expect(
+      joinRequestSchema.safeParse({ shareCode: "A".repeat(40), nickname: "Léa" }).success,
+    ).toBe(false);
+  });
+
+  it("gives a French message for the nickname", () => {
+    const result = joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname: " " });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0].message).toMatch(/pseudo/i);
+  });
+});
+
+describe("startRunRequestSchema", () => {
+  const valid = { playerId: UUID, playerToken: "token", gameId: "survival" };
+
+  it("accepts a valid request", () => {
+    expect(startRunRequestSchema.parse(valid)).toEqual(valid);
+  });
+
+  it("rejects an unknown game, a bad id or an empty token", () => {
+    expect(startRunRequestSchema.safeParse({ ...valid, gameId: "chess" }).success).toBe(false);
+    expect(startRunRequestSchema.safeParse({ ...valid, playerId: "abc" }).success).toBe(false);
+    expect(startRunRequestSchema.safeParse({ ...valid, playerToken: "" }).success).toBe(false);
+  });
+});
+
+describe("answerRequestSchema", () => {
+  const valid = {
+    runId: UUID,
+    playerId: UUID,
+    playerToken: "token",
+    questionId: UUID,
+    choiceIndex: 2,
+    elapsedMs: 1200,
+  };
+
+  it("accepts a valid request", () => {
+    expect(answerRequestSchema.parse(valid)).toEqual(valid);
+  });
+
+  it("rejects out-of-range choices and negative or fractional times", () => {
+    expect(answerRequestSchema.safeParse({ ...valid, choiceIndex: 4 }).success).toBe(false);
+    expect(answerRequestSchema.safeParse({ ...valid, choiceIndex: -1 }).success).toBe(false);
+    expect(answerRequestSchema.safeParse({ ...valid, elapsedMs: -1 }).success).toBe(false);
+    expect(answerRequestSchema.safeParse({ ...valid, elapsedMs: 1.5 }).success).toBe(false);
+  });
+
+  it("requires uuids for run and question", () => {
+    expect(answerRequestSchema.safeParse({ ...valid, runId: "x" }).success).toBe(false);
+    expect(answerRequestSchema.safeParse({ ...valid, questionId: "x" }).success).toBe(false);
+  });
+});

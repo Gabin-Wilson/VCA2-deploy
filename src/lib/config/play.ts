@@ -1,0 +1,20 @@
+/**
+ * Settings for the student-facing play API: nickname rules, token size
+ * bound and the browser storage key. Adjust them here, not in the code that
+ * uses them.
+ */
+
+/** Shortest accepted nickname, in characters (after trimming). */
+export const NICKNAME_MIN_LENGTH = 1;
+
+/** Longest accepted nickname, in characters. Must match the `players.nickname` check. */
+export const NICKNAME_MAX_LENGTH = 24;
+
+/** Longest player token the API accepts; rejects absurd input before hashing. */
+export const PLAYER_TOKEN_MAX_LENGTH = 256;
+
+/**
+ * Prefix of the `localStorage` key under which the browser keeps a player's
+ * credentials; the share code is appended (`vca2:player:<shareCode>`).
+ */
+export const PLAYER_STORAGE_KEY_PREFIX = "vca2:player:";
