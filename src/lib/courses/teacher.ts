@@ -11,34 +11,55 @@ import type { QuestionInput } from "./schemas";
 const UNIQUE_VIOLATION = "23505";
 
 /**
- * Creates a course in draft status. The raw admin token is returned once and
- * never stored: only its hash is, so the teacher must keep the admin link.
+ * Creates a course in draft status, owned by a teacher account. Its admin
+ * token is random and never shown: the course is managed through the
+ * account only (ADR 0008).
  *
  * @param title - Validated course title.
- * @returns The new course and the raw admin token to put in the admin link.
+ * @param ownerId - Id of the signed-in account.
+ * @returns The new course.
  * @throws If the insert fails, or no free share code is found after the configured attempts.
  */
-export async function createCourse(
-  title: string,
-): Promise<{ course: CourseRow; adminToken: string }> {
-  const adminToken = generateSecretToken();
+export async function createCourse(title: string, ownerId: string): Promise<CourseRow> {
   for (let attempt = 0; attempt < SHARE_CODE_MAX_ATTEMPTS; attempt += 1) {
     const { data, error } = await getSupabaseAdmin()
       .from("courses")
       .insert({
         title,
         share_code: generateShareCode(),
-        admin_token_hash: hashToken(adminToken),
+        admin_token_hash: hashToken(generateSecretToken()),
+        owner_id: ownerId,
       })
       .select("*")
       .single();
-    if (!error) return { course: data, adminToken };
+    if (!error) return data;
     // A taken share code is the only collision worth retrying with a new one.
     if (error.code !== UNIQUE_VIOLATION) {
       throw new Error(`Course creation failed: ${error.message}`);
     }
   }
   throw new Error("Course creation failed: no free share code found");
+}
+
+/** A course in the owner's list. */
+export type OwnedCourse = Pick<
+  CourseRow,
+  "id" | "title" | "status" | "visibility" | "forked_from" | "created_at"
+>;
+
+/**
+ * Lists the courses of an account, newest first.
+ *
+ * @throws If the query fails.
+ */
+export async function listOwnedCourses(accountId: string): Promise<OwnedCourse[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("courses")
+    .select("id, title, status, visibility, forked_from, created_at")
+    .eq("owner_id", accountId)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`Course listing failed: ${error.message}`);
+  return data;
 }
 
 /**

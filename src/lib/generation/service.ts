@@ -26,7 +26,7 @@ import { generateQuestions } from "./generate";
 /**
  * Server-side document and generation workflow for one course: signed
  * uploads, document records, and question generation. Callers check the
- * admin token first (`findCourseByAdminToken`) and pass the course id.
+ * admin access first (`resolveAdminCourse`) and pass the course id.
  */
 
 /** Postgres code of a unique constraint violation. */

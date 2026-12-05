@@ -4,12 +4,14 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { SHARE_CODE_LENGTH } from "@/lib/config/access";
+import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { LIBRARY_PATH } from "@/lib/config/library";
 
 import { joinCourse } from "./actions";
 
 /**
- * Home page: pitch of the product and the two entry points, one for teachers
- * (create a course) and one for students (join with a code).
+ * Home page: pitch of the product and its entry points: students join with a
+ * code, anyone browses the library, teachers reach their courses.
  */
 export default function Home() {
   return (
@@ -51,12 +53,32 @@ export default function Home() {
       </Card>
 
       <Card className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold">Bibliothèque de cours</h2>
+        <p className="text-muted-foreground">
+          Des cours partagés par des professeurs, à jouer tout de suite ou à dupliquer pour sa
+          classe.
+        </p>
+        <Link
+          href={LIBRARY_PATH}
+          className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
+        >
+          Explorer la bibliothèque
+        </Link>
+      </Card>
+
+      <Card className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Je suis professeur</h2>
         <p className="text-muted-foreground">
-          Pas de compte à créer : tu reçois un lien secret pour gérer ton cours.
+          Ton compte garde tous tes cours au même endroit. Les élèves, eux, jouent sans compte.
         </p>
-        <Link href="/prof/nouveau" className={buttonClasses({ size: "lg", fullWidth: true })}>
-          Créer un cours
+        <Link href={TEACHER_HOME_PATH} className={buttonClasses({ size: "lg", fullWidth: true })}>
+          Mes cours
+        </Link>
+        <Link
+          href="/inscription"
+          className={buttonClasses({ variant: "ghost", size: "lg", fullWidth: true })}
+        >
+          Créer un compte professeur
         </Link>
       </Card>
     </main>

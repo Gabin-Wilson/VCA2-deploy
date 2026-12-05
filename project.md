@@ -54,10 +54,11 @@ Le professeur gagne du temps (plus de quiz à écrire à la main). L'élève ré
 - Session synchrone lancée par le professeur (tout le monde joue en même temps).
 - Statistiques pour le professeur : questions les plus ratées, notions à retravailler.
 - Régénération ciblée de questions (par chapitre, par difficulté).
+- Comptes professeurs et bibliothèque de cours publics, avec duplication d'un cours dans son compte (ajoutés : ADR 0008 et 0009).
 
 ### Hors périmètre
 
-- Comptes utilisateurs et authentification.
+- Comptes élèves (les élèves jouent avec un pseudo).
 - Paiement, gestion de classes, intégration ENT ou LMS.
 - Application mobile native.
 

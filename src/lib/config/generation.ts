@@ -129,3 +129,9 @@ export const CLAUDE_REFUSAL_FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** HTTP header carrying the teacher's admin token to the admin API routes. */
 export const ADMIN_TOKEN_HEADER = "x-admin-token";
+
+/**
+ * HTTP header naming the course a signed-in owner manages, for the admin API
+ * routes. The session cookie proves who is asking; the route checks ownership.
+ */
+export const ADMIN_COURSE_ID_HEADER = "x-course-id";

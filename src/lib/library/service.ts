@@ -1,0 +1,98 @@
+import "server-only";
+
+import { z } from "zod";
+
+import { LIBRARY_PAGE_SIZE } from "@/lib/config/library";
+import { SHARE_CODE_MAX_ATTEMPTS } from "@/lib/config/courses";
+import { generateSecretToken, generateShareCode, hashToken } from "@/lib/security/tokens";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import type { PublicCourseRow } from "@/lib/supabase/types";
+
+import { escapeLikePattern, type LibraryFilters, type ListingSettings } from "./schemas";
+
+/** Postgres error code for a unique constraint violation. */
+const UNIQUE_VIOLATION = "23505";
+/** Message raised by `fork_course` when the source cannot be duplicated. */
+const DB_NOT_REMIXABLE = "not_remixable";
+
+const uuidSchema = z.uuid();
+
+/** One page of the library. */
+export interface LibraryPage {
+  courses: PublicCourseRow[];
+  /** Whether a next page exists. */
+  hasMore: boolean;
+}
+
+/**
+ * Lists the published public courses matching the filters, one page at a
+ * time. Asks for one extra row to know whether a next page exists.
+ *
+ * @throws If the query fails.
+ */
+export async function listPublicCourses(filters: LibraryFilters): Promise<LibraryPage> {
+  const { data, error } = await getSupabaseAdmin().rpc("list_public_courses", {
+    p_search: filters.q ? escapeLikePattern(filters.q) : null,
+    p_subject: filters.matiere ?? null,
+    p_level: filters.niveau ?? null,
+    p_sort: filters.tri,
+    p_limit: LIBRARY_PAGE_SIZE + 1,
+    p_offset: (filters.page - 1) * LIBRARY_PAGE_SIZE,
+  });
+  if (error) throw new Error(`Library listing failed: ${error.message}`);
+  return {
+    courses: data.slice(0, LIBRARY_PAGE_SIZE),
+    hasMore: data.length > LIBRARY_PAGE_SIZE,
+  };
+}
+
+/**
+ * Duplicates a public course into a new private draft owned by `ownerId`
+ * (`fork_course`). The copy gets its own share code and an admin token
+ * nobody knows: it is managed through the account only.
+ *
+ * @returns The new course id, or `"not-remixable"` when the source cannot be duplicated.
+ * @throws If the copy fails, or no free share code is found after the configured attempts.
+ */
+export async function forkCourse(
+  sourceId: string,
+  ownerId: string,
+): Promise<string | "not-remixable"> {
+  if (!uuidSchema.safeParse(sourceId).success) return "not-remixable";
+  for (let attempt = 0; attempt < SHARE_CODE_MAX_ATTEMPTS; attempt += 1) {
+    const { data, error } = await getSupabaseAdmin().rpc("fork_course", {
+      p_source_id: sourceId,
+      p_owner_id: ownerId,
+      p_share_code: generateShareCode(),
+      p_admin_token_hash: hashToken(generateSecretToken()),
+    });
+    if (!error) return data;
+    if (error.message === DB_NOT_REMIXABLE) return "not-remixable";
+    // A taken share code is the only collision worth retrying with a new one.
+    if (error.code !== UNIQUE_VIOLATION) throw new Error(`Course fork failed: ${error.message}`);
+  }
+  throw new Error("Course fork failed: no free share code found");
+}
+
+/**
+ * Saves the library settings of a course. The caller has checked that the
+ * signed-in account owns it.
+ *
+ * @throws If the update fails.
+ */
+export async function updateCourseListing(
+  courseId: string,
+  settings: ListingSettings,
+): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("courses")
+    .update({
+      visibility: settings.visibility,
+      subject: settings.subject ?? null,
+      level: settings.level ?? null,
+      description: settings.description,
+      allow_remix: settings.allowRemix,
+    })
+    .eq("id", courseId);
+  if (error) throw new Error(`Course listing update failed: ${error.message}`);
+}

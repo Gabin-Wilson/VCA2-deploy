@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 
 import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
-import { findCourseByAdminToken } from "@/lib/courses/admin";
+import { resolveAdminCourse } from "@/lib/courses/admin";
+import { ADMIN_ACCESS_FIELDS } from "@/lib/courses/admin-access";
 import type { ActionState, QuestionFormValues } from "@/lib/courses/action-state";
 import { questionInputSchema } from "@/lib/courses/schemas";
 import {
@@ -15,7 +16,7 @@ import {
 import type { CourseRow } from "@/lib/supabase/types";
 
 const GENERIC_ERROR = "Une erreur est survenue. Réessaie dans un instant.";
-const FORBIDDEN_ERROR = "Lien d'administration invalide.";
+const FORBIDDEN_ERROR = "Accès refusé : lien invalide ou session expirée.";
 const MISSING_QUESTION_ERROR = "Cette question n'existe plus.";
 
 function text(formData: FormData, name: string): string {
@@ -24,11 +25,15 @@ function text(formData: FormData, name: string): string {
 }
 
 /**
- * Every action re-checks the admin token: server actions are plain POST
- * endpoints, so the page having required it proves nothing.
+ * Every action re-checks the admin access (token, or owner session and
+ * course id): server actions are plain POST endpoints, so the page having
+ * required it proves nothing.
  */
 async function authorize(formData: FormData): Promise<CourseRow | null> {
-  return findCourseByAdminToken(text(formData, "token"));
+  return resolveAdminCourse({
+    token: text(formData, ADMIN_ACCESS_FIELDS.token),
+    courseId: text(formData, ADMIN_ACCESS_FIELDS.courseId),
+  });
 }
 
 function readQuestionForm(formData: FormData): QuestionFormValues {
@@ -60,7 +65,7 @@ function parseQuestionForm(formData: FormData): Parsed {
   return { ok: true, data: parsed.data };
 }
 
-/** Adds a question to the course controlled by the submitted admin token. */
+/** Adds a question to the course controlled by the submitted admin access. */
 export async function addQuestionAction(
   _previous: ActionState,
   formData: FormData,

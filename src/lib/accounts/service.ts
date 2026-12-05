@@ -1,0 +1,143 @@
+import "server-only";
+
+import { SESSION_DURATION_DAYS } from "@/lib/config/accounts";
+import { hashPassword, verifyPassword } from "@/lib/security/passwords";
+import { generateSecretToken, hashToken } from "@/lib/security/tokens";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+
+import type { SignInInput, SignUpInput } from "./schemas";
+
+/** Postgres error code for a unique constraint violation. */
+const UNIQUE_VIOLATION = "23505";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The signed-in teacher, as pages and actions see it: never the password hash. */
+export interface CurrentAccount {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+/**
+ * Hash checked when the e-mail matches no account, so a failed sign-in takes
+ * the same time whether the account exists or not. Computed once, lazily.
+ */
+let dummyHash: Promise<string> | undefined;
+
+/**
+ * Creates a teacher account.
+ *
+ * @returns The new account, or `"email-taken"` when the e-mail is already used.
+ * @throws If the insert fails for another reason.
+ */
+export async function createAccount(input: SignUpInput): Promise<CurrentAccount | "email-taken"> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("accounts")
+    .insert({
+      email: input.email,
+      display_name: input.displayName,
+      password_hash: await hashPassword(input.password),
+    })
+    .select("id, email, display_name")
+    .single();
+  if (error) {
+    if (error.code === UNIQUE_VIOLATION) return "email-taken";
+    throw new Error(`Account creation failed: ${error.message}`);
+  }
+  return { id: data.id, email: data.email, displayName: data.display_name };
+}
+
+/**
+ * Checks an e-mail and password pair.
+ *
+ * @returns The account, or `null` when either is wrong (the caller must not say which).
+ * @throws If the query fails.
+ */
+export async function verifyCredentials(input: SignInInput): Promise<CurrentAccount | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("accounts")
+    .select("id, email, display_name, password_hash")
+    .eq("email", input.email)
+    .maybeSingle();
+  if (error) throw new Error(`Account lookup failed: ${error.message}`);
+  if (!data) {
+    dummyHash ??= hashPassword("unused-password-for-constant-time");
+    await verifyPassword(input.password, await dummyHash);
+    return null;
+  }
+  if (!(await verifyPassword(input.password, data.password_hash))) return null;
+  return { id: data.id, email: data.email, displayName: data.display_name };
+}
+
+/**
+ * Opens a session for an account and clears its expired ones.
+ *
+ * @returns The raw session token for the cookie, and its expiry date. Only its hash is stored.
+ * @throws If the insert fails.
+ */
+export async function createSession(
+  accountId: string,
+): Promise<{ token: string; expiresAt: Date }> {
+  const db = getSupabaseAdmin();
+  const token = generateSecretToken();
+  const expiresAt = new Date(Date.now() + SESSION_DURATION_DAYS * DAY_MS);
+
+  // Housekeeping only: a failure here must not block the sign-in.
+  await db
+    .from("sessions")
+    .delete()
+    .eq("account_id", accountId)
+    .lt("expires_at", new Date().toISOString());
+
+  const { error } = await db.from("sessions").insert({
+    account_id: accountId,
+    token_hash: hashToken(token),
+    expires_at: expiresAt.toISOString(),
+  });
+  if (error) throw new Error(`Session creation failed: ${error.message}`);
+  return { token, expiresAt };
+}
+
+/**
+ * Finds the account of a live session.
+ *
+ * @param token - Raw token from the session cookie.
+ * @returns The account, or `null` when the session is unknown or expired.
+ * @throws If a query fails.
+ */
+export async function findAccountBySessionToken(token: string): Promise<CurrentAccount | null> {
+  if (!token) return null;
+  const db = getSupabaseAdmin();
+  const { data: session, error } = await db
+    .from("sessions")
+    .select("account_id")
+    .eq("token_hash", hashToken(token))
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (error) throw new Error(`Session lookup failed: ${error.message}`);
+  if (!session) return null;
+
+  const { data: account, error: accountError } = await db
+    .from("accounts")
+    .select("id, email, display_name")
+    .eq("id", session.account_id)
+    .maybeSingle();
+  if (accountError) throw new Error(`Account lookup failed: ${accountError.message}`);
+  if (!account) return null;
+  return { id: account.id, email: account.email, displayName: account.display_name };
+}
+
+/**
+ * Deletes the session of a raw token, if any (sign-out).
+ *
+ * @throws If the delete fails.
+ */
+export async function deleteSession(token: string): Promise<void> {
+  if (!token) return;
+  const { error } = await getSupabaseAdmin()
+    .from("sessions")
+    .delete()
+    .eq("token_hash", hashToken(token));
+  if (error) throw new Error(`Session deletion failed: ${error.message}`);
+}

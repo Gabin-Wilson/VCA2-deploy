@@ -1,0 +1,231 @@
+import type { Metadata } from "next";
+import Form from "next/form";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, Input, Select } from "@/components/ui/input";
+import { getCurrentAccount } from "@/lib/accounts/session";
+import { SIGN_IN_PATH, TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import {
+  LIBRARY_LEVELS,
+  LIBRARY_PATH,
+  LIBRARY_SORTS,
+  LIBRARY_SUBJECTS,
+  MAX_LIBRARY_SEARCH_LENGTH,
+} from "@/lib/config/library";
+import {
+  levelLabel,
+  libraryFiltersSchema,
+  libraryHref,
+  subjectLabel,
+  type LibraryFilters,
+} from "@/lib/library/schemas";
+import { listPublicCourses } from "@/lib/library/service";
+import type { PublicCourseRow } from "@/lib/supabase/types";
+
+import { ForkButton } from "./fork-button";
+
+export const metadata: Metadata = {
+  title: "Bibliothèque de cours",
+  description: "Cours publics à jouer en mini-jeux ou à dupliquer pour sa classe.",
+};
+
+/**
+ * Public course library (ADR 0009): search, filter by subject and level,
+ * play a course, or duplicate it into one's own courses. Everything depending
+ * on the request (filters, session) streams inside Suspense.
+ */
+export default function LibraryPage({ searchParams }: PageProps<"/bibliotheque">) {
+  return (
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+      <Link href="/" className="text-muted-foreground underline">
+        Retour à l&apos;accueil
+      </Link>
+      <header className="flex flex-col gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight">Bibliothèque de cours</h1>
+        <p className="text-muted-foreground">
+          Des cours partagés par des professeurs. Joue directement, ou duplique un cours pour
+          l&apos;adapter à ta classe sans rien régénérer.
+        </p>
+      </header>
+      <Suspense fallback={<p className="text-muted-foreground">Chargement des cours…</p>}>
+        <LibraryContent searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function LibraryContent({ searchParams }: Pick<PageProps<"/bibliotheque">, "searchParams">) {
+  const filters = libraryFiltersSchema.parse(await searchParams);
+  const [{ courses, hasMore }, account] = await Promise.all([
+    listPublicCourses(filters),
+    getCurrentAccount(),
+  ]);
+  const signInHref = `${SIGN_IN_PATH}?suite=${encodeURIComponent(libraryHref(LIBRARY_PATH, filters))}`;
+
+  return (
+    <>
+      <Filters filters={filters} />
+
+      {account ? (
+        <p className="text-sm text-muted-foreground">
+          Connecté en tant que {account.displayName} ·{" "}
+          <Link href={TEACHER_HOME_PATH} className="underline">
+            Mes cours
+          </Link>
+        </p>
+      ) : null}
+
+      {courses.length === 0 ? (
+        <Card>
+          <p className="text-muted-foreground">
+            Aucun cours ne correspond à ta recherche pour l&apos;instant.
+          </p>
+        </Card>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {courses.map((course) => (
+            <li key={course.id} className="flex">
+              <CourseCard course={course} signedIn={account !== null} signInHref={signInHref} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Pagination filters={filters} hasMore={hasMore} />
+    </>
+  );
+}
+
+/** Search form, submitted as GET so filters live in the URL and can be shared. */
+function Filters({ filters }: { filters: LibraryFilters }) {
+  return (
+    <Card>
+      <Form action={LIBRARY_PATH} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="sm:col-span-2">
+          <Field label="Rechercher" htmlFor="library-q">
+            <Input
+              id="library-q"
+              name="q"
+              type="search"
+              maxLength={MAX_LIBRARY_SEARCH_LENGTH}
+              defaultValue={filters.q}
+              placeholder="Titre du cours"
+            />
+          </Field>
+        </div>
+        <Field label="Matière" htmlFor="library-subject">
+          <Select id="library-subject" name="matiere" defaultValue={filters.matiere ?? ""}>
+            <option value="">Toutes</option>
+            {LIBRARY_SUBJECTS.map((subject) => (
+              <option key={subject.key} value={subject.key}>
+                {subject.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Niveau" htmlFor="library-level">
+          <Select id="library-level" name="niveau" defaultValue={filters.niveau ?? ""}>
+            <option value="">Tous</option>
+            {LIBRARY_LEVELS.map((level) => (
+              <option key={level.key} value={level.key}>
+                {level.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Trier par" htmlFor="library-sort">
+          <Select id="library-sort" name="tri" defaultValue={filters.tri}>
+            {LIBRARY_SORTS.map((sort) => (
+              <option key={sort.key} value={sort.key}>
+                {sort.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <div className="sm:col-span-2 lg:col-span-5">
+          <Button type="submit">Filtrer</Button>
+        </div>
+      </Form>
+    </Card>
+  );
+}
+
+function plural(count: number, singular: string, pluralForm: string): string {
+  return `${count} ${count > 1 ? pluralForm : singular}`;
+}
+
+function CourseCard({
+  course,
+  signedIn,
+  signInHref,
+}: {
+  course: PublicCourseRow;
+  signedIn: boolean;
+  signInHref: string;
+}) {
+  return (
+    <Card className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Badge>{subjectLabel(course.subject)}</Badge>
+        <Badge>{levelLabel(course.level)}</Badge>
+      </div>
+      <h2 className="text-lg font-semibold">{course.title}</h2>
+      <p className="text-sm text-muted-foreground">Par {course.author_name}</p>
+      {course.description ? <p className="line-clamp-3">{course.description}</p> : null}
+      <p className="text-sm text-muted-foreground">
+        {plural(course.question_count, "question", "questions")} ·{" "}
+        {plural(course.player_count, "joueur", "joueurs")} ·{" "}
+        {plural(course.remix_count, "duplication", "duplications")}
+      </p>
+      <div className="mt-auto flex flex-col gap-2 pt-2">
+        <Link href={`/c/${course.share_code}`} className={buttonClasses({ fullWidth: true })}>
+          Jouer
+        </Link>
+        {!course.allow_remix ? (
+          <p className="text-center text-sm text-muted-foreground">
+            Duplication désactivée par l&apos;auteur
+          </p>
+        ) : signedIn ? (
+          <ForkButton sourceId={course.id} title={course.title} />
+        ) : (
+          <Link
+            href={signInHref}
+            className={buttonClasses({ variant: "secondary", fullWidth: true })}
+          >
+            Se connecter pour dupliquer
+          </Link>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function Pagination({ filters, hasMore }: { filters: LibraryFilters; hasMore: boolean }) {
+  if (filters.page === 1 && !hasMore) return null;
+  return (
+    <nav aria-label="Pages de la bibliothèque" className="flex justify-between gap-3">
+      {filters.page > 1 ? (
+        <Link
+          href={libraryHref(LIBRARY_PATH, { ...filters, page: filters.page - 1 })}
+          className={buttonClasses({ variant: "secondary" })}
+        >
+          Page précédente
+        </Link>
+      ) : (
+        <span />
+      )}
+      {hasMore ? (
+        <Link
+          href={libraryHref(LIBRARY_PATH, { ...filters, page: filters.page + 1 })}
+          className={buttonClasses({ variant: "secondary" })}
+        >
+          Page suivante
+        </Link>
+      ) : null}
+    </nav>
+  );
+}

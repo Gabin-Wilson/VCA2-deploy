@@ -1,0 +1,93 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { CourseAdmin } from "@/app/admin/[token]/course-admin";
+import { Card } from "@/components/ui/card";
+import { requireAccount } from "@/lib/accounts/session";
+import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { LIBRARY_PATH } from "@/lib/config/library";
+import { findOwnedCourse } from "@/lib/courses/admin";
+import type { CourseRow } from "@/lib/supabase/types";
+
+import { ListingForm } from "./listing-form";
+
+export const metadata: Metadata = {
+  title: "Espace professeur",
+  robots: { index: false, follow: false },
+};
+
+/**
+ * Teacher space of a course owned by the signed-in account. Same content as
+ * the admin link page, plus the library settings, which need an owner.
+ */
+export default function OwnerCoursePage({ params }: PageProps<"/prof/cours/[courseId]">) {
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
+      <Link href={TEACHER_HOME_PATH} className="text-muted-foreground underline">
+        Retour à mes cours
+      </Link>
+      <Suspense fallback={<p className="text-muted-foreground">Chargement du cours…</p>}>
+        <OwnerCourseContent params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function OwnerCourseContent({ params }: Pick<PageProps<"/prof/cours/[courseId]">, "params">) {
+  const { courseId } = await params;
+  const account = await requireAccount(`/prof/cours/${courseId}`);
+  // Someone else's course answers 404 rather than 403: it does not confirm the id exists.
+  const course = await findOwnedCourse(courseId, account.id);
+  if (!course) notFound();
+
+  return (
+    <CourseAdmin
+      course={course}
+      access={{ kind: "owner", courseId: course.id }}
+      librarySlot={<LibrarySection course={course} />}
+    />
+  );
+}
+
+/** Library settings of the course, and where it stands in the library. */
+function LibrarySection({ course }: { course: CourseRow }) {
+  const isPublic = course.visibility === "public";
+  const published = course.status === "published";
+
+  return (
+    <section aria-labelledby="library-title" className="flex flex-col gap-4">
+      <h2 id="library-title" className="text-xl font-semibold">
+        Bibliothèque
+      </h2>
+      {isPublic ? (
+        <p className="text-muted-foreground">
+          {published ? (
+            <>
+              Ce cours est visible dans la{" "}
+              <Link href={LIBRARY_PATH} className="font-medium text-foreground underline">
+                bibliothèque
+              </Link>
+              .
+            </>
+          ) : (
+            "Ce cours apparaîtra dans la bibliothèque une fois publié."
+          )}
+        </p>
+      ) : null}
+      <Card>
+        <ListingForm
+          courseId={course.id}
+          saved={{
+            visibility: course.visibility,
+            subject: course.subject ?? "",
+            level: course.level ?? "",
+            description: course.description,
+            allowRemix: course.allow_remix,
+          }}
+        />
+      </Card>
+    </section>
+  );
+}

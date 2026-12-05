@@ -20,7 +20,8 @@ export function getSupabaseBrowser(): SupabaseClient<Database> {
     cached = createClient<Database>(
       config.NEXT_PUBLIC_SUPABASE_URL,
       config.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-      // No accounts (ADR 0002): nothing to persist.
+      // Teacher sessions live in an httpOnly cookie read by the server only
+      // (ADR 0008): the browser client never holds a session.
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
   }

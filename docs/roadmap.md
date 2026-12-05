@@ -75,3 +75,15 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - le pitch et un plan de secours (vidéo ou captures) sont prêts.
 - Depends on : 2, 3, 4, 5.
 - Status : planned (cours de démonstration `supabase/seed.sql` fait ; reste le déploiement, le test sur 3 téléphones, la limite de dépense de l'API Claude, le pitch et le plan de secours)
+
+### 7. Comptes professeurs et bibliothèque
+
+- Goal : le professeur retrouve ses cours dans un compte, partage les siens dans une bibliothèque publique et duplique ceux des autres.
+- Done when :
+  - un professeur crée un compte, se connecte, se déconnecte, et retrouve ses cours sur `/prof` ;
+  - créer un cours exige un compte ; un ancien lien d'administration se rattache à un compte et cesse de fonctionner ;
+  - un cours public et publié apparaît dans `/bibliotheque`, cherchable par titre, filtrable par matière et par niveau ;
+  - un professeur connecté duplique un cours public en brouillon privé, questions comprises, sans appel à l'API Claude ;
+  - un visiteur non connecté joue un cours de la bibliothèque mais ne peut pas le dupliquer.
+- Depends on : 3.
+- Status : in progress (code fait, migration testée sur un Postgres local ; reste à appliquer la migration sur le projet Supabase et à tester le parcours de bout en bout)

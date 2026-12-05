@@ -3,7 +3,9 @@
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AdminAccessFields } from "@/components/teacher/admin-access-fields";
 import type { ActionState, QuestionFormValues } from "@/lib/courses/action-state";
+import type { AdminAccess } from "@/lib/courses/admin-access";
 
 import { addQuestionAction } from "./actions";
 import { QuestionFields } from "./question-fields";
@@ -19,12 +21,12 @@ const EMPTY_VALUES: QuestionFormValues = {
 };
 
 /** Form that adds a hand-written question to the course. */
-export function AddQuestionForm({ token }: { token: string }) {
+export function AddQuestionForm({ access }: { access: AdminAccess }) {
   const [state, action, pending] = useActionState(addQuestionAction, INITIAL_STATE);
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <input type="hidden" name="token" value={token} />
+      <AdminAccessFields access={access} />
       <QuestionFields idPrefix="add" defaults={state.values ?? EMPTY_VALUES} />
       {state.error ? (
         <p role="alert" className="text-danger">
