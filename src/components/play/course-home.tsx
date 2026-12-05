@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/layout/page";
 import { GAMES } from "@/games/registry";
+import type { GameId } from "@/lib/config/game";
 import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
 import { ApiClientError, joinCourse } from "@/lib/play/api-client";
 
@@ -23,6 +24,8 @@ export interface CourseHomeProps {
   title: string;
   /** Lessons of the course; the course menu link shows only when there is one. */
   lessonCount: number;
+  /** Mini-games the course can offer, in registry order. */
+  availableGameIds: readonly GameId[];
 }
 
 /**
@@ -30,7 +33,13 @@ export interface CourseHomeProps {
  * otherwise the mini-games side by side, the lessons and the mistakes review,
  * and the live leaderboard next to them. The lessons are open before joining too.
  */
-export function CourseHome({ shareCode, courseId, title, lessonCount }: CourseHomeProps) {
+export function CourseHome({
+  shareCode,
+  courseId,
+  title,
+  lessonCount,
+  availableGameIds,
+}: CourseHomeProps) {
   const { player, save, clear } = usePlayer(shareCode);
 
   if (player === undefined) {
@@ -59,7 +68,7 @@ export function CourseHome({ shareCode, courseId, title, lessonCount }: CourseHo
               Au programme
             </h2>
             <ul className="flex flex-col gap-3">
-              {GAMES.map((game) => (
+              {GAMES.filter((game) => availableGameIds.includes(game.id)).map((game) => (
                 <li key={game.id} className="flex items-center gap-4">
                   <GameIcon gameId={game.id} className="size-11" />
                   <div>
@@ -97,7 +106,7 @@ export function CourseHome({ shareCode, courseId, title, lessonCount }: CourseHo
           <h2 id="games-title" className="font-display text-2xl font-semibold">
             Choisis un mini-jeu
           </h2>
-          <GameList shareCode={shareCode} />
+          <GameList shareCode={shareCode} availableGameIds={availableGameIds} />
           <h2 className="mt-4 font-display text-2xl font-semibold">Réviser</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {lessonCount > 0 ? (
@@ -182,13 +191,20 @@ function JoinForm({
   );
 }
 
-function GameList({ shareCode }: { shareCode: string }) {
-  if (GAMES.length === 0) {
+function GameList({
+  shareCode,
+  availableGameIds,
+}: {
+  shareCode: string;
+  availableGameIds: readonly GameId[];
+}) {
+  const games = GAMES.filter((game) => availableGameIds.includes(game.id));
+  if (games.length === 0) {
     return <p className="text-muted-foreground">Aucun jeu disponible pour le moment.</p>;
   }
   return (
     <ul className="grid gap-4 md:grid-cols-3">
-      {GAMES.map((game) => (
+      {games.map((game) => (
         <li key={game.id} className="flex">
           <Link
             href={`/c/${shareCode}/jouer/${game.id}`}

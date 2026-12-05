@@ -8,7 +8,7 @@ import {
   PLAYER_TOKEN_MAX_LENGTH,
 } from "@/lib/config/play";
 import { normalizeShareCode } from "@/lib/security/tokens";
-import { answerSubmissionSchema } from "@/lib/game/types";
+import { choiceSubmissionSchema, typedSubmissionSchema } from "@/lib/game/types";
 
 /**
  * Request fields whose validation message is written for the student and can
@@ -67,14 +67,22 @@ export const startRunRequestSchema = z.object({
   gameId: z.enum([...GAME_IDS, REVIEW_GAME_ID], { error: "Jeu inconnu" }),
 });
 
-/** Body of `POST /api/play/answer`: the shared submission fields plus identity and run. */
-export const answerRequestSchema = answerSubmissionSchema.extend({
+const answerIdentity = {
   runId: uuidField,
   playerId: uuidField,
   playerToken: playerTokenField,
   // Narrower than the shared schema: the column is a uuid, a free string would reach the database.
   questionId: uuidField,
-});
+};
+
+/**
+ * Body of `POST /api/play/answer`: the shared submission (a choice or a typed
+ * text, never both) plus identity and run.
+ */
+export const answerRequestSchema = z.union([
+  choiceSubmissionSchema.extend(answerIdentity),
+  typedSubmissionSchema.extend(answerIdentity),
+]);
 
 /** A validated join request. */
 export type JoinRequest = z.output<typeof joinRequestSchema>;

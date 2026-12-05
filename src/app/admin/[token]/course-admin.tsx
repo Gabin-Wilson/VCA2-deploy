@@ -15,12 +15,14 @@ import { listQuestions } from "@/lib/courses/teacher";
 import { listDocumentsForPanel } from "@/lib/generation/service";
 import { listLessons } from "@/lib/lessons/service";
 import type { LessonSummary } from "@/lib/lessons/types";
+import { countByFormat } from "@/lib/game/availability";
 import type { Question } from "@/lib/game/types";
 import type { CourseRow } from "@/lib/supabase/types";
 
 import { AddQuestionForm } from "./add-question-form";
 import { CopyField } from "./copy-field";
 import { DocumentsSection } from "./documents-section";
+import { GamesSection } from "./games-section";
 import { LessonsSection } from "./lessons-section";
 import { PublishControl } from "./publish-control";
 import { QuestionCard } from "./question-card";
@@ -136,6 +138,12 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
             />
             {published ? <SharePanel appUrl={appUrl} shareCode={course.share_code} /> : null}
           </section>
+
+          <GamesSection
+            access={access}
+            formatCounts={countByFormat(questions)}
+            disabledGames={course.disabled_games}
+          />
 
           {librarySlot}
         </aside>

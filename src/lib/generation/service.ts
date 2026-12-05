@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import type { AnswerFormatTarget } from "@/lib/config/answers";
 import { DOCUMENTS_BUCKET } from "@/lib/config/storage";
 import { ConfigError } from "@/lib/config/env";
 import {
@@ -16,6 +17,7 @@ import {
   nextLessonPosition,
   updateCourseOverview,
 } from "@/lib/lessons/service";
+import { detectAnswerFormat } from "@/lib/game/answer-format";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { DocumentRow } from "@/lib/supabase/types";
 
@@ -275,6 +277,7 @@ async function claimGenerationSlot(courseId: string): Promise<void> {
  */
 async function loadCourseContext(
   courseId: string,
+  answerFormatTarget: AnswerFormatTarget | undefined,
 ): Promise<{ context: CourseContext; lessonIds: Map<string, string> }> {
   const [lessons, overview] = await Promise.all([
     listLessons(courseId),
@@ -294,6 +297,7 @@ async function loadCourseContext(
         0,
         Math.min(MAX_LESSONS_PER_GENERATION, MAX_LESSONS_PER_COURSE - lessons.length),
       ),
+      answerFormatTarget,
     },
     lessonIds,
   };
@@ -350,13 +354,13 @@ async function storeNewLessons(
  * generations.
  *
  * @param courseId - Course checked by the caller.
- * @param options - Questions requested and optional pasted text.
+ * @param options - Questions requested, optional pasted text and answer format target.
  * @throws {GenerationError} With a French message for the teacher, 429 when the
  *   course has no generation left.
  */
 export async function runGeneration(
   courseId: string,
-  options: { count: number; pastedText?: string },
+  options: { count: number; pastedText?: string; answerFormatTarget?: AnswerFormatTarget },
 ): Promise<GenerationResult> {
   // Fail fast on a missing key, before downloading anything.
   const { client, model } = claudeClientOrThrow();
@@ -364,7 +368,7 @@ export async function runGeneration(
   const rows = await listDocuments(courseId);
   const documents = await Promise.all(rows.map(downloadDocument));
   const input = await prepareModelInput({ documents, pastedText: options.pastedText });
-  const { context, lessonIds } = await loadCourseContext(courseId);
+  const { context, lessonIds } = await loadCourseContext(courseId, options.answerFormatTarget);
   // After the input checks, so an empty request does not spend a slot, and
   // before the only call that costs money.
   await claimGenerationSlot(courseId);
@@ -388,6 +392,7 @@ export async function runGeneration(
         correct_index: question.correctIndex,
         explanation: question.explanation,
         choice_explanations: question.choiceExplanations,
+        answer_format: detectAnswerFormat(question.choices),
         difficulty: question.difficulty,
         lesson_id: question.lessonKey === null ? null : (lessonIds.get(question.lessonKey) ?? null),
       })),

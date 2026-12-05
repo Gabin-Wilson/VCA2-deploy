@@ -3,10 +3,11 @@
  * Adjust them here, not in the code that uses them.
  */
 
+import { ANSWER_FORMATS, type AnswerFormat } from "./answers";
 import type { DIFFICULTY_LEVELS } from "./generation";
 
 /** Identifiers of the available mini-games. */
-export const GAME_IDS = ["quiz-chrono", "survival", "falling-answers"] as const;
+export const GAME_IDS = ["quiz-chrono", "survival", "falling-answers", "asteroids"] as const;
 
 /** Identifier of a mini-game. */
 export type GameId = (typeof GAME_IDS)[number];
@@ -49,3 +50,51 @@ export const FALLING_DURATION_MS = 8000;
 
 /** Delay between the start of two consecutive falling answers, in milliseconds. */
 export const FALLING_STAGGER_MS = 1500;
+
+/** Fewest compatible questions a choice game needs to be offered. */
+export const MIN_QUESTIONS_PER_GAME = 1;
+
+/** Fewest compatible questions a typed game needs to be offered: one question alone makes a poor run. */
+export const MIN_QUESTIONS_TYPED_GAME = 3;
+
+/** Time an asteroid takes to reach the base in "asteroids", in milliseconds. */
+export const ASTEROID_FALL_DURATION_MS = ANSWER_TIME_LIMIT_MS;
+
+/** Interval between two refreshes of the asteroid position, in milliseconds. */
+export const ASTEROID_TICK_MS = 50;
+
+/** How the student answers in a mini-game: picks a choice or types the answer. */
+export type GameInput = "choice" | "typed";
+
+/**
+ * What a mini-game needs from a course. It lives here, not in the game
+ * modules, because availability is also decided server side and those modules
+ * pull in client components.
+ */
+export interface GameMeta {
+  /** Answer formats of the questions the game can play. */
+  answerFormats: readonly AnswerFormat[];
+  /** Fewest compatible questions for the game to be offered. */
+  minQuestions: number;
+  /** Whether the student picks among the choices or types the answer. */
+  input: GameInput;
+}
+
+/** Requirements shared by the games where the student picks among the choices. */
+const CHOICE_GAME_META: GameMeta = {
+  answerFormats: ANSWER_FORMATS,
+  minQuestions: MIN_QUESTIONS_PER_GAME,
+  input: "choice",
+};
+
+/** Requirements of each mini-game; the single source for `GameDefinition`. */
+export const GAME_META: Record<GameId, GameMeta> = {
+  "quiz-chrono": CHOICE_GAME_META,
+  survival: CHOICE_GAME_META,
+  "falling-answers": CHOICE_GAME_META,
+  asteroids: {
+    answerFormats: ["number"],
+    minQuestions: MIN_QUESTIONS_TYPED_GAME,
+    input: "typed",
+  },
+};

@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import type { GameId } from "@/lib/config/game";
+import type { GameId, GameMeta } from "@/lib/config/game";
 
 import type { AnswerResult, AnswerSubmission, PublicQuestion } from "./types";
 
@@ -18,8 +18,11 @@ export interface GameProps {
   onFinish(summary: GameSummary): void;
 }
 
-/** Registration data of a mini-game. */
-export interface GameDefinition {
+/**
+ * Registration data of a mini-game. The requirements (`answerFormats`,
+ * `minQuestions`, `input`) come from `GAME_META` so the server can read them.
+ */
+export interface GameDefinition extends GameMeta {
   id: GameId;
   /** Display name (French UI text). */
   name: string;

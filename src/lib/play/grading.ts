@@ -1,4 +1,6 @@
-import { ANSWER_TIME_LIMIT_MS } from "@/lib/config/game";
+import type { AnswerFormat } from "@/lib/config/answers";
+import { ANSWER_TIME_LIMIT_MS, GAME_META, isGameId, REVIEW_GAME_ID } from "@/lib/config/game";
+import { matchesTypedAnswer } from "@/lib/game/answer-format";
 import { computePoints } from "@/lib/game/points";
 import type { Difficulty } from "@/lib/game/types";
 import type { QuestionRow } from "@/lib/supabase/types";
@@ -11,6 +13,23 @@ export interface Grade {
   elapsedMs: number;
 }
 
+function clampElapsed(elapsedMs: number): number {
+  return Math.min(Math.max(elapsedMs, 0), ANSWER_TIME_LIMIT_MS);
+}
+
+function pointsFor(
+  question: Pick<QuestionRow, "difficulty">,
+  correct: boolean,
+  elapsedMs: number,
+): number {
+  return computePoints({
+    correct,
+    // The database check guarantees the difficulty range, so the cast only narrows the type.
+    difficulty: question.difficulty as Difficulty,
+    elapsedMs,
+  });
+}
+
 /**
  * Grades an answer against the stored question: correctness from
  * `correct_index`, points from `computePoints`. The elapsed time comes from
@@ -21,16 +40,86 @@ export function gradeAnswer(
   choiceIndex: number,
   elapsedMs: number,
 ): Grade {
-  const clamped = Math.min(Math.max(elapsedMs, 0), ANSWER_TIME_LIMIT_MS);
+  const clamped = clampElapsed(elapsedMs);
   const correct = choiceIndex === question.correct_index;
+  return { correct, points: pointsFor(question, correct, clamped), elapsedMs: clamped };
+}
+
+/** Outcome of grading a typed answer. */
+export interface TypedGrade extends Grade {
+  /**
+   * Index of the choice the typed text matches (the right one or a
+   * distractor), `null` when it matches none.
+   */
+  matchedIndex: number | null;
+}
+
+/**
+ * Grades a typed answer: correct when the text matches the right choice
+ * under the question's answer format (see `matchesTypedAnswer`). Scoring and
+ * elapsed clamping are those of `gradeAnswer`.
+ *
+ * @param format - `number` or `word`, the format the question was accepted for.
+ */
+export function gradeTypedAnswer(
+  question: Pick<QuestionRow, "correct_index" | "difficulty" | "choices">,
+  format: "number" | "word",
+  typed: string,
+  elapsedMs: number,
+): TypedGrade {
+  const clamped = clampElapsed(elapsedMs);
+  const { choices, correct_index: correctIndex } = question;
+  const correct = matchesTypedAnswer(format, typed, choices[correctIndex] ?? "");
+  // The right choice first, so a duplicated choice text never reads as a distractor.
+  const matchedIndex = correct
+    ? correctIndex
+    : choices.findIndex((choice) => matchesTypedAnswer(format, typed, choice));
   return {
     correct,
-    // The database check guarantees the difficulty range, so the cast only narrows the type.
-    points: computePoints({
-      correct,
-      difficulty: question.difficulty as Difficulty,
-      elapsedMs: clamped,
-    }),
+    points: pointsFor(question, correct, clamped),
     elapsedMs: clamped,
+    matchedIndex: matchedIndex === -1 ? null : matchedIndex,
   };
+}
+
+/** How a submission answers: by picking a choice or by typing. */
+export type AnswerKind = "choice" | "typed";
+
+const TYPED_NOT_ALLOWED = "Ce jeu ne se joue pas en tapant la réponse";
+const CHOICE_NOT_ALLOWED = "Ce jeu demande de taper la réponse";
+const FORMAT_NOT_ALLOWED = "Cette question ne peut pas être répondue en tapant";
+
+/**
+ * Tells whether a run may take this kind of answer for this question. A
+ * review run takes choices only; a mini-game takes what its `GAME_META.input`
+ * says, and a typed answer also needs a `number` or `word` question that the
+ * game plays.
+ *
+ * @returns `null` when accepted, otherwise the French refusal message (HTTP 400).
+ */
+export function answerKindRefusal(
+  gameId: string,
+  kind: AnswerKind,
+  answerFormat: AnswerFormat,
+): string | null {
+  if (gameId === REVIEW_GAME_ID || !isGameId(gameId)) {
+    return kind === "typed" ? TYPED_NOT_ALLOWED : null;
+  }
+  const meta = GAME_META[gameId];
+  if (meta.input === "choice") return kind === "typed" ? TYPED_NOT_ALLOWED : null;
+  if (kind === "choice") return CHOICE_NOT_ALLOWED;
+  if (answerFormat === "phrase" || !meta.answerFormats.includes(answerFormat)) {
+    return FORMAT_NOT_ALLOWED;
+  }
+  return null;
+}
+
+/**
+ * Format a typed answer is graded under: the question's own format when it
+ * can be typed.
+ *
+ * @returns `number` or `word`, `null` for a `phrase` question.
+ */
+export function typedGradingFormat(answerFormat: AnswerFormat): "number" | "word" | null {
+  return answerFormat === "phrase" ? null : answerFormat;
 }

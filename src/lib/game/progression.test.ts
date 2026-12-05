@@ -49,7 +49,13 @@ describe("orderByDifficulty", () => {
 describe("toPublicQuestion", () => {
   it("drops the answer and the explanation", () => {
     const publicQuestion = toPublicQuestion(MOCK_QUESTIONS[0]);
-    expect(Object.keys(publicQuestion).sort()).toEqual(["choices", "difficulty", "id", "prompt"]);
+    expect(Object.keys(publicQuestion).sort()).toEqual([
+      "answerFormat",
+      "choices",
+      "difficulty",
+      "id",
+      "prompt",
+    ]);
     expect(publicQuestion).not.toHaveProperty("correctIndex");
     expect(publicQuestion).not.toHaveProperty("explanation");
   });
@@ -66,6 +72,15 @@ describe("questionsForGame", () => {
       expect(run).toHaveLength(QUESTIONS_PER_RUN);
       expect(run.map((q) => q.difficulty)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
     }
+  });
+});
+
+describe("questionsForGame format filter", () => {
+  it("drops the questions whose format the game does not accept", () => {
+    const run = questionsForGame("asteroids", MOCK_QUESTIONS);
+    expect(run.length).toBeGreaterThan(0);
+    expect(run.every((q) => q.answerFormat === "number")).toBe(true);
+    expect(run.length).toBeLessThanOrEqual(QUESTIONS_PER_RUN);
   });
 });
 
@@ -91,5 +106,20 @@ describe("answerSubmissionSchema", () => {
     expect(answerSubmissionSchema.safeParse({ ...ok, choiceIndex: 4 }).success).toBe(false);
     expect(answerSubmissionSchema.safeParse({ ...ok, elapsedMs: -1 }).success).toBe(false);
     expect(answerSubmissionSchema.safeParse({ ...ok, choiceIndex: 1.5 }).success).toBe(false);
+  });
+
+  it("accepts a typed answer and rejects both fields, neither or too long a text", () => {
+    const base = { questionId: "q", elapsedMs: 0 };
+    expect(answerSubmissionSchema.safeParse({ ...base, typed: " 12 " }).data).toEqual({
+      ...base,
+      typed: "12",
+    });
+    expect(answerSubmissionSchema.safeParse({ ...base, typed: "1", choiceIndex: 0 }).success).toBe(
+      false,
+    );
+    expect(answerSubmissionSchema.safeParse(base).success).toBe(false);
+    expect(answerSubmissionSchema.safeParse({ ...base, typed: "a".repeat(41) }).success).toBe(
+      false,
+    );
   });
 });

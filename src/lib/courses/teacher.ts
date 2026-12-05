@@ -1,6 +1,7 @@
 import "server-only";
 
 import { SHARE_CODE_MAX_ATTEMPTS } from "@/lib/config/courses";
+import { detectAnswerFormat } from "@/lib/game/answer-format";
 import { generateSecretToken, generateShareCode, hashToken } from "@/lib/security/tokens";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CourseRow, QuestionRow } from "@/lib/supabase/types";
@@ -84,16 +85,19 @@ export async function listQuestions(courseId: string): Promise<QuestionRow[]> {
  * @throws If the insert fails.
  */
 export async function addQuestion(courseId: string, input: QuestionInput): Promise<void> {
-  const { error } = await getSupabaseAdmin().from("questions").insert({
-    course_id: courseId,
-    prompt: input.prompt,
-    choices: input.choices,
-    correct_index: input.correctIndex,
-    explanation: input.explanation,
-    difficulty: input.difficulty,
-    lesson_id: input.lessonId,
-    choice_explanations: input.choiceExplanations,
-  });
+  const { error } = await getSupabaseAdmin()
+    .from("questions")
+    .insert({
+      course_id: courseId,
+      prompt: input.prompt,
+      choices: input.choices,
+      correct_index: input.correctIndex,
+      explanation: input.explanation,
+      difficulty: input.difficulty,
+      lesson_id: input.lessonId,
+      choice_explanations: input.choiceExplanations,
+      answer_format: detectAnswerFormat(input.choices),
+    });
   if (error) throw new Error(`Question creation failed: ${error.message}`);
 }
 
@@ -119,6 +123,7 @@ export async function updateQuestion(
       difficulty: input.difficulty,
       lesson_id: input.lessonId,
       choice_explanations: input.choiceExplanations,
+      answer_format: detectAnswerFormat(input.choices),
     })
     .eq("id", questionId)
     .eq("course_id", courseId)
@@ -167,4 +172,18 @@ export async function setCourseStatus(
   const { error } = await db.from("courses").update({ status }).eq("id", courseId);
   if (error) throw new Error(`Course status update failed: ${error.message}`);
   return "ok";
+}
+
+/**
+ * Replaces the mini-games hidden from the students of a course.
+ *
+ * @param disabledGames - Validated game ids (see `disabledGamesSchema`).
+ * @throws If the update fails.
+ */
+export async function setDisabledGames(courseId: string, disabledGames: string[]): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("courses")
+    .update({ disabled_games: disabledGames })
+    .eq("id", courseId);
+  if (error) throw new Error(`Disabled games update failed: ${error.message}`);
 }

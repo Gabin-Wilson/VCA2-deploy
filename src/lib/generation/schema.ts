@@ -11,6 +11,7 @@ import {
   MAX_LESSON_SUMMARY_LENGTH,
   MAX_LESSON_TITLE_LENGTH,
 } from "@/lib/config/lessons";
+import { normalizeText } from "@/lib/game/answer-format";
 import type { Question } from "@/lib/game/types";
 import type { Lesson } from "@/lib/lessons/types";
 
@@ -19,7 +20,9 @@ import type { Lesson } from "@/lib/lessons/types";
  * is named by the key the model gave it (`lessonKey`), resolved to an id when
  * the lessons are stored.
  */
-export type GeneratedQuestion = Omit<Question, "id" | "lessonId"> & { lessonKey: string | null };
+export type GeneratedQuestion = Omit<Question, "id" | "lessonId" | "answerFormat"> & {
+  lessonKey: string | null;
+};
 
 /** A lesson produced by the model, before it gets a database id and a position. */
 export type GeneratedLesson = Omit<Lesson, "id" | "position"> & {
@@ -140,16 +143,6 @@ const storedLessonSchema = z.object({
   example: trimmedText.transform((v) => clip(v, MAX_LESSON_EXAMPLE_LENGTH)),
   pitfall: trimmedText.transform((v) => clip(v, MAX_LESSON_PITFALL_LENGTH)),
 });
-
-/** Normalizes text for duplicate detection: case, accents and spacing ignored. */
-function normalizeText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 /** Result of `validateGeneratedQuestions`. */
 export interface ValidatedQuestions {

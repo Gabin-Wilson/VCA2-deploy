@@ -1,3 +1,10 @@
+import {
+  DEFAULT_ANSWER_FORMAT_TARGET,
+  MAX_TYPED_DECIMALS,
+  MAX_WORD_LENGTH,
+  MIN_WORD_LENGTH,
+  type AnswerFormatTarget,
+} from "@/lib/config/answers";
 import { CHOICES_PER_QUESTION, DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import type { Difficulty } from "@/lib/game/types";
 
@@ -78,6 +85,25 @@ export interface CourseContext {
   needsOverview: boolean;
   /** Most new lessons the model may add (0 when the course is full). */
   maxNewLessons: number;
+  /** Answer mix the teacher asked for; `mixed` when omitted. */
+  answerFormatTarget?: AnswerFormatTarget;
+}
+
+/** Instruction lines steering the format of the answers, per target. */
+function answerFormatLines(target: AnswerFormatTarget): string[] {
+  const bareRule = `Quand une réponse est naturellement un nombre ou un seul mot, écris-la nue pour qu'un élève puisse la taper : un nombre sans unité (l'unité va dans l'énoncé) et avec au plus ${MAX_TYPED_DECIMALS} chiffres après la virgule (arrondis ou reformule la question sinon), un mot seul sans article.`;
+  switch (target) {
+    case "number":
+      return [
+        `Format des réponses : la grande majorité des questions ont pour bonne réponse un nombre nu (chiffres, signe moins éventuel, partie décimale éventuelle avec une virgule et au plus ${MAX_TYPED_DECIMALS} chiffres après la virgule : arrondis ou reformule la question sinon ; sans unité ni séparateur de milliers ; l'unité est donnée dans l'énoncé). Les ${CHOICES_PER_QUESTION - 1} mauvaises réponses sont aussi des nombres nus.`,
+      ];
+    case "word":
+      return [
+        `Format des réponses : la grande majorité des questions ont pour bonne réponse un seul mot (lettres uniquement, accents autorisés, sans espace, tiret, apostrophe, article ni chiffre, de ${MIN_WORD_LENGTH} à ${MAX_WORD_LENGTH} lettres). Les ${CHOICES_PER_QUESTION - 1} mauvaises réponses sont aussi des mots seuls.`,
+      ];
+    case "mixed":
+      return [bareRule];
+  }
 }
 
 /**
@@ -96,6 +122,7 @@ export function buildUserInstructions(count: number, context: CourseContext): st
     `Rédige ${count} questions à partir des documents de cours ci-dessus.`,
     `Répartition souhaitée : ${mixText}.`,
     "Si les documents ne suffisent pas pour autant de questions distinctes, rédige-en moins plutôt que d'inventer.",
+    ...answerFormatLines(context.answerFormatTarget ?? DEFAULT_ANSWER_FORMAT_TARGET),
     "",
   ];
 

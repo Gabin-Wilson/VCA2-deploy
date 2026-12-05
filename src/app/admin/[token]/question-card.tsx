@@ -2,10 +2,11 @@
 
 import { useActionState, useState } from "react";
 
-import { DifficultyBadge } from "@/components/ui/badge";
+import { Badge, DifficultyBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AdminAccessFields } from "@/components/teacher/admin-access-fields";
+import { ANSWER_FORMAT_BADGE_LABELS } from "@/lib/config/answers";
 import type { ActionState, QuestionFormValues } from "@/lib/courses/action-state";
 import type { AdminAccess } from "@/lib/courses/admin-access";
 import type { Question } from "@/lib/game/types";
@@ -41,6 +42,7 @@ export interface QuestionCardProps {
  * inline edit form, and a two-step delete (the first click asks to confirm).
  */
 export function QuestionCard({ access, question, lessons }: QuestionCardProps) {
+  const formatLabel = ANSWER_FORMAT_BADGE_LABELS[question.answerFormat];
   const lesson = lessons.find((item) => item.id === question.lessonId);
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -88,7 +90,10 @@ export function QuestionCard({ access, question, lessons }: QuestionCardProps) {
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <p className="font-medium">{question.prompt}</p>
-        <DifficultyBadge difficulty={question.difficulty} />
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {formatLabel ? <Badge>{formatLabel}</Badge> : null}
+          <DifficultyBadge difficulty={question.difficulty} />
+        </div>
       </div>
       <ul className="flex flex-col gap-1">
         {question.choices.map((choice, index) => (

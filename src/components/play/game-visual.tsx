@@ -8,7 +8,7 @@ interface GameVisual {
   paths: string[];
 }
 
-const VISUALS: Partial<Record<RunGameId, GameVisual>> = {
+const VISUALS: Record<RunGameId, GameVisual> = {
   [REVIEW_GAME_ID]: {
     tile: "bg-primary text-on-primary",
     paths: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
@@ -26,6 +26,10 @@ const VISUALS: Partial<Record<RunGameId, GameVisual>> = {
   "falling-answers": {
     tile: "bg-answer-b-key text-on-answer-key",
     paths: ["M12 3v14", "m19 10-7 7-7-7", "M5 21h14"],
+  },
+  asteroids: {
+    tile: "bg-accent text-on-accent",
+    paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M9 9h.01", "M15 11h.01", "M11 15h.01"],
   },
 };
 
@@ -51,7 +55,7 @@ export interface GameIconProps {
 
 /** Square colour tile with the game's icon; decorative, the game name is always next to it. */
 export function GameIcon({ gameId, className = "size-10" }: GameIconProps) {
-  const visual = VISUALS[gameId as RunGameId] ?? FALLBACK;
+  const visual = (VISUALS as Partial<Record<string, GameVisual>>)[gameId] ?? FALLBACK;
   return (
     <span
       aria-hidden="true"

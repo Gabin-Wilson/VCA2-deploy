@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { courseTitleSchema, questionInputSchema } from "./schemas";
+import { courseTitleSchema, disabledGamesSchema, questionInputSchema } from "./schemas";
 
 const valid = {
   prompt: "Quelle est la capitale de la France ?",
@@ -91,5 +91,26 @@ describe("courseTitleSchema", () => {
   it("rejects an empty or too long title", () => {
     expect(courseTitleSchema.safeParse("  ").success).toBe(false);
     expect(courseTitleSchema.safeParse("x".repeat(201)).success).toBe(false);
+  });
+});
+
+describe("disabledGamesSchema", () => {
+  it("accepts known game ids and removes duplicates", () => {
+    expect(disabledGamesSchema.parse(["survival", "survival", "quiz-chrono"])).toEqual([
+      "survival",
+      "quiz-chrono",
+    ]);
+  });
+
+  it("accepts an empty list", () => {
+    expect(disabledGamesSchema.parse([])).toEqual([]);
+  });
+
+  it("rejects an unknown game id", () => {
+    expect(disabledGamesSchema.safeParse(["tetris"]).success).toBe(false);
+  });
+
+  it("rejects a non-list", () => {
+    expect(disabledGamesSchema.safeParse("survival").success).toBe(false);
   });
 });

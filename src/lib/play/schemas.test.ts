@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { MAX_TYPED_ANSWER_LENGTH } from "@/lib/config/answers";
 import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
 
 import { answerRequestSchema, joinRequestSchema, startRunRequestSchema } from "./schemas";
@@ -104,5 +105,29 @@ describe("answerRequestSchema", () => {
   it("requires uuids for run and question", () => {
     expect(answerRequestSchema.safeParse({ ...valid, runId: "x" }).success).toBe(false);
     expect(answerRequestSchema.safeParse({ ...valid, questionId: "x" }).success).toBe(false);
+  });
+
+  describe("typed answers", () => {
+    const { choiceIndex: _choice, ...base } = valid;
+    void _choice;
+
+    it("accepts a typed answer and trims it", () => {
+      expect(answerRequestSchema.parse({ ...base, typed: "  3,5 " })).toEqual({
+        ...base,
+        typed: "3,5",
+      });
+    });
+
+    it("rejects both fields, neither, or a blank text", () => {
+      expect(answerRequestSchema.safeParse({ ...valid, typed: "3" }).success).toBe(false);
+      expect(answerRequestSchema.safeParse(base).success).toBe(false);
+      expect(answerRequestSchema.safeParse({ ...base, typed: "   " }).success).toBe(false);
+    });
+
+    it("accepts the longest text and rejects one more character", () => {
+      const ok = "a".repeat(MAX_TYPED_ANSWER_LENGTH);
+      expect(answerRequestSchema.safeParse({ ...base, typed: ok }).success).toBe(true);
+      expect(answerRequestSchema.safeParse({ ...base, typed: ok + "a" }).success).toBe(false);
+    });
   });
 });

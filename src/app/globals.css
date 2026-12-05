@@ -170,3 +170,25 @@ body:has([data-fullscreen]) [data-site-header] {
     animation: none;
   }
 }
+
+/*
+ * "Astéroïdes": the asteroid's height follows --asteroid-progress (0 top, 1 base),
+ * set by the component, which also sets --asteroid-tick-ms from the game config.
+ */
+.asteroid {
+  --asteroid-size: 4rem;
+  --asteroid-rest: 0.5rem;
+  min-height: var(--asteroid-size);
+  top: calc((100% - var(--asteroid-size)) * var(--asteroid-progress, 0));
+  transition:
+    top var(--asteroid-tick-ms) linear,
+    background-color 150ms,
+    border-color 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asteroid {
+    top: var(--asteroid-rest);
+    transition: none;
+  }
+}

@@ -1,7 +1,7 @@
+import { detectAnswerFormat } from "./answer-format";
 import type { Question } from "./types";
 
-/** Twelve general-culture questions (four per difficulty) to play without the AI. */
-export const MOCK_QUESTIONS: Question[] = [
+const MOCK_QUESTION_CONTENT: Omit<Question, "answerFormat">[] = [
   {
     id: "mock-1",
     prompt: "Quelle est la capitale de la France ?",
@@ -128,3 +128,9 @@ export const MOCK_QUESTIONS: Question[] = [
     choiceExplanations: [],
   },
 ];
+
+/** Twelve general-culture questions (four per difficulty) to play without the AI. */
+export const MOCK_QUESTIONS: Question[] = MOCK_QUESTION_CONTENT.map((question) => ({
+  ...question,
+  answerFormat: detectAnswerFormat(question.choices),
+}));

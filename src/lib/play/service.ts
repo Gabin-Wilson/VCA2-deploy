@@ -1,12 +1,14 @@
 import "server-only";
 
 import {
+  type GameId,
   QUESTIONS_PER_RUN,
   REVIEW_GAME_ID,
   type RunGameId,
   SURVIVAL_LIVES,
 } from "@/lib/config/game";
 import { rowToQuestion } from "@/lib/courses/mappers";
+import { availableGameIds, countByFormat, isGameAvailable } from "@/lib/game/availability";
 import { orderByDifficulty, questionsForGame, toPublicQuestion } from "@/lib/game/progression";
 import { getLesson } from "@/lib/lessons/service";
 import type { Lesson } from "@/lib/lessons/types";
@@ -17,7 +19,13 @@ import type { CourseRow } from "@/lib/supabase/types";
 import { isPlayerTokenValid } from "./auth";
 import type { AnswerResult, JoinResponse, StartRunResponse } from "./client-types";
 import { PlayError } from "./errors";
-import { gradeAnswer } from "./grading";
+import {
+  answerKindRefusal,
+  type Grade,
+  gradeAnswer,
+  gradeTypedAnswer,
+  typedGradingFormat,
+} from "./grading";
 import type { AnswerRequest } from "./schemas";
 
 /** Postgres error code of a unique violation. */
@@ -31,13 +39,15 @@ const DB_RUN_OVER = "run_over";
 const NICKNAME_TAKEN = "Ce pseudo est déjà pris dans ce cours";
 const BAD_PLAYER = "Joueur non reconnu, rejoins le cours à nouveau";
 const NO_QUESTIONS = "Ce cours ne contient pas encore de questions";
+const GAME_UNAVAILABLE = "Ce jeu n'est pas disponible pour ce cours";
 const NO_MISTAKES = "Aucune erreur à revoir pour l'instant. Joue une partie, puis reviens ici !";
 const RUN_NOT_FOUND = "Partie introuvable";
 const QUESTION_NOT_FOUND = "Question introuvable";
+const TYPED_FORMAT_REFUSED = "Cette question ne peut pas être répondue en tapant";
 const ALREADY_ANSWERED = "Question déjà répondue";
 
 /** The public part of a published course: never the admin token hash. */
-export type PublishedCourse = Pick<CourseRow, "id" | "title" | "share_code">;
+export type PublishedCourse = Pick<CourseRow, "id" | "title" | "share_code" | "disabled_games">;
 
 /** A player whose token has been checked. */
 export interface AuthenticatedPlayer {
@@ -56,12 +66,28 @@ export interface AuthenticatedPlayer {
 export async function getPublishedCourseByShareCode(code: string): Promise<PublishedCourse | null> {
   const { data, error } = await getSupabaseAdmin()
     .from("courses")
-    .select("id, title, share_code")
+    .select("id, title, share_code, disabled_games")
     .eq("share_code", normalizeShareCode(code))
     .eq("status", "published")
     .maybeSingle();
   if (error) throw new Error(`Course lookup failed: ${error.message}`);
   return data;
+}
+
+/**
+ * Ids of the mini-games a published course offers: not disabled by the
+ * teacher and fed by enough questions of the right answer formats.
+ *
+ * @throws If the database query fails.
+ */
+export async function listAvailableGameIds(course: PublishedCourse): Promise<GameId[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("questions")
+    .select("answer_format")
+    .eq("course_id", course.id);
+  if (error) throw new Error(`Questions lookup failed: ${error.message}`);
+  const counts = countByFormat(data.map((row) => ({ answerFormat: row.answer_format })));
+  return availableGameIds(counts, course.disabled_games);
 }
 
 /**
@@ -128,7 +154,7 @@ async function listMistakeIds(playerId: string): Promise<Set<string>> {
  * easiest first, at most `QUESTIONS_PER_RUN`.
  *
  * @throws {PlayError} 404 when the course is no longer published, 409 when it
- *   has no question, or a review run has no mistake to replay.
+ *   has no question, the game is disabled or lacks compatible questions, or a review run has no mistake to replay.
  */
 export async function startRun(
   player: AuthenticatedPlayer,
@@ -138,7 +164,7 @@ export async function startRun(
 
   const { data: course, error: courseError } = await db
     .from("courses")
-    .select("id")
+    .select("id, disabled_games")
     .eq("id", player.courseId)
     .eq("status", "published")
     .maybeSingle();
@@ -159,6 +185,9 @@ export async function startRun(
     selected = orderByDifficulty(toReview).slice(0, QUESTIONS_PER_RUN);
     if (selected.length === 0) throw new PlayError(409, NO_MISTAKES);
   } else {
+    if (!isGameAvailable(gameId, countByFormat(questions), course.disabled_games)) {
+      throw new PlayError(409, questions.length === 0 ? NO_QUESTIONS : GAME_UNAVAILABLE);
+    }
     selected = questionsForGame(gameId, questions);
     if (selected.length === 0) throw new PlayError(409, NO_QUESTIONS);
   }
@@ -185,12 +214,16 @@ export async function startRun(
  * decided here: correctness from the stored answer, points from the clamped
  * elapsed time, the run total and the leaderboard through `record_answer`.
  *
- * @throws {PlayError} 404 when the run is not the player's or the question is not in its course or
- *   in the run's question list, 409 when the question was already answered or the run is over.
+ * A typed answer is graded on the server like a choice and only accepted
+ * where `answerKindRefusal` allows it.
+ *
+ * @throws {PlayError} 400 when the kind of answer is not accepted for this run or question, 404 when
+ *   the run is not the player's or the question is not in its course or in the run's question list,
+ *   409 when the question was already answered or the run is over.
  */
 export async function submitAnswer(
   player: AuthenticatedPlayer,
-  input: Pick<AnswerRequest, "runId" | "questionId" | "choiceIndex" | "elapsedMs">,
+  input: AnswerRequest,
 ): Promise<AnswerResult> {
   const db = getSupabaseAdmin();
 
@@ -212,15 +245,42 @@ export async function submitAnswer(
   if (questionError) throw new Error(`Question lookup failed: ${questionError.message}`);
   if (!question) throw new PlayError(404, QUESTION_NOT_FOUND);
 
+  const refusal = answerKindRefusal(
+    run.game_id,
+    "typed" in input ? "typed" : "choice",
+    question.answer_format,
+  );
+  if (refusal) throw new PlayError(400, refusal);
+
   const review = run.game_id === REVIEW_GAME_ID;
-  const graded = gradeAnswer(question, input.choiceIndex, input.elapsedMs);
+  let graded: Grade;
+  // Choice that was picked, or that the typed text matches; `null` when none.
+  let matchedIndex: number | null;
+  let typedAnswer: string | null = null;
+  if ("typed" in input) {
+    typedAnswer = input.typed;
+    // answerKindRefusal already let only number and word questions through.
+    const format = typedGradingFormat(question.answer_format);
+    if (!format) throw new PlayError(400, TYPED_FORMAT_REFUSED);
+    ({ matchedIndex, ...graded } = gradeTypedAnswer(
+      question,
+      format,
+      input.typed,
+      input.elapsedMs,
+    ));
+  } else {
+    graded = gradeAnswer(question, input.choiceIndex, input.elapsedMs);
+    matchedIndex = input.choiceIndex;
+  }
   // A review replays known questions: it teaches, it does not score.
   const grade = review ? { ...graded, points: 0 } : graded;
 
   const { data: runPoints, error: recordError } = await db.rpc("record_answer", {
     p_run_id: run.id,
     p_question_id: question.id,
-    p_choice_index: input.choiceIndex,
+    // A typed answer is stored as text, a choice as its index: the table checks exactly one is set.
+    p_choice_index: typedAnswer === null ? matchedIndex : null,
+    p_typed_answer: typedAnswer,
     p_is_correct: grade.correct,
     p_elapsed_ms: grade.elapsedMs,
     p_points: grade.points,
@@ -240,7 +300,8 @@ export async function submitAnswer(
     correct: grade.correct,
     correctIndex: question.correct_index,
     explanation: question.explanation,
-    choiceExplanation: question.choice_explanations[input.choiceIndex] ?? "",
+    choiceExplanation:
+      matchedIndex === null ? "" : (question.choice_explanations[matchedIndex] ?? ""),
     lesson: await lessonOf(question.course_id, question.lesson_id),
     points: grade.points,
     runPoints,

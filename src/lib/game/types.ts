@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
 
 export type { Difficulty } from "@/lib/config/game";
+import { type AnswerFormat, MAX_TYPED_ANSWER_LENGTH } from "@/lib/config/answers";
 import type { Difficulty } from "@/lib/config/game";
 import type { Lesson } from "@/lib/lessons/types";
 
@@ -14,6 +15,8 @@ export interface Question {
   correctIndex: number;
   explanation: string;
   difficulty: Difficulty;
+  /** Whether the right answer can also be typed, detected from the choices. */
+  answerFormat: AnswerFormat;
   /** Lesson ("notion") the question checks; `null` when it has none. */
   lessonId: string | null;
   /** Why each choice is right or wrong, in the order of `choices`; empty when unknown. */
@@ -26,12 +29,10 @@ export type PublicQuestion = Omit<
   "correctIndex" | "explanation" | "lessonId" | "choiceExplanations"
 >;
 
-/** An answer sent by the student. */
-export interface AnswerSubmission {
-  questionId: string;
-  choiceIndex: number;
-  elapsedMs: number;
-}
+/** An answer sent by the student: a picked choice or a typed text. */
+export type AnswerSubmission =
+  | { questionId: string; elapsedMs: number; choiceIndex: number }
+  | { questionId: string; elapsedMs: number; typed: string };
 
 /** The server's verdict on an answer, revealed after submission. */
 export interface AnswerResult {
@@ -51,13 +52,29 @@ export interface AnswerResult {
   runPoints: number;
 }
 
-/** Validates an answer received from the browser. */
-export const answerSubmissionSchema = z.object({
+const submissionBase = {
   questionId: z.string().min(1),
+  elapsedMs: z.number().int().min(0),
+};
+
+/** Validates an answer by choice. Strict: an extra `typed` field is refused. */
+export const choiceSubmissionSchema = z.strictObject({
+  ...submissionBase,
   choiceIndex: z
     .number()
     .int()
     .min(0)
     .max(CHOICES_PER_QUESTION - 1),
-  elapsedMs: z.number().int().min(0),
 });
+
+/** Validates a typed answer: trimmed, 1 to `MAX_TYPED_ANSWER_LENGTH` characters. */
+export const typedSubmissionSchema = z.strictObject({
+  ...submissionBase,
+  typed: z.string().trim().min(1).max(MAX_TYPED_ANSWER_LENGTH),
+});
+
+/**
+ * Validates an answer received from the browser: exactly one of
+ * `choiceIndex` or `typed`.
+ */
+export const answerSubmissionSchema = z.union([choiceSubmissionSchema, typedSubmissionSchema]);

@@ -6,6 +6,7 @@ import {
   MAX_EXPLANATION_LENGTH,
   MAX_PROMPT_LENGTH,
 } from "@/lib/config/courses";
+import { GAME_IDS } from "@/lib/config/game";
 import { CHOICES_PER_QUESTION, DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { MAX_CHOICE_EXPLANATION_LENGTH } from "@/lib/config/lessons";
 
@@ -75,3 +76,11 @@ export const questionInputSchema = z.object({
 
 /** A validated question, ready to store. */
 export type QuestionInput = z.infer<typeof questionInputSchema>;
+
+/**
+ * Validates the ids of the mini-games a teacher hides from students: known
+ * game ids only, duplicates removed.
+ */
+export const disabledGamesSchema = z
+  .array(z.enum(GAME_IDS, "Ce jeu n'existe pas."))
+  .transform((ids) => [...new Set(ids)]);

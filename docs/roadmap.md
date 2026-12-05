@@ -103,3 +103,14 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
 - Depends on : 2, 4.
 - Status : in progress (code fait, migration testée sur un Postgres local ; reste à appliquer la migration et le seed sur le projet Supabase et à tester avec une vraie génération)
 
+### 9. Formats de réponse et mini-jeux à saisie
+
+- Goal : détecter si la bonne réponse d'une question peut se taper, et proposer à chaque cours seulement les mini-jeux qu'il peut alimenter, dont un premier jeu à saisie (ADR 0012).
+- Done when :
+  - chaque question enregistrée reçoit un format (`number`, `word`, `phrase`) détecté par le code, y compris à l'ajout et à la modification par le professeur ;
+  - le professeur oriente la génération (« Type de réponses visé ») et masque des jeux (« Jeux proposés aux élèves ») ;
+  - un cours ne propose un jeu que s'il a assez de questions des formats du jeu, et le serveur le refuse sinon ;
+  - Astéroïdes se joue sur téléphone, la réponse tapée est notée côté serveur et la bonne réponse n'arrive qu'avec le verdict ;
+  - la migration `20261206120000_answer_formats.sql` est appliquée sur le Supabase de production.
+- Depends on : 2, 4.
+- Status : in progress (code fait ; reste à appliquer la migration sur le projet Supabase et à tester Astéroïdes sur téléphone avec une vraie génération). Étape suivante : un jeu de mots (par exemple des mots fléchés) sur le format `word`.
