@@ -114,4 +114,19 @@ describe("answerSubmissionSchema", () => {
     expect(answerSubmissionSchema.safeParse({ ...ok, elapsedMs: -1 }).success).toBe(false);
     expect(answerSubmissionSchema.safeParse({ ...ok, choiceIndex: 1.5 }).success).toBe(false);
   });
+
+  it("accepts a typed answer and rejects both fields, neither or too long a text", () => {
+    const base = { questionId: "q", elapsedMs: 0 };
+    expect(answerSubmissionSchema.safeParse({ ...base, typed: " 12 " }).data).toEqual({
+      ...base,
+      typed: "12",
+    });
+    expect(answerSubmissionSchema.safeParse({ ...base, typed: "1", choiceIndex: 0 }).success).toBe(
+      false,
+    );
+    expect(answerSubmissionSchema.safeParse(base).success).toBe(false);
+    expect(answerSubmissionSchema.safeParse({ ...base, typed: "a".repeat(41) }).success).toBe(
+      false,
+    );
+  });
 });

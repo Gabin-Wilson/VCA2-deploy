@@ -5,7 +5,7 @@ import { authenticatePlayer, submitAnswer } from "@/lib/play/service";
 
 /**
  * `POST /api/play/answer` with `{ runId, playerId, playerToken, questionId,
- * choiceIndex, elapsedMs }`: records the answer and reveals the verdict as
+ * elapsedMs, choiceIndex | typed }`: records the answer and reveals the verdict as
  * `AnswerResult`. This is the only response that carries a correct answer.
  */
 export function POST(request: Request): Promise<Response> {

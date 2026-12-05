@@ -22,6 +22,9 @@ export const MAX_WORD_LENGTH = 15;
  */
 export const MAX_TYPED_DECIMALS = 2;
 
+/** Most characters a typed answer may have; longer text is rejected by the API. */
+export const MAX_TYPED_ANSWER_LENGTH = 40;
+
 /**
  * Answer mix a teacher can steer generation toward: `mixed` leaves the model
  * free, `number` and `word` ask for mostly typeable answers of that format.

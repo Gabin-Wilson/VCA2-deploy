@@ -76,7 +76,8 @@ export function submitAnswer(
     playerId: player.playerId,
     playerToken: player.playerToken,
     questionId: answer.questionId,
-    choiceIndex: answer.choiceIndex,
+    // Exactly one of the two is present, the server refuses both.
+    ...("typed" in answer ? { typed: answer.typed } : { choiceIndex: answer.choiceIndex }),
     elapsedMs: Math.round(answer.elapsedMs),
   });
 }

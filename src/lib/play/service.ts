@@ -19,7 +19,7 @@ import type { CourseRow } from "@/lib/supabase/types";
 import { isPlayerTokenValid } from "./auth";
 import type { AnswerResult, JoinResponse, StartRunResponse } from "./client-types";
 import { PlayError } from "./errors";
-import { gradeAnswer } from "./grading";
+import { answerKindRefusal, type Grade, gradeAnswer, gradeTypedAnswer } from "./grading";
 import type { AnswerRequest } from "./schemas";
 
 /** Postgres error code of a unique violation. */
@@ -207,12 +207,16 @@ export async function startRun(
  * decided here: correctness from the stored answer, points from the clamped
  * elapsed time, the run total and the leaderboard through `record_answer`.
  *
- * @throws {PlayError} 404 when the run is not the player's or the question is not in its course or
- *   in the run's question list, 409 when the question was already answered or the run is over.
+ * A typed answer is graded on the server like a choice and only accepted
+ * where `answerKindRefusal` allows it.
+ *
+ * @throws {PlayError} 400 when the kind of answer is not accepted for this run or question, 404 when
+ *   the run is not the player's or the question is not in its course or in the run's question list,
+ *   409 when the question was already answered or the run is over.
  */
 export async function submitAnswer(
   player: AuthenticatedPlayer,
-  input: Pick<AnswerRequest, "runId" | "questionId" | "choiceIndex" | "elapsedMs">,
+  input: AnswerRequest,
 ): Promise<AnswerResult> {
   const db = getSupabaseAdmin();
 
@@ -234,15 +238,41 @@ export async function submitAnswer(
   if (questionError) throw new Error(`Question lookup failed: ${questionError.message}`);
   if (!question) throw new PlayError(404, QUESTION_NOT_FOUND);
 
+  const refusal = answerKindRefusal(
+    run.game_id,
+    "typed" in input ? "typed" : "choice",
+    question.answer_format,
+  );
+  if (refusal) throw new PlayError(400, refusal);
+
   const review = run.game_id === REVIEW_GAME_ID;
-  const graded = gradeAnswer(question, input.choiceIndex, input.elapsedMs);
+  let graded: Grade;
+  // Choice that was picked, or that the typed text matches; `null` when none.
+  let matchedIndex: number | null;
+  let typedAnswer: string | null = null;
+  if ("typed" in input) {
+    typedAnswer = input.typed;
+    // answerKindRefusal let only number and word questions through.
+    const format = question.answer_format === "number" ? "number" : "word";
+    ({ matchedIndex, ...graded } = gradeTypedAnswer(
+      question,
+      format,
+      input.typed,
+      input.elapsedMs,
+    ));
+  } else {
+    graded = gradeAnswer(question, input.choiceIndex, input.elapsedMs);
+    matchedIndex = input.choiceIndex;
+  }
   // A review replays known questions: it teaches, it does not score.
   const grade = review ? { ...graded, points: 0 } : graded;
 
   const { data: runPoints, error: recordError } = await db.rpc("record_answer", {
     p_run_id: run.id,
     p_question_id: question.id,
-    p_choice_index: input.choiceIndex,
+    // A typed answer is stored as text, a choice as its index: the table checks exactly one is set.
+    p_choice_index: typedAnswer === null ? matchedIndex : null,
+    p_typed_answer: typedAnswer,
     p_is_correct: grade.correct,
     p_elapsed_ms: grade.elapsedMs,
     p_points: grade.points,
@@ -262,7 +292,8 @@ export async function submitAnswer(
     correct: grade.correct,
     correctIndex: question.correct_index,
     explanation: question.explanation,
-    choiceExplanation: question.choice_explanations[input.choiceIndex] ?? "",
+    choiceExplanation:
+      matchedIndex === null ? "" : (question.choice_explanations[matchedIndex] ?? ""),
     lesson: await lessonOf(question.course_id, question.lesson_id),
     points: grade.points,
     runPoints,
