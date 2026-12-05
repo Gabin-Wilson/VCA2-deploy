@@ -79,6 +79,15 @@ describe("startRunRequestSchema", () => {
     expect(startRunRequestSchema.safeParse({ ...valid, playerId: "abc" }).success).toBe(false);
     expect(startRunRequestSchema.safeParse({ ...valid, playerToken: "" }).success).toBe(false);
   });
+
+  it("normalises the chosen levels and refuses an empty or unknown one", () => {
+    expect(startRunRequestSchema.parse({ ...valid, difficulties: [3, 1, 3] })).toEqual({
+      ...valid,
+      difficulties: [1, 3],
+    });
+    expect(startRunRequestSchema.safeParse({ ...valid, difficulties: [] }).success).toBe(false);
+    expect(startRunRequestSchema.safeParse({ ...valid, difficulties: [4] }).success).toBe(false);
+  });
 });
 
 describe("answerRequestSchema", () => {
@@ -128,6 +137,26 @@ describe("answerRequestSchema", () => {
       const ok = "a".repeat(MAX_TYPED_ANSWER_LENGTH);
       expect(answerRequestSchema.safeParse({ ...base, typed: ok }).success).toBe(true);
       expect(answerRequestSchema.safeParse({ ...base, typed: ok + "a" }).success).toBe(false);
+    });
+  });
+
+  describe("timed-out answers", () => {
+    const { choiceIndex: _choice, ...base } = valid;
+    void _choice;
+
+    it("accepts a timeout with neither a choice nor a text", () => {
+      expect(answerRequestSchema.parse({ ...base, timedOut: true })).toEqual({
+        ...base,
+        timedOut: true,
+      });
+    });
+
+    it("rejects a timeout mixed with a choice or a text, or set to false", () => {
+      expect(answerRequestSchema.safeParse({ ...valid, timedOut: true }).success).toBe(false);
+      expect(answerRequestSchema.safeParse({ ...base, typed: "3", timedOut: true }).success).toBe(
+        false,
+      );
+      expect(answerRequestSchema.safeParse({ ...base, timedOut: false }).success).toBe(false);
     });
   });
 });

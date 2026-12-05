@@ -1,5 +1,11 @@
 import type { AnswerFormat } from "@/lib/config/answers";
-import { ANSWER_TIME_LIMIT_MS, GAME_META, isGameId, REVIEW_GAME_ID } from "@/lib/config/game";
+import {
+  ANSWER_TIME_LIMIT_MS,
+  GAME_IDS,
+  GAME_META,
+  isGameId,
+  REVIEW_GAME_ID,
+} from "@/lib/config/game";
 import { matchesTypedAnswer } from "@/lib/game/answer-format";
 import { computePoints } from "@/lib/game/points";
 import type { Difficulty } from "@/lib/game/types";
@@ -13,7 +19,8 @@ export interface Grade {
   elapsedMs: number;
 }
 
-function clampElapsed(elapsedMs: number): number {
+/** Clamps a browser-reported elapsed time to `[0, ANSWER_TIME_LIMIT_MS]` before use and storage. */
+export function clampElapsed(elapsedMs: number): number {
   return Math.min(Math.max(elapsedMs, 0), ANSWER_TIME_LIMIT_MS);
 }
 
@@ -43,6 +50,32 @@ export function gradeAnswer(
   const clamped = clampElapsed(elapsedMs);
   const correct = choiceIndex === question.correct_index;
   return { correct, points: pointsFor(question, correct, clamped), elapsedMs: clamped };
+}
+
+/**
+ * Grades a timed-out answer: always wrong and worth nothing. The elapsed time
+ * is clamped like any other before storage.
+ */
+export function gradeTimeout(elapsedMs: number): Grade {
+  return { correct: false, points: 0, elapsedMs: clampElapsed(elapsedMs) };
+}
+
+/** Games whose runs take choices: the choice mini-games and the review. */
+export const CHOICE_RUN_GAMES: readonly string[] = [
+  ...GAME_IDS.filter((id) => GAME_META[id].input === "choice"),
+  REVIEW_GAME_ID,
+];
+
+/**
+ * Points a right answer is worth for difficulty 1, 2 and 3, after `elapsedMs`
+ * (clamped). Lets the database pick the one of the question without knowing
+ * the scoring rules (`submit_choice_answer`).
+ */
+export function rightAnswerPointsByDifficulty(elapsedMs: number): [number, number, number] {
+  const elapsed = clampElapsed(elapsedMs);
+  const points = (difficulty: Difficulty) =>
+    computePoints({ correct: true, difficulty, elapsedMs: elapsed });
+  return [points(1), points(2), points(3)];
 }
 
 /** Outcome of grading a typed answer. */
@@ -82,11 +115,12 @@ export function gradeTypedAnswer(
   };
 }
 
-/** How a submission answers: by picking a choice or by typing. */
-export type AnswerKind = "choice" | "typed";
+/** How a submission answers: by picking a choice, by typing, or by letting the time run out. */
+export type AnswerKind = "choice" | "typed" | "timeout";
 
 const TYPED_NOT_ALLOWED = "Ce jeu ne se joue pas en tapant la réponse";
-const CHOICE_NOT_ALLOWED = "Ce jeu demande de taper la réponse";
+/** Refusal message for a choice sent to a typed game. */
+export const CHOICE_NOT_ALLOWED = "Ce jeu demande de taper la réponse";
 const FORMAT_NOT_ALLOWED = "Cette question ne peut pas être répondue en tapant";
 
 /**
@@ -95,6 +129,8 @@ const FORMAT_NOT_ALLOWED = "Cette question ne peut pas être répondue en tapant
  * says, and a typed answer also needs a `number` or `word` question that the
  * game plays.
  *
+ * A timeout is accepted in every run: any timed game can run out of time.
+ *
  * @returns `null` when accepted, otherwise the French refusal message (HTTP 400).
  */
 export function answerKindRefusal(
@@ -102,6 +138,7 @@ export function answerKindRefusal(
   kind: AnswerKind,
   answerFormat: AnswerFormat,
 ): string | null {
+  if (kind === "timeout") return null;
   if (gameId === REVIEW_GAME_ID || !isGameId(gameId)) {
     return kind === "typed" ? TYPED_NOT_ALLOWED : null;
   }

@@ -66,6 +66,11 @@ describe("questionsForGame", () => {
     expect(questionsForGame("survival", MOCK_QUESTIONS)).toHaveLength(MOCK_QUESTIONS.length);
   });
 
+  it("gives Mots fléchés every one-word question to pick its grid from", () => {
+    const words = MOCK_QUESTIONS.filter((q) => q.answerFormat === "word");
+    expect(questionsForGame("arrow-words", MOCK_QUESTIONS)).toHaveLength(words.length);
+  });
+
   it("keeps the easiest QUESTIONS_PER_RUN for the other games", () => {
     for (const id of ["quiz-chrono", "falling-answers"] as const) {
       const run = questionsForGame(id, MOCK_QUESTIONS, sequence([0.2, 0.7]));

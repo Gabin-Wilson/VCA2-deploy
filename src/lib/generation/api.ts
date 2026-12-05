@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ANSWER_FORMAT_TARGETS, DEFAULT_ANSWER_FORMAT_TARGET } from "@/lib/config/answers";
+import { difficultyListSchema } from "@/lib/game/difficulties";
 import { MAX_PASTED_TEXT_CHARS, MAX_QUESTIONS_PER_GENERATION } from "@/lib/config/generation";
 
 /**
@@ -38,6 +39,8 @@ export const generateRequestSchema = z.object({
   count: z.int().min(1).max(MAX_QUESTIONS_PER_GENERATION),
   pastedText: z.string().max(MAX_PASTED_TEXT_CHARS).optional(),
   answerFormatTarget: z.enum(ANSWER_FORMAT_TARGETS).default(DEFAULT_ANSWER_FORMAT_TARGET),
+  /** Difficulty levels to generate; all of them when omitted. */
+  difficulties: difficultyListSchema.optional(),
 });
 
 /** A document as listed in the teacher panel. */

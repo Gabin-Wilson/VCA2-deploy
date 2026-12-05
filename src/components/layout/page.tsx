@@ -1,5 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 
+import { SiteHeader } from "./site-header";
+
 /** Width of a page's content. */
 export type PageWidth = "narrow" | "reading" | "default" | "wide";
 
@@ -20,15 +22,21 @@ export interface PageProps extends HTMLAttributes<HTMLElement> {
 }
 
 /**
- * Main element of a page: one shared width and padding, so every screen lines
- * up with the site header.
+ * Frame of a standard page: the site header, then the main element with one
+ * shared width and padding, so every screen lines up with the header. Full
+ * screen views (a game, the review, the projected leaderboard) do not use it,
+ * so they have no site header by construction.
  */
 export function Page({ width = "default", className, children, ...props }: PageProps) {
   const base = `mx-auto flex w-full ${WIDTHS[width]} flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10`;
   return (
-    <main className={className ? `${base} ${className}` : base} {...props}>
-      {children}
-    </main>
+    <>
+      {/* The header lines up with wide pages; narrower pages keep the standard header. */}
+      <SiteHeader wide={width === "wide"} />
+      <main className={className ? `${base} ${className}` : base} {...props}>
+        {children}
+      </main>
+    </>
   );
 }
 

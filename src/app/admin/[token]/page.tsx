@@ -20,7 +20,7 @@ import { CourseAdmin } from "./course-admin";
  */
 export default function AdminPage({ params }: PageProps<"/admin/[token]">) {
   return (
-    <Page>
+    <Page width="wide">
       <Suspense fallback={<p className="text-muted-foreground">Chargement du cours…</p>}>
         <AdminContent params={params} />
       </Suspense>

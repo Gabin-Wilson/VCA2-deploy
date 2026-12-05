@@ -1,5 +1,7 @@
 import "server-only";
 
+import { io } from "next/cache";
+
 import { SESSION_DURATION_DAYS } from "@/lib/config/accounts";
 import { hashPassword, verifyPassword } from "@/lib/security/passwords";
 import { generateSecretToken, hashToken } from "@/lib/security/tokens";
@@ -108,6 +110,9 @@ export async function createSession(
  */
 export async function findAccountBySessionToken(token: string): Promise<CurrentAccount | null> {
   if (!token) return null;
+  // The session expiry is checked against the current time, which must be read
+  // per request: io() tells Next.js so (it resolves at once during a request).
+  await io();
   const db = getSupabaseAdmin();
   const { data: session, error } = await db
     .from("sessions")

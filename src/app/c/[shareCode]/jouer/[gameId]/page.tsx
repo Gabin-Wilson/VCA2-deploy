@@ -9,13 +9,7 @@ import { getPublishedCourseByShareCode } from "@/lib/play/service";
 export default function PlayPage({ params }: PageProps<"/c/[shareCode]/jouer/[gameId]">) {
   return (
     // The game brings its own frame (top bar, main area, leaderboard).
-    <Suspense
-      fallback={
-        <p data-fullscreen className="p-6 text-muted-foreground">
-          Chargement…
-        </p>
-      }
-    >
+    <Suspense fallback={<p className="p-6 text-muted-foreground">Chargement…</p>}>
       <PlayContent params={params} />
     </Suspense>
   );

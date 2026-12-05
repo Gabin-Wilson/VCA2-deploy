@@ -3,6 +3,8 @@
  * handlers and the student pages. Type-only: safe to import from the browser.
  */
 
+import type { GameSpeed } from "@/lib/config/game";
+import type { CrosswordLayout } from "@/lib/game/crossword";
 import type { AnswerResult, PublicQuestion } from "@/lib/game/types";
 
 export type { AnswerResult, PublicQuestion };
@@ -19,6 +21,10 @@ export interface JoinResponse {
 export interface StartRunResponse {
   runId: string;
   questions: PublicQuestion[];
+  /** Speed of the timed games, set by the teacher for the course. */
+  speed: GameSpeed;
+  /** Grid of a "Mots fléchés" run, without letters; absent for the other games. */
+  crossword?: CrosswordLayout;
 }
 
 /** Body of every error response; `error` is a message in French fit for display. */

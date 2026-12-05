@@ -18,6 +18,7 @@ import {
   updateCourseOverview,
 } from "@/lib/lessons/service";
 import { detectAnswerFormat } from "@/lib/game/answer-format";
+import type { Difficulty } from "@/lib/game/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { DocumentRow } from "@/lib/supabase/types";
 
@@ -179,6 +180,27 @@ async function removeObjects(paths: string[]): Promise<void> {
 }
 
 /**
+ * Deletes a whole course: its row, which takes along everything stored with it
+ * (questions, lessons, documents, players, runs, answers, scores: every foreign
+ * key cascades), then its document files, which the database does not hold.
+ * Courses duplicated from it keep living, without their origin link.
+ *
+ * @throws If the database delete fails; a file left in storage is only logged.
+ */
+export async function deleteCourseWithFiles(courseId: string): Promise<void> {
+  const db = getSupabaseAdmin();
+  // Read the file paths first: the cascade removes their records with the course.
+  const { data: documents, error: listError } = await db
+    .from("documents")
+    .select("storage_path")
+    .eq("course_id", courseId);
+  if (listError) throw new Error(`Documents lookup failed: ${listError.message}`);
+  const { error } = await db.from("courses").delete().eq("id", courseId);
+  if (error) throw new Error(`Course delete failed: ${error.message}`);
+  if (documents.length > 0) await removeObjects(documents.map((row) => row.storage_path));
+}
+
+/**
  * Deletes a document of the course: its record, then its stored file.
  * Questions already generated from it are kept.
  *
@@ -278,6 +300,7 @@ async function claimGenerationSlot(courseId: string): Promise<void> {
 async function loadCourseContext(
   courseId: string,
   answerFormatTarget: AnswerFormatTarget | undefined,
+  difficulties: readonly Difficulty[] | undefined,
 ): Promise<{ context: CourseContext; lessonIds: Map<string, string> }> {
   const [lessons, overview] = await Promise.all([
     listLessons(courseId),
@@ -298,6 +321,7 @@ async function loadCourseContext(
         Math.min(MAX_LESSONS_PER_GENERATION, MAX_LESSONS_PER_COURSE - lessons.length),
       ),
       answerFormatTarget,
+      difficulties,
     },
     lessonIds,
   };
@@ -354,13 +378,18 @@ async function storeNewLessons(
  * generations.
  *
  * @param courseId - Course checked by the caller.
- * @param options - Questions requested, optional pasted text and answer format target.
+ * @param options - Questions requested, optional pasted text, answer format target and difficulty levels.
  * @throws {GenerationError} With a French message for the teacher, 429 when the
  *   course has no generation left.
  */
 export async function runGeneration(
   courseId: string,
-  options: { count: number; pastedText?: string; answerFormatTarget?: AnswerFormatTarget },
+  options: {
+    count: number;
+    pastedText?: string;
+    answerFormatTarget?: AnswerFormatTarget;
+    difficulties?: readonly Difficulty[];
+  },
 ): Promise<GenerationResult> {
   // Fail fast on a missing key, before downloading anything.
   const { client, model } = claudeClientOrThrow();
@@ -368,7 +397,11 @@ export async function runGeneration(
   const rows = await listDocuments(courseId);
   const documents = await Promise.all(rows.map(downloadDocument));
   const input = await prepareModelInput({ documents, pastedText: options.pastedText });
-  const { context, lessonIds } = await loadCourseContext(courseId, options.answerFormatTarget);
+  const { context, lessonIds } = await loadCourseContext(
+    courseId,
+    options.answerFormatTarget,
+    options.difficulties,
+  );
   // After the input checks, so an empty request does not spend a slot, and
   // before the only call that costs money.
   await claimGenerationSlot(courseId);

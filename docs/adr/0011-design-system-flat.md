@@ -13,7 +13,7 @@ L'équipe adopte le design system décrit dans `docs/design-system.md` :
 
 - **Style flat** : aplats pleins, traits de 1px, coins de 4px au plus, aucune ombre ni dégradé. Les états changent la couleur, jamais le relief.
 - **Palette à 65 %** entre une version douce (pastel) et une version vive : bleu, violet, ambre, fond blanc cassé. Chaque couleur est mélangée en OKLab, puis ajustée en clarté jusqu'à 4,5:1 pour le texte.
-- **Réponses A à D** en quatre couleurs fixes. Après validation par le serveur, la bonne réponse passe à sa couleur vive (100 %), la mauvaise réponse touchée devient rouge, les autres s'estompent.
+- **Réponses A à D** en quatre couleurs fixes. Après validation par le serveur, la bonne réponse passe en vert plein avec une coche, la mauvaise réponse touchée en rouge plein avec une croix, les autres s'estompent.
 - **Polices** : Nunito pour le texte, Fredoka pour les titres, les scores et les lettres des réponses, chargées par `next/font/google`.
 - **Thèmes** : clair et sombre selon l'appareil ; le classement projeté est toujours sombre (`data-theme="dark"`).
 
@@ -22,7 +22,7 @@ L'équipe adopte le design system décrit dans `docs/design-system.md` :
 - Palette vive d'origine (bleu #2563EB, violet, or) : jugée trop tape-à-l'œil.
 - Palette pastel : jugée trop pâle.
 - Quatre autres palettes (sauge, bleu nuit, terracotta, pétrole) : présentées sur les mêmes écrans, non retenues.
-- Bonne réponse en vert : remplacée par la couleur vive de la réponse, plus gratifiante ; le vert reste pour les messages et badges.
+- Bonne réponse dans sa propre couleur, en version vive : essayée, puis abandonnée. Sans bandeau « Raté », une réponse orange ou brune se confondait avec le rouge de l'erreur ; le vert, absent des quatre couleurs de réponse, ne se confond avec rien.
 
 ## Consequences
 

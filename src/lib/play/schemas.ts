@@ -7,8 +7,13 @@ import {
   NICKNAME_MIN_LENGTH,
   PLAYER_TOKEN_MAX_LENGTH,
 } from "@/lib/config/play";
+import { difficultyListSchema } from "@/lib/game/difficulties";
 import { normalizeShareCode } from "@/lib/security/tokens";
-import { choiceSubmissionSchema, typedSubmissionSchema } from "@/lib/game/types";
+import {
+  choiceSubmissionSchema,
+  timedOutSubmissionSchema,
+  typedSubmissionSchema,
+} from "@/lib/game/types";
 
 /**
  * Request fields whose validation message is written for the student and can
@@ -65,6 +70,8 @@ export const startRunRequestSchema = z.object({
   playerId: uuidField,
   playerToken: playerTokenField,
   gameId: z.enum([...GAME_IDS, REVIEW_GAME_ID], { error: "Jeu inconnu" }),
+  /** Difficulty levels to play; every level when omitted. Ignored by a review. */
+  difficulties: difficultyListSchema.optional(),
 });
 
 const answerIdentity = {
@@ -76,12 +83,13 @@ const answerIdentity = {
 };
 
 /**
- * Body of `POST /api/play/answer`: the shared submission (a choice or a typed
- * text, never both) plus identity and run.
+ * Body of `POST /api/play/answer`: the shared submission (a choice, a typed
+ * text or a timeout, exactly one) plus identity and run.
  */
 export const answerRequestSchema = z.union([
   choiceSubmissionSchema.extend(answerIdentity),
   typedSubmissionSchema.extend(answerIdentity),
+  timedOutSubmissionSchema.extend(answerIdentity),
 ]);
 
 /** A validated join request. */

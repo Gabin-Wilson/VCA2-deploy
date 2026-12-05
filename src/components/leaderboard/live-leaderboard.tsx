@@ -32,6 +32,8 @@ export interface LiveLeaderboardProps {
   variant?: "embedded" | "projected";
   /** Restricts the component to one game's board, without tabs. Used by the projected page columns. */
   gameId?: GameId;
+  /** Games that get a tab: the ones the course offers. Every registered game when absent. */
+  gameIds?: readonly GameId[];
 }
 
 type Tab = "global" | GameId;
@@ -57,6 +59,7 @@ export function LiveLeaderboard({
   size,
   variant = "embedded",
   gameId,
+  gameIds = GAME_IDS,
 }: LiveLeaderboardProps) {
   const projected = variant === "projected";
   const limit = size ?? (projected ? LEADERBOARD_SIZE_PROJECTED : LEADERBOARD_SIZE_EMBEDDED);
@@ -130,19 +133,15 @@ export function LiveLeaderboard({
             {title}
           </h2>
         ) : (
-          <div
-            role="tablist"
-            aria-label="Classements"
-            className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 pb-1"
-          >
-            {(["global", ...GAME_IDS] as Tab[]).map((id) => (
+          <div role="tablist" aria-label="Classements" className="grid w-full grid-cols-2 gap-2">
+            {(["global", ...gameIds] as Tab[]).map((id) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                className={`min-h-11 rounded-md px-2 py-1 text-sm leading-tight font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   tab === id
                     ? "bg-primary text-on-primary"
                     : "bg-muted text-muted-foreground hover:text-foreground"

@@ -39,9 +39,10 @@ describe("answerState", () => {
 });
 
 describe("answerClasses", () => {
-  it("gives the right answer its own colour at full intensity", () => {
-    expect(answerClasses(1, "correct")).toContain("bg-answer-b-vivid");
-    expect(answerClasses(2, "correct")).toContain("text-on-accent");
+  it("turns the right answer solid green, whatever its position", () => {
+    expect(answerClasses(1, "correct")).toContain("bg-success");
+    expect(answerClasses(2, "correct")).toContain("bg-success");
+    expect(answerClasses(2, "correct")).not.toContain("bg-answer-c");
   });
 
   it("turns the wrong pick solid red", () => {

@@ -18,3 +18,9 @@ export const PLAYER_TOKEN_MAX_LENGTH = 256;
  * credentials; the share code is appended (`vca2:player:<shareCode>`).
  */
 export const PLAYER_STORAGE_KEY_PREFIX = "vca2:player:";
+
+/**
+ * Prefix of the `localStorage` key under which the browser keeps the difficulty
+ * levels a student picked for a course (`vca2:levels:<shareCode>`).
+ */
+export const LEVELS_STORAGE_KEY_PREFIX = "vca2:levels:";

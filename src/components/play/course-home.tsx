@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { LiveLeaderboard } from "@/components/leaderboard/live-leaderboard";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DifficultyPicker } from "@/components/ui/difficulty-picker";
 import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/layout/page";
 import { GAMES } from "@/games/registry";
@@ -15,6 +16,7 @@ import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
 import { ApiClientError, joinCourse } from "@/lib/play/api-client";
 
 import { GameIcon } from "./game-visual";
+import { useLevels } from "./use-levels";
 import { usePlayer } from "./use-player";
 
 /** Props of {@link CourseHome}. */
@@ -41,6 +43,7 @@ export function CourseHome({
   availableGameIds,
 }: CourseHomeProps) {
   const { player, save, clear } = usePlayer(shareCode);
+  const [levels, setLevels] = useLevels(shareCode);
 
   if (player === undefined) {
     return <p className="text-muted-foreground">Chargement…</p>;
@@ -103,9 +106,14 @@ export function CourseHome({
       />
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-labelledby="games-title" className="flex flex-col gap-4">
-          <h2 id="games-title" className="font-display text-2xl font-semibold">
-            Choisis un mini-jeu
-          </h2>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <h2 id="games-title" className="font-display text-2xl font-semibold">
+              Choisis un mini-jeu
+            </h2>
+            {levels ? (
+              <DifficultyPicker legend="Niveau des questions" value={levels} onChange={setLevels} />
+            ) : null}
+          </div>
           <GameList shareCode={shareCode} availableGameIds={availableGameIds} />
           <h2 className="mt-4 font-display text-2xl font-semibold">Réviser</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -127,7 +135,11 @@ export function CourseHome({
         </section>
         <aside className="flex flex-col gap-3 lg:sticky lg:top-6">
           <Card className="flex flex-col gap-4">
-            <LiveLeaderboard courseId={courseId} highlightPlayerId={player.playerId} />
+            <LiveLeaderboard
+              courseId={courseId}
+              highlightPlayerId={player.playerId}
+              gameIds={availableGameIds}
+            />
           </Card>
           <Link
             href={`/c/${shareCode}/classement`}

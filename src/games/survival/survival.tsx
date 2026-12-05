@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
 import { DifficultyBadge } from "@/components/ui/badge";
-import { ANSWER_TIME_LIMIT_MS, SURVIVAL_LIVES } from "@/lib/config/game";
+import { SURVIVAL_LIVES } from "@/lib/config/game";
 import type { GameProps } from "@/lib/game/contract";
 import type { AnswerResult } from "@/lib/game/types";
 
@@ -28,7 +28,7 @@ function now(): number {
 type Phase =
   | { kind: "answering" }
   | { kind: "submitting"; choice: number }
-  | { kind: "revealed"; choice: number; result: AnswerResult }
+  | { kind: "revealed"; choice: number; result: AnswerResult; timedOut?: boolean }
   | { kind: "timeout" }
   | { kind: "error"; message: string };
 
@@ -37,10 +37,12 @@ type Phase =
  * timeout costs a life, and the run ends when no life is left or the
  * questions run out.
  */
-export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
+export function Survival({ questions, submitAnswer, onFinish, timing }: GameProps) {
+  // Time to answer; null when the course plays without a time limit (ADR 0015).
+  const limitMs = timing.answerTimeLimitMs;
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "answering" });
-  const [remainingMs, setRemainingMs] = useState(ANSWER_TIME_LIMIT_MS);
+  const [remainingMs, setRemainingMs] = useState(limitMs ?? 0);
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(SURVIVAL_LIVES);
   const [streak, setStreak] = useState(0);
@@ -52,8 +54,9 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
   useEffect(() => {
     if (!answering) return;
     startRef.current = now();
+    if (limitMs === null) return;
     const timer = setInterval(() => {
-      const left = ANSWER_TIME_LIMIT_MS - (now() - startRef.current);
+      const left = limitMs - (now() - startRef.current);
       if (left <= 0) {
         setRemainingMs(0);
         // A timeout is a miss: no API call, the question simply costs a life.
@@ -65,7 +68,27 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
       }
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [answering, index]);
+  }, [answering, index, limitMs]);
+
+  // When the time runs out, the timeout is sent like an answer: the server records the miss
+  // and reveals the right answer and its explanation (ADR 0013).
+  useEffect(() => {
+    if (phase.kind !== "timeout" || !question) return;
+    let cancelled = false;
+    submitAnswer({ questionId: question.id, elapsedMs: limitMs ?? 0, timedOut: true }).then(
+      (result) => {
+        if (cancelled) return;
+        setScore(result.runPoints);
+        setPhase({ kind: "revealed", choice: -1, result, timedOut: true });
+      },
+      () => {
+        // Not revealed (network, run over): the timeout screen stays, with its button.
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [phase.kind, question, submitAnswer, limitMs]);
 
   if (!question) return null;
 
@@ -97,7 +120,7 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
       return;
     }
     setIndex(index + 1);
-    setRemainingMs(ANSWER_TIME_LIMIT_MS);
+    setRemainingMs(limitMs ?? 0);
     setPhase({ kind: "answering" });
   }
 
@@ -145,19 +168,21 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
         <span className="text-muted-foreground">Série : {streak}</span>
       </div>
 
-      <div
-        role="progressbar"
-        aria-label="Temps restant"
-        aria-valuemin={0}
-        aria-valuemax={ANSWER_TIME_LIMIT_MS}
-        aria-valuenow={Math.round(remainingMs)}
-        className="h-3 w-full overflow-hidden bg-primary-soft"
-      >
+      {limitMs === null ? null : (
         <div
-          className="h-full bg-primary transition-[width] duration-100 ease-linear"
-          style={{ width: `${(remainingMs / ANSWER_TIME_LIMIT_MS) * 100}%` }}
-        />
-      </div>
+          role="progressbar"
+          aria-label="Temps restant"
+          aria-valuemin={0}
+          aria-valuemax={limitMs}
+          aria-valuenow={Math.round(remainingMs)}
+          className="h-3 w-full overflow-hidden bg-primary-soft"
+        >
+          <div
+            className="h-full bg-primary transition-[width] duration-100 ease-linear"
+            style={{ width: `${(remainingMs / limitMs) * 100}%` }}
+          />
+        </div>
+      )}
 
       <h2 className="text-xl font-bold leading-8 sm:text-2xl sm:leading-9">{question.prompt}</h2>
 
@@ -180,13 +205,18 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
 
       {revealed ? (
         <div className="flex flex-col gap-3">
-          <p
-            className={`rounded-md px-4 py-3 text-lg font-bold ${revealed.result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}
-          >
-            {revealed.result.correct
-              ? `Bravo ! +${revealed.result.points} pts`
-              : "Raté, tu perds une vie"}
-          </p>
+          {/* A miss shows no verdict box: the red answer and its cross already say it. A timeout
+              has no red answer, so it says so and names the right one. */}
+          {revealed.timedOut ? (
+            <p className="rounded-md bg-warning-soft px-4 py-3 text-lg font-bold text-warning">
+              Temps écoulé, tu perds une vie. La bonne réponse était «{" "}
+              {question.choices[revealed.result.correctIndex]} ».
+            </p>
+          ) : revealed.result.correct ? (
+            <p className="rounded-md bg-success-soft px-4 py-3 text-lg font-bold text-success">
+              Bravo ! +{revealed.result.points} pts
+            </p>
+          ) : null}
           <AnswerFeedback
             result={revealed.result}
             choice={revealed.choice}

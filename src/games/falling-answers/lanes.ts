@@ -4,6 +4,11 @@ export interface Lane {
   column: 0 | 1;
   /** Delay before the answer starts to fall, in milliseconds. */
   delayMs: number;
+  /**
+   * Row it rests on once landed, 0 on the ground: an answer landing in a
+   * column already taken rests on top of the earlier one instead of covering it.
+   */
+  stack: number;
 }
 
 /** Hashes a string to a 32-bit seed (FNV-1a). */
@@ -47,7 +52,11 @@ export function layoutChoices(seed: string, count: number, staggerMs: number): L
   }
   const lanes: Lane[] = new Array<Lane>(count);
   order.forEach((choice, position) => {
-    lanes[choice] = { column: (position % 2) as 0 | 1, delayMs: position * staggerMs };
+    lanes[choice] = {
+      column: (position % 2) as 0 | 1,
+      delayMs: position * staggerMs,
+      stack: Math.floor(position / 2),
+    };
   });
   return lanes;
 }

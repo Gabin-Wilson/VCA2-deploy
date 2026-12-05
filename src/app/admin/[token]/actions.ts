@@ -1,13 +1,15 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 
+import { COURSE_DELETED_PARAM, TEACHER_HOME_PATH } from "@/lib/config/accounts";
 import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
 import { resolveAdminCourse } from "@/lib/courses/admin";
 import { ADMIN_ACCESS_FIELDS } from "@/lib/courses/admin-access";
 import type { ActionState, LessonFormValues, QuestionFormValues } from "@/lib/courses/action-state";
 import { GAME_IDS } from "@/lib/config/game";
-import { disabledGamesSchema, questionInputSchema } from "@/lib/courses/schemas";
+import { disabledGamesSchema, gameSpeedSchema, questionInputSchema } from "@/lib/courses/schemas";
 import {
   lessonIdSchema,
   lessonInputSchema,
@@ -26,8 +28,10 @@ import {
   deleteQuestion,
   setCourseStatus,
   setDisabledGames,
+  setGameSpeed,
   updateQuestion,
 } from "@/lib/courses/teacher";
+import { deleteCourseWithFiles } from "@/lib/generation/service";
 import type { CourseRow } from "@/lib/supabase/types";
 
 const GENERIC_ERROR = "Une erreur est survenue. Réessaie dans un instant.";
@@ -317,4 +321,51 @@ export async function updateDisabledGamesAction(
     console.error("updateDisabledGamesAction failed", error);
     return { error: GENERIC_ERROR };
   }
+}
+
+/** Error shown when the database lacks the speed column (migration not applied yet). */
+const SPEED_UNAVAILABLE_ERROR =
+  "La vitesse des jeux n'est pas encore disponible : la base de données doit être mise à jour.";
+
+/** Saves the speed of the timed games (`gameSpeed`: one of `GAME_SPEEDS`). */
+export async function updateGameSpeedAction(
+  _previous: ActionState<string>,
+  formData: FormData,
+): Promise<ActionState<string>> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    const parsed = gameSpeedSchema.safeParse(formData.get("gameSpeed"));
+    if (!parsed.success) return { error: parsed.error.issues[0].message };
+    // The course row has no speed before migration 20261207110000.
+    if (!("game_speed" in course)) return { error: SPEED_UNAVAILABLE_ERROR };
+    await setGameSpeed(course.id, parsed.data);
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("updateGameSpeedAction failed", error);
+    return { error: GENERIC_ERROR };
+  }
+}
+
+/**
+ * Deletes the course for good, with everything in it, then leaves the page:
+ * to the teacher's courses for an owned course, to the home page for a course
+ * managed by its admin link (the link no longer leads anywhere).
+ */
+export async function deleteCourseAction(
+  _previous: ActionState<string>,
+  formData: FormData,
+): Promise<ActionState<string>> {
+  let course: CourseRow | null;
+  try {
+    course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    await deleteCourseWithFiles(course.id);
+  } catch (error) {
+    console.error("deleteCourseAction failed", error);
+    return { error: GENERIC_ERROR };
+  }
+  // Outside the try: redirect() works by throwing.
+  redirect(course.owner_id ? `${TEACHER_HOME_PATH}?${COURSE_DELETED_PARAM}=1` : "/");
 }

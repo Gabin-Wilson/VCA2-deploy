@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * Display state of one answer button:
  * - `idle`: the question is open, the answer can be picked;
  * - `pending`: the student picked it and the server has not answered yet;
- * - `correct`: the right answer, once the server revealed it (its own colour, vivid);
+ * - `correct`: the right answer, once the server revealed it (solid green);
  * - `wrong`: the answer the student picked when it was wrong (solid red);
  * - `dimmed`: any other answer once the question is closed.
  */
@@ -40,7 +40,7 @@ export function answerState(index: number, phase: AnswerPhase): AnswerState {
 }
 
 // Class lists are written out in full so Tailwind can see them. Position 3 (C) is light
-// in both themes, so its text and letter use the dark `on-accent` ink.
+// in both themes, so its letter uses the dark `on-accent` ink.
 const FILL = [
   "border-transparent bg-answer-a text-on-answer",
   "border-transparent bg-answer-b text-on-answer",
@@ -59,19 +59,6 @@ const KEY = [
   "bg-answer-c-key text-on-accent",
   "bg-answer-d-key text-on-answer-key",
 ] as const;
-const VIVID = [
-  "border-answer-a-vivid bg-answer-a-vivid text-on-answer-vivid",
-  "border-answer-b-vivid bg-answer-b-vivid text-on-answer-vivid",
-  "border-answer-c-vivid bg-answer-c-vivid text-on-accent",
-  "border-answer-d-vivid bg-answer-d-vivid text-on-answer-vivid",
-] as const;
-const VIVID_KEY = [
-  "bg-on-answer-vivid text-answer-a-vivid",
-  "bg-on-answer-vivid text-answer-b-vivid",
-  "bg-on-accent text-answer-c-vivid",
-  "bg-on-answer-vivid text-answer-d-vivid",
-] as const;
-
 /**
  * Returns the colour classes of an answer button for its position and state.
  * Layout (size, position, padding) stays with the game; pair it with
@@ -81,7 +68,8 @@ export function answerClasses(index: number, state: AnswerState): string {
   const i = index % 4;
   switch (state) {
     case "correct":
-      return VIVID[i];
+      // Green, never one of the four answer colours: it must not be mistaken for the red miss.
+      return "border-success bg-success text-on-success";
     case "wrong":
       return "border-danger bg-danger text-on-danger";
     case "dimmed":
@@ -95,7 +83,7 @@ export function answerClasses(index: number, state: AnswerState): string {
 
 function keyClasses(index: number, state: AnswerState): string {
   const i = index % 4;
-  if (state === "correct") return VIVID_KEY[i];
+  if (state === "correct") return "bg-on-success text-success";
   if (state === "wrong") return "bg-on-danger text-danger";
   return KEY[i];
 }

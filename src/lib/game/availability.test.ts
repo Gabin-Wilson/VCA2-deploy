@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { GAME_IDS, GAME_META, MIN_QUESTIONS_TYPED_GAME } from "@/lib/config/game";
+import {
+  GAME_IDS,
+  GAME_META,
+  MIN_QUESTIONS_ARROW_WORDS,
+  MIN_QUESTIONS_TYPED_GAME,
+} from "@/lib/config/game";
 
 import { availableGameIds, compatibleQuestionCount, countByFormat } from "./availability";
 
@@ -25,10 +30,26 @@ describe("availableGameIds", () => {
     );
   });
 
-  it("offers every game to a course with enough number questions", () => {
-    expect(availableGameIds({ ...NONE, number: MIN_QUESTIONS_TYPED_GAME }, [])).toEqual([
-      ...GAME_IDS,
-    ]);
+  it("offers every game to a course with enough number and word questions", () => {
+    expect(
+      availableGameIds(
+        {
+          ...NONE,
+          number: MIN_QUESTIONS_TYPED_GAME,
+          word: MIN_QUESTIONS_ARROW_WORDS,
+        },
+        [],
+      ),
+    ).toEqual([...GAME_IDS]);
+  });
+
+  it("offers Mots fléchés only with enough one-word questions", () => {
+    expect(availableGameIds({ ...NONE, word: MIN_QUESTIONS_ARROW_WORDS }, [])).toContain(
+      "arrow-words",
+    );
+    expect(
+      availableGameIds({ ...NONE, word: MIN_QUESTIONS_ARROW_WORDS - 1, number: 20 }, []),
+    ).not.toContain("arrow-words");
   });
 
   it("hides a typed game below its minimum of number questions", () => {

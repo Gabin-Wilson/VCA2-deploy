@@ -33,7 +33,7 @@ function NavLink({ href, label, active }: { href: string; label: string; active:
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-base ${
+      className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-2 text-sm font-bold sm:px-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-base ${
         active
           ? "bg-primary-soft text-primary-strong"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"

@@ -2,6 +2,8 @@ import type { ComponentType } from "react";
 
 import type { GameId, GameMeta } from "@/lib/config/game";
 
+import type { CrosswordLayout } from "./crossword";
+import type { GameTiming } from "./timing";
 import type { AnswerResult, AnswerSubmission, PublicQuestion } from "./types";
 
 /** What a mini-game reports when its run ends. */
@@ -12,10 +14,22 @@ export interface GameSummary {
 /** Props the game engine gives to every mini-game component. */
 export interface GameProps {
   questions: PublicQuestion[];
-  /** Sends an answer to the server and resolves with its verdict. */
+  /**
+   * Sends an answer to the server and resolves with its verdict. A timed game
+   * also sends `{ timedOut: true }` when the time runs out, to get the verdict
+   * of the missed question (ADR 0013).
+   */
   submitAnswer(answer: AnswerSubmission): Promise<AnswerResult>;
   /** Called once when the run is over. */
   onFinish(summary: GameSummary): void;
+  /**
+   * Durations to play with, from the speed the teacher set for the course
+   * (ADR 0015). A game without a timer ignores them; with
+   * `answerTimeLimitMs: null` nothing may run out.
+   */
+  timing: GameTiming;
+  /** Grid laid out by the server for "Mots fléchés" (ADR 0016); absent for the other games. */
+  crossword?: CrosswordLayout;
 }
 
 /**

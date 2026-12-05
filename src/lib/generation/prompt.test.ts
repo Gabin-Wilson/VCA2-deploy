@@ -19,6 +19,12 @@ describe("distributeDifficulties", () => {
     expect(distributeDifficulties(10)).toEqual({ 1: 4, 2: 3, 3: 3 });
     expect(distributeDifficulties(2)).toEqual({ 1: 1, 2: 1, 3: 0 });
   });
+
+  it("splits only across the chosen levels", () => {
+    expect(distributeDifficulties(10, [2, 3])).toEqual({ 1: 0, 2: 5, 3: 5 });
+    expect(distributeDifficulties(7, [3, 1])).toEqual({ 1: 4, 2: 0, 3: 3 });
+    expect(distributeDifficulties(6, [1])).toEqual({ 1: 6, 2: 0, 3: 0 });
+  });
 });
 
 describe("buildSystemPrompt", () => {
@@ -37,6 +43,13 @@ describe("buildUserInstructions", () => {
     const text = buildUserInstructions(10, fresh);
     expect(text).toContain("Rédige 10 questions");
     expect(text).toContain("4 de difficulté 1, 3 de difficulté 2, 3 de difficulté 3");
+    expect(text).not.toContain("aucune question d'une autre difficulté");
+  });
+
+  it("asks only for the chosen difficulty levels", () => {
+    const text = buildUserInstructions(10, { ...fresh, difficulties: [3] });
+    expect(text).toContain("Répartition souhaitée : 10 de difficulté 3.");
+    expect(text).toContain("N'écris aucune question d'une autre difficulté");
   });
 
   it("asks for new lessons and the overview on a fresh course", () => {

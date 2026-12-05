@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { clearPlayer, loadPlayer, parseStoredPlayer, savePlayer } from "./player-storage";
+import {
+  clearPlayer,
+  loadLevels,
+  loadPlayer,
+  parseStoredPlayer,
+  saveLevels,
+  savePlayer,
+} from "./player-storage";
 import type { PlayerStorage } from "./player-storage";
 
 const player = { playerId: "p1", playerToken: "tok", nickname: "Zoé", courseId: "c1" };
@@ -33,5 +40,22 @@ describe("player storage", () => {
   it("tolerates unavailable storage", () => {
     expect(loadPlayer("ABC", null)).toBeNull();
     expect(() => savePlayer("ABC", player, null)).not.toThrow();
+  });
+});
+
+describe("levels storage", () => {
+  it("round-trips the chosen levels per course", () => {
+    const storage = fakeStorage();
+    saveLevels("ABC", [3, 1], storage);
+    expect(loadLevels("ABC", storage)).toEqual([1, 3]);
+    expect(loadLevels("OTHER", storage)).toBeNull();
+  });
+
+  it("ignores a malformed or empty value", () => {
+    const storage = fakeStorage();
+    storage.setItem("vca2:levels:ABC", "[]");
+    expect(loadLevels("ABC", storage)).toBeNull();
+    storage.setItem("vca2:levels:ABC", "oops");
+    expect(loadLevels("ABC", storage)).toBeNull();
   });
 });

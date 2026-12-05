@@ -5,6 +5,7 @@ import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DifficultyPicker } from "@/components/ui/difficulty-picker";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import {
   ANSWER_FORMAT_TARGET_LABELS,
@@ -17,8 +18,10 @@ import {
   MAX_DOCUMENT_SIZE_BYTES,
   MAX_DOCUMENTS_PER_COURSE,
   MAX_PASTED_TEXT_CHARS,
+  DIFFICULTY_LEVELS,
   MAX_QUESTIONS_PER_GENERATION,
 } from "@/lib/config/generation";
+import type { Difficulty } from "@/lib/config/game";
 import { DOCUMENTS_BUCKET } from "@/lib/config/storage";
 import { adminAccessHeaders, type AdminAccess } from "@/lib/courses/admin-access";
 import {
@@ -74,6 +77,7 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
   const [answerFormatTarget, setAnswerFormatTarget] = useState<AnswerFormatTarget>(
     DEFAULT_ANSWER_FORMAT_TARGET,
   );
+  const [difficulties, setDifficulties] = useState<Difficulty[]>([...DIFFICULTY_LEVELS]);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [fileErrors, setFileErrors] = useState<string[]>([]);
 
@@ -158,6 +162,7 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
       const result = await callApi<GenerationResult>(GENERATE_API_PATH, "POST", {
         count,
         answerFormatTarget,
+        difficulties,
         ...(text ? { pastedText: text } : {}),
       });
       // Questions have no draft flag: they are live as soon as the course is published.
@@ -299,6 +304,14 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
             ))}
           </Select>
         </Field>
+
+        <DifficultyPicker
+          legend="Difficulté des questions"
+          hint="Les questions sont réparties à parts égales entre les niveaux choisis."
+          value={difficulties}
+          onChange={setDifficulties}
+          disabled={busy}
+        />
 
         <Button type="submit" size="lg" fullWidth disabled={!canGenerate}>
           {status.kind === "generating" ? "Génération en cours…" : "Générer les questions"}

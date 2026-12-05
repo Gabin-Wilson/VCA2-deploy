@@ -32,7 +32,9 @@ export type PublicQuestion = Omit<
 /** An answer sent by the student: a picked choice or a typed text. */
 export type AnswerSubmission =
   | { questionId: string; elapsedMs: number; choiceIndex: number }
-  | { questionId: string; elapsedMs: number; typed: string };
+  | { questionId: string; elapsedMs: number; typed: string }
+  // The time ran out: always wrong, 0 points, and the verdict reveals the answer (ADR 0013).
+  | { questionId: string; elapsedMs: number; timedOut: true };
 
 /** The server's verdict on an answer, revealed after submission. */
 export interface AnswerResult {
@@ -74,7 +76,20 @@ export const typedSubmissionSchema = z.strictObject({
 });
 
 /**
- * Validates an answer received from the browser: exactly one of
- * `choiceIndex` or `typed`.
+ * Validates a timed-out answer: the student let the time run out. Strict, and
+ * `timedOut` can only be `true`, so it never mixes with a choice or a text.
  */
-export const answerSubmissionSchema = z.union([choiceSubmissionSchema, typedSubmissionSchema]);
+export const timedOutSubmissionSchema = z.strictObject({
+  ...submissionBase,
+  timedOut: z.literal(true),
+});
+
+/**
+ * Validates an answer received from the browser: exactly one of
+ * `choiceIndex`, `typed` or `timedOut`.
+ */
+export const answerSubmissionSchema = z.union([
+  choiceSubmissionSchema,
+  typedSubmissionSchema,
+  timedOutSubmissionSchema,
+]);

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { SHARE_CODE_MAX_ATTEMPTS } from "@/lib/config/courses";
+import type { GameSpeed } from "@/lib/config/game";
 import { detectAnswerFormat } from "@/lib/game/answer-format";
 import { generateSecretToken, generateShareCode, hashToken } from "@/lib/security/tokens";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -186,4 +187,18 @@ export async function setDisabledGames(courseId: string, disabledGames: string[]
     .update({ disabled_games: disabledGames })
     .eq("id", courseId);
   if (error) throw new Error(`Disabled games update failed: ${error.message}`);
+}
+
+/**
+ * Sets the speed of the timed games of a course.
+ *
+ * @param speed - Validated speed (see `gameSpeedSchema`).
+ * @throws If the update fails, for instance before migration 20261207110000.
+ */
+export async function setGameSpeed(courseId: string, speed: GameSpeed): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("courses")
+    .update({ game_speed: speed })
+    .eq("id", courseId);
+  if (error) throw new Error(`Game speed update failed: ${error.message}`);
 }

@@ -10,6 +10,7 @@ export const GAME_LABELS: Record<GameId, string> = {
   survival: "Survie",
   "falling-answers": "Réponses qui tombent",
   asteroids: "Astéroïdes",
+  "arrow-words": "Mots fléchés",
 };
 
 /** Label of the all-games leaderboard tab. */

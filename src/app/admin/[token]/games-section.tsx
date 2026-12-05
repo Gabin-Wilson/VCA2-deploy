@@ -6,15 +6,23 @@ import { AdminAccessFields } from "@/components/teacher/admin-access-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { AnswerFormat } from "@/lib/config/answers";
-import { GAME_IDS, GAME_META } from "@/lib/config/game";
+import {
+  GAME_IDS,
+  GAME_META,
+  GAME_SPEED_LABELS,
+  GAME_SPEEDS,
+  type GameSpeed,
+} from "@/lib/config/game";
 import { GAME_LABELS } from "@/lib/config/leaderboard";
 import type { ActionState } from "@/lib/courses/action-state";
 import type { AdminAccess } from "@/lib/courses/admin-access";
 import { compatibleQuestionCount } from "@/lib/game/availability";
+import { gameTiming } from "@/lib/game/timing";
 
-import { updateDisabledGamesAction } from "./actions";
+import { updateDisabledGamesAction, updateGameSpeedAction } from "./actions";
 
 const INITIAL_STATE: ActionState<string[]> = {};
+const INITIAL_SPEED_STATE: ActionState<string> = {};
 
 /** Props of {@link GamesSection}. */
 export interface GamesSectionProps {
@@ -23,6 +31,8 @@ export interface GamesSectionProps {
   formatCounts: Record<AnswerFormat, number>;
   /** Ids of the games the teacher hid. */
   disabledGames: readonly string[];
+  /** Speed of the timed games. */
+  gameSpeed: GameSpeed;
 }
 
 /**
@@ -30,7 +40,12 @@ export interface GamesSectionProps {
  * with how many questions each game can play. A game without enough compatible
  * questions stays hidden from students whatever the checkbox says.
  */
-export function GamesSection({ access, formatCounts, disabledGames }: GamesSectionProps) {
+export function GamesSection({
+  access,
+  formatCounts,
+  disabledGames,
+  gameSpeed,
+}: GamesSectionProps) {
   const [state, action, pending] = useActionState(updateDisabledGamesAction, INITIAL_STATE);
 
   return (
@@ -83,6 +98,61 @@ export function GamesSection({ access, formatCounts, disabledGames }: GamesSecti
           </Button>
         </form>
       </Card>
+      <SpeedForm access={access} gameSpeed={gameSpeed} />
     </section>
+  );
+}
+
+/** What each speed means for the students, under its label. */
+function speedHint(speed: GameSpeed): string {
+  const limitMs = gameTiming(speed).answerTimeLimitMs;
+  if (limitMs === null) return "Aucun chrono : les élèves répondent à leur rythme.";
+  return `${Math.round(limitMs / 1000)} secondes par question.`;
+}
+
+/**
+ * "Vitesse des jeux": one speed for the whole course, applied to every timed
+ * game (Quiz chrono, Survie, Réponses qui tombent, Astéroïdes).
+ */
+function SpeedForm({ access, gameSpeed }: { access: AdminAccess; gameSpeed: GameSpeed }) {
+  const [state, action, pending] = useActionState(updateGameSpeedAction, INITIAL_SPEED_STATE);
+  return (
+    <Card>
+      {/* The key remounts the radios when the saved speed changes. */}
+      <form key={gameSpeed} action={action} className="flex flex-col gap-4">
+        <AdminAccessFields access={access} />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 font-bold">Vitesse des jeux</legend>
+          {GAME_SPEEDS.map((speed) => (
+            <label key={speed} className="flex min-h-11 items-start gap-3">
+              <input
+                type="radio"
+                name="gameSpeed"
+                value={speed}
+                defaultChecked={speed === gameSpeed}
+                className="mt-1 size-5 shrink-0 accent-primary"
+              />
+              <span className="flex flex-col">
+                <span className="font-medium">{GAME_SPEED_LABELS[speed]}</span>
+                <span className="text-sm text-muted-foreground">{speedHint(speed)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {state.error ? (
+          <p role="alert" className="text-danger">
+            {state.error}
+          </p>
+        ) : null}
+        {state.saved ? (
+          <p role="status" className="text-success">
+            Vitesse enregistrée.
+          </p>
+        ) : null}
+        <Button type="submit" disabled={pending} className="self-start">
+          {pending ? "Enregistrement…" : "Enregistrer"}
+        </Button>
+      </form>
+    </Card>
   );
 }

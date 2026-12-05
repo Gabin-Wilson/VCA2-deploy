@@ -51,7 +51,7 @@
   --on-danger: light-dark(#ffffff, #15171d);
   --danger-soft: light-dark(#fce2e1, #3b1a19);
 
-  /* Answers A to D: fill, letter chip, and the vivid colour of the correct answer once revealed */
+  /* Answers A to D: fill and letter chip. Once revealed, right = success, wrong = danger. */
   --answer-a: light-dark(#6492f3, #719fe6);
   --answer-b: light-dark(#9c7cf4, #b58ce9);
   --answer-c: light-dark(#f7b866, #c29733);
@@ -62,11 +62,6 @@
   --answer-c-key: light-dark(#ca782f, #f7e1ac);
   --answer-d-key: light-dark(#903b20, #f8d1b8);
   --on-answer-key: light-dark(#ffffff, #15171d);
-  --answer-a-vivid: light-dark(#2563eb, #60a5fa);
-  --answer-b-vivid: light-dark(#7c3aed, #c084fc);
-  --answer-c-vivid: light-dark(#f59e0b, #fbbf24);
-  --answer-d-vivid: light-dark(#9a3412, #fdba74);
-  --on-answer-vivid: light-dark(#ffffff, #15171d);
 
   /* Podium */
   --podium-silver: #cfd6e0;
@@ -79,12 +74,6 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-}
-
-/* A game and the projected leaderboard take the whole screen: they mark their root with
-   data-fullscreen and the site header steps aside (no client code has to read the URL). */
-body:has([data-fullscreen]) [data-site-header] {
-  display: none;
 }
 
 @theme inline {
@@ -121,11 +110,6 @@ body:has([data-fullscreen]) [data-site-header] {
   --color-answer-c-key: var(--answer-c-key);
   --color-answer-d-key: var(--answer-d-key);
   --color-on-answer-key: var(--on-answer-key);
-  --color-answer-a-vivid: var(--answer-a-vivid);
-  --color-answer-b-vivid: var(--answer-b-vivid);
-  --color-answer-c-vivid: var(--answer-c-vivid);
-  --color-answer-d-vivid: var(--answer-d-vivid);
-  --color-on-answer-vivid: var(--on-answer-vivid);
   --color-podium-silver: var(--podium-silver);
   --color-podium-bronze: var(--podium-bronze);
   --font-sans: var(--font-nunito);
@@ -138,13 +122,23 @@ body:has([data-fullscreen]) [data-site-header] {
   --radius-md: 4px;
 }
 
-/* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component. */
+/* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component.
+   The answers land on the ground strip, not at the very bottom of the field. */
+.falling-field {
+  --falling-item-h: 3.5rem;
+  --falling-ground: 2.75rem;
+}
+
 @keyframes falling-fall {
   from {
     top: -4rem;
   }
+  /* Each answer rests on its row: the second of a column lands on top of the first. */
   to {
-    top: calc(100% - 3.5rem);
+    top: calc(
+      100% - var(--falling-item-h) - var(--falling-ground) - var(--falling-stack, 0) *
+        (var(--falling-item-h) + 0.5rem)
+    );
   }
 }
 
@@ -172,23 +166,141 @@ body:has([data-fullscreen]) [data-site-header] {
 }
 
 /*
- * "Astéroïdes": the asteroid's height follows --asteroid-progress (0 top, 1 base),
- * set by the component, which also sets --asteroid-tick-ms from the game config.
+ * "Astéroïdes": the asteroid's height follows --asteroid-progress (0 top, 1 on the base),
+ * set by the component, which also sets --asteroid-tick-ms from the game config. The laser
+ * runs from the cannon up to the asteroid's lower edge.
  */
+.asteroid-field {
+  --asteroid-size: 6rem;
+  --asteroid-base: 2.5rem;
+  /* Height of the cannon above the ground: the laser starts at its tip. */
+  --asteroid-cannon: 3rem;
+  --asteroid-rest: 1.5rem;
+}
+
 .asteroid {
-  --asteroid-size: 4rem;
-  --asteroid-rest: 0.5rem;
   min-height: var(--asteroid-size);
-  top: calc((100% - var(--asteroid-size)) * var(--asteroid-progress, 0));
+  top: calc((100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0));
   transition:
     top var(--asteroid-tick-ms) linear,
-    background-color 150ms,
-    border-color 150ms;
+    color 150ms;
+}
+
+.asteroid-laser {
+  top: calc(
+    (100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0) +
+      var(--asteroid-size) * 0.8
+  );
+  bottom: calc(var(--asteroid-base) + var(--asteroid-cannon));
+}
+
+.asteroid-base {
+  height: var(--asteroid-base);
+}
+
+/* Fire trail of the falling rock. */
+@keyframes asteroid-flame {
+  to {
+    transform: scaleY(0.78);
+  }
+}
+
+.asteroid-flame {
+  transform-origin: bottom;
+  animation: asteroid-flame 280ms ease-in-out infinite alternate;
+}
+
+@keyframes asteroid-twinkle {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0.2;
+  }
+}
+
+.asteroid-twinkle {
+  animation: asteroid-twinkle 1.8s ease-in-out var(--twinkle-delay, 0s) infinite alternate;
+}
+
+/* Explosions play once and fade; the rock's colour keeps telling the verdict. */
+@keyframes asteroid-burst {
+  from {
+    transform: translate(-50%, -50%) scale(0.2) rotate(-25deg);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.1) rotate(0);
+    opacity: 0;
+  }
+}
+
+.asteroid-burst,
+.asteroid-impact {
+  left: 50%;
+  animation: asteroid-burst 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.asteroid-burst {
+  top: 50%;
+}
+
+.asteroid-impact {
+  top: calc(100% - var(--asteroid-base));
+}
+
+@keyframes asteroid-debris {
+  from {
+    transform: translate(-50%, -50%);
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+.asteroid-debris {
+  left: 50%;
+  top: 50%;
+  animation: asteroid-debris 800ms ease-out both;
+}
+
+@keyframes asteroid-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+.asteroid-shake {
+  animation: asteroid-shake 400ms ease-in-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .asteroid {
     top: var(--asteroid-rest);
     transition: none;
+  }
+
+  .asteroid-laser {
+    top: calc(var(--asteroid-rest) + var(--asteroid-size) * 0.8);
+  }
+
+  .asteroid-flame,
+  .asteroid-twinkle,
+  .asteroid-shake {
+    animation: none;
+  }
+
+  .asteroid-burst,
+  .asteroid-impact,
+  .asteroid-debris {
+    display: none;
   }
 }

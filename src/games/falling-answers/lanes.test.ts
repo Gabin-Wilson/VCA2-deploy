@@ -11,6 +11,13 @@ describe("layoutChoices", () => {
     const lanes = layoutChoices("q2", 4, 1000);
     expect(lanes.map((l) => l.delayMs).sort((a, b) => a - b)).toEqual([0, 1000, 2000, 3000]);
     expect(lanes.filter((l) => l.column === 0)).toHaveLength(2);
+    // The two answers of a column rest one on the other, the first on the ground.
+    for (const column of [0, 1]) {
+      const inColumn = lanes
+        .filter((l) => l.column === column)
+        .sort((a, b) => a.delayMs - b.delayMs);
+      expect(inColumn.map((l) => l.stack)).toEqual([0, 1]);
+    }
   });
 
   it("varies the order between seeds", () => {
