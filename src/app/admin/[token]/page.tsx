@@ -5,12 +5,14 @@ import { Suspense } from "react";
 
 import { Badge, DIFFICULTY_LABELS } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
+import { GenerationPanel } from "@/components/teacher/generation-panel";
 import { Card } from "@/components/ui/card";
 import { DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { getPublicConfig } from "@/lib/config/public";
 import { findCourseByAdminToken } from "@/lib/courses/admin";
 import { rowToQuestion } from "@/lib/courses/mappers";
 import { listQuestions } from "@/lib/courses/teacher";
+import { listDocumentsForPanel } from "@/lib/generation/service";
 import type { Question } from "@/lib/game/types";
 
 import { AddQuestionForm } from "./add-question-form";
@@ -69,7 +71,14 @@ async function AdminContent({ params }: Pick<PageProps<"/admin/[token]">, "param
         <CopyField id="admin-link" label="Lien d'administration" value={adminUrl} />
       </section>
 
-      <DocumentsSection />
+      <DocumentsSection
+        documentsSlot={
+          <GenerationPanel
+            adminToken={token}
+            initialDocuments={await listDocumentsForPanel(course.id)}
+          />
+        }
+      />
 
       <section aria-labelledby="publication-title" className="flex flex-col gap-4">
         <h2 id="publication-title" className="text-xl font-semibold">
