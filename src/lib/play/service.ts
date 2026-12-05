@@ -1,12 +1,14 @@
 import "server-only";
 
 import {
+  type GameId,
   QUESTIONS_PER_RUN,
   REVIEW_GAME_ID,
   type RunGameId,
   SURVIVAL_LIVES,
 } from "@/lib/config/game";
 import { rowToQuestion } from "@/lib/courses/mappers";
+import { availableGameIds, countByFormat, isGameAvailable } from "@/lib/game/availability";
 import { orderByDifficulty, questionsForGame, toPublicQuestion } from "@/lib/game/progression";
 import { getLesson } from "@/lib/lessons/service";
 import type { Lesson } from "@/lib/lessons/types";
@@ -31,13 +33,14 @@ const DB_RUN_OVER = "run_over";
 const NICKNAME_TAKEN = "Ce pseudo est déjà pris dans ce cours";
 const BAD_PLAYER = "Joueur non reconnu, rejoins le cours à nouveau";
 const NO_QUESTIONS = "Ce cours ne contient pas encore de questions";
+const GAME_UNAVAILABLE = "Ce jeu n'est pas disponible pour ce cours";
 const NO_MISTAKES = "Aucune erreur à revoir pour l'instant. Joue une partie, puis reviens ici !";
 const RUN_NOT_FOUND = "Partie introuvable";
 const QUESTION_NOT_FOUND = "Question introuvable";
 const ALREADY_ANSWERED = "Question déjà répondue";
 
 /** The public part of a published course: never the admin token hash. */
-export type PublishedCourse = Pick<CourseRow, "id" | "title" | "share_code">;
+export type PublishedCourse = Pick<CourseRow, "id" | "title" | "share_code" | "disabled_games">;
 
 /** A player whose token has been checked. */
 export interface AuthenticatedPlayer {
@@ -56,12 +59,28 @@ export interface AuthenticatedPlayer {
 export async function getPublishedCourseByShareCode(code: string): Promise<PublishedCourse | null> {
   const { data, error } = await getSupabaseAdmin()
     .from("courses")
-    .select("id, title, share_code")
+    .select("id, title, share_code, disabled_games")
     .eq("share_code", normalizeShareCode(code))
     .eq("status", "published")
     .maybeSingle();
   if (error) throw new Error(`Course lookup failed: ${error.message}`);
   return data;
+}
+
+/**
+ * Ids of the mini-games a published course offers: not disabled by the
+ * teacher and fed by enough questions of the right answer formats.
+ *
+ * @throws If the database query fails.
+ */
+export async function listAvailableGameIds(course: PublishedCourse): Promise<GameId[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("questions")
+    .select("answer_format")
+    .eq("course_id", course.id);
+  if (error) throw new Error(`Questions lookup failed: ${error.message}`);
+  const counts = countByFormat(data.map((row) => ({ answerFormat: row.answer_format })));
+  return availableGameIds(counts, course.disabled_games);
 }
 
 /**
@@ -128,7 +147,7 @@ async function listMistakeIds(playerId: string): Promise<Set<string>> {
  * easiest first, at most `QUESTIONS_PER_RUN`.
  *
  * @throws {PlayError} 404 when the course is no longer published, 409 when it
- *   has no question, or a review run has no mistake to replay.
+ *   has no question, the game is disabled or lacks compatible questions, or a review run has no mistake to replay.
  */
 export async function startRun(
   player: AuthenticatedPlayer,
@@ -138,7 +157,7 @@ export async function startRun(
 
   const { data: course, error: courseError } = await db
     .from("courses")
-    .select("id")
+    .select("id, disabled_games")
     .eq("id", player.courseId)
     .eq("status", "published")
     .maybeSingle();
@@ -159,6 +178,9 @@ export async function startRun(
     selected = orderByDifficulty(toReview).slice(0, QUESTIONS_PER_RUN);
     if (selected.length === 0) throw new PlayError(409, NO_MISTAKES);
   } else {
+    if (!isGameAvailable(gameId, countByFormat(questions), course.disabled_games)) {
+      throw new PlayError(409, questions.length === 0 ? NO_QUESTIONS : GAME_UNAVAILABLE);
+    }
     selected = questionsForGame(gameId, questions);
     if (selected.length === 0) throw new PlayError(409, NO_QUESTIONS);
   }

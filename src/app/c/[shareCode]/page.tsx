@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { CourseHome } from "@/components/play/course-home";
 import { listLessons } from "@/lib/lessons/service";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
+import { getPublishedCourseByShareCode, listAvailableGameIds } from "@/lib/play/service";
 
 /**
  * Student entry of a course, reached through its public share link. Params are
@@ -24,7 +24,10 @@ async function CourseContent({ params }: Pick<PageProps<"/c/[shareCode]">, "para
   const course = await getPublishedCourseByShareCode(shareCode);
   if (!course) notFound();
 
-  const lessons = await listLessons(course.id);
+  const [lessons, gameIds] = await Promise.all([
+    listLessons(course.id),
+    listAvailableGameIds(course),
+  ]);
 
   return (
     <CourseHome
@@ -32,6 +35,7 @@ async function CourseContent({ params }: Pick<PageProps<"/c/[shareCode]">, "para
       courseId={course.id}
       title={course.title}
       lessonCount={lessons.length}
+      availableGameIds={gameIds}
     />
   );
 }

@@ -1,4 +1,5 @@
-import { type GameId, QUESTIONS_PER_RUN } from "@/lib/config/game";
+import type { AnswerFormat } from "@/lib/config/answers";
+import { GAME_META, type GameId, QUESTIONS_PER_RUN } from "@/lib/config/game";
 
 import type { Difficulty, PublicQuestion, Question } from "./types";
 
@@ -36,14 +37,19 @@ export function toPublicQuestion(question: Question): PublicQuestion {
 }
 
 /**
- * Selects the questions of one run: survival plays them all, the other games
- * play the first `QUESTIONS_PER_RUN` of the ordered list (easiest first).
+ * Selects the questions of one run: only those whose answer format the game
+ * accepts; survival plays them all, the other games play the first
+ * `QUESTIONS_PER_RUN` of the ordered list (easiest first).
  */
-export function questionsForGame<T extends { difficulty: Difficulty }>(
+export function questionsForGame<T extends { difficulty: Difficulty; answerFormat: AnswerFormat }>(
   gameId: GameId,
   questions: readonly T[],
   random: () => number = Math.random,
 ): T[] {
-  const ordered = orderByDifficulty(questions, random);
+  const accepted = GAME_META[gameId].answerFormats;
+  const ordered = orderByDifficulty(
+    questions.filter((question) => accepted.includes(question.answerFormat)),
+    random,
+  );
   return gameId === "survival" ? ordered : ordered.slice(0, QUESTIONS_PER_RUN);
 }

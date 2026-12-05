@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+
+import { GAME_IDS } from "@/lib/config/game";
+
+import { availableGameIds, countByFormat } from "./availability";
+
+const NONE = { number: 0, word: 0, phrase: 0 };
+
+describe("countByFormat", () => {
+  it("counts each format and keeps absent ones at zero", () => {
+    expect(
+      countByFormat([
+        { answerFormat: "word" },
+        { answerFormat: "word" },
+        { answerFormat: "phrase" },
+      ]),
+    ).toEqual({ number: 0, word: 2, phrase: 1 });
+  });
+});
+
+describe("availableGameIds", () => {
+  it("offers every game, in registry order, to a course with only phrase questions", () => {
+    expect(availableGameIds({ ...NONE, phrase: 5 }, [])).toEqual([...GAME_IDS]);
+  });
+
+  it("offers nothing to a course without question", () => {
+    expect(availableGameIds(NONE, [])).toEqual([]);
+  });
+
+  it("hides disabled games and ignores unknown ids", () => {
+    expect(availableGameIds({ ...NONE, number: 3 }, ["survival", "unknown"])).toEqual([
+      "quiz-chrono",
+      "falling-answers",
+    ]);
+  });
+});

@@ -3,6 +3,7 @@
  * Adjust them here, not in the code that uses them.
  */
 
+import { ANSWER_FORMATS, type AnswerFormat } from "./answers";
 import type { DIFFICULTY_LEVELS } from "./generation";
 
 /** Identifiers of the available mini-games. */
@@ -49,3 +50,42 @@ export const FALLING_DURATION_MS = 8000;
 
 /** Delay between the start of two consecutive falling answers, in milliseconds. */
 export const FALLING_STAGGER_MS = 1500;
+
+/** Fewest compatible questions a choice game needs to be offered. */
+export const MIN_QUESTIONS_PER_GAME = 1;
+
+/** How the student answers in a mini-game: picks a choice or types the answer. */
+export type GameInput = "choice" | "typed";
+
+/**
+ * What a mini-game needs from a course. It lives here, not in the game
+ * modules, because availability is also decided server side and those modules
+ * pull in client components.
+ */
+export interface GameMeta {
+  /** Answer formats of the questions the game can play. */
+  answerFormats: readonly AnswerFormat[];
+  /** Fewest compatible questions for the game to be offered. */
+  minQuestions: number;
+  /** Whether the student picks among the choices or types the answer. */
+  input: GameInput;
+}
+
+/** Requirements of each mini-game; the single source for `GameDefinition`. */
+export const GAME_META: Record<GameId, GameMeta> = {
+  "quiz-chrono": {
+    answerFormats: ANSWER_FORMATS,
+    minQuestions: MIN_QUESTIONS_PER_GAME,
+    input: "choice",
+  },
+  survival: {
+    answerFormats: ANSWER_FORMATS,
+    minQuestions: MIN_QUESTIONS_PER_GAME,
+    input: "choice",
+  },
+  "falling-answers": {
+    answerFormats: ANSWER_FORMATS,
+    minQuestions: MIN_QUESTIONS_PER_GAME,
+    input: "choice",
+  },
+};

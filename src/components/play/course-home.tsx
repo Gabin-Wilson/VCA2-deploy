@@ -9,6 +9,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { GAMES } from "@/games/registry";
+import type { GameId } from "@/lib/config/game";
 import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
 import { ApiClientError, joinCourse } from "@/lib/play/api-client";
 
@@ -21,6 +22,8 @@ export interface CourseHomeProps {
   title: string;
   /** Lessons of the course; the course menu link shows only when there is one. */
   lessonCount: number;
+  /** Mini-games the course can offer, in registry order. */
+  availableGameIds: readonly GameId[];
 }
 
 /**
@@ -28,7 +31,13 @@ export interface CourseHomeProps {
  * otherwise the list of mini-games, the mistakes review and the leaderboard.
  * The course menu (lessons) is open before joining too.
  */
-export function CourseHome({ shareCode, courseId, title, lessonCount }: CourseHomeProps) {
+export function CourseHome({
+  shareCode,
+  courseId,
+  title,
+  lessonCount,
+  availableGameIds,
+}: CourseHomeProps) {
   const { player, save, clear } = usePlayer(shareCode);
 
   return (
@@ -54,7 +63,7 @@ export function CourseHome({ shareCode, courseId, title, lessonCount }: CourseHo
       ) : (
         <>
           <h2 className="text-xl font-semibold">Salut {player.nickname} !</h2>
-          <GameList shareCode={shareCode} />
+          <GameList shareCode={shareCode} availableGameIds={availableGameIds} />
           <Link
             href={`/c/${shareCode}/reviser`}
             className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
@@ -126,13 +135,20 @@ function JoinForm({
   );
 }
 
-function GameList({ shareCode }: { shareCode: string }) {
-  if (GAMES.length === 0) {
+function GameList({
+  shareCode,
+  availableGameIds,
+}: {
+  shareCode: string;
+  availableGameIds: readonly GameId[];
+}) {
+  const games = GAMES.filter((game) => availableGameIds.includes(game.id));
+  if (games.length === 0) {
     return <p className="text-muted-foreground">Aucun jeu disponible pour le moment.</p>;
   }
   return (
     <ul className="flex flex-col gap-3">
-      {GAMES.map((game) => (
+      {games.map((game) => (
         <li key={game.id}>
           <Card className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">

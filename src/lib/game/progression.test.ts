@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
-import { QUESTIONS_PER_RUN } from "@/lib/config/game";
+import { GAME_META, QUESTIONS_PER_RUN } from "@/lib/config/game";
 
 import { MOCK_QUESTIONS } from "./mock-questions";
 import { orderByDifficulty, questionsForGame, toPublicQuestion } from "./progression";
@@ -71,6 +71,22 @@ describe("questionsForGame", () => {
       const run = questionsForGame(id, MOCK_QUESTIONS, sequence([0.2, 0.7]));
       expect(run).toHaveLength(QUESTIONS_PER_RUN);
       expect(run.map((q) => q.difficulty)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
+    }
+  });
+});
+
+describe("questionsForGame format filter", () => {
+  it("drops the questions whose format the game does not accept", () => {
+    const meta = GAME_META.survival;
+    const original = meta.answerFormats;
+    try {
+      (meta as { answerFormats: readonly string[] }).answerFormats = ["number"];
+      const run = questionsForGame("survival", MOCK_QUESTIONS);
+      expect(run.length).toBeGreaterThan(0);
+      expect(run.every((q) => q.answerFormat === "number")).toBe(true);
+      expect(run.length).toBe(MOCK_QUESTIONS.filter((q) => q.answerFormat === "number").length);
+    } finally {
+      (meta as { answerFormats: readonly string[] }).answerFormats = original;
     }
   });
 });
