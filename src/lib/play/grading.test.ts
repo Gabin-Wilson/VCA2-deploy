@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { ANSWER_TIME_LIMIT_MS, GAME_META, REVIEW_GAME_ID } from "@/lib/config/game";
+import { ANSWER_TIME_LIMIT_MS, REVIEW_GAME_ID } from "@/lib/config/game";
 
 import { answerKindRefusal, gradeAnswer, gradeTypedAnswer } from "./grading";
 
@@ -93,23 +93,14 @@ describe("answerKindRefusal", () => {
   });
 
   describe("with a typed game", () => {
-    // No game is typed yet: make survival one for these tests only.
-    const original = GAME_META.survival;
-    beforeEach(() => {
-      GAME_META.survival = { answerFormats: ["number"], minQuestions: 1, input: "typed" };
-    });
-    afterEach(() => {
-      GAME_META.survival = original;
-    });
-
     it("accepts a typed answer for a format the game plays", () => {
-      expect(answerKindRefusal("survival", "typed", "number")).toBeNull();
+      expect(answerKindRefusal("asteroids", "typed", "number")).toBeNull();
     });
 
     it("refuses a choice, a phrase question or a format the game does not play", () => {
-      expect(answerKindRefusal("survival", "choice", "number")).not.toBeNull();
-      expect(answerKindRefusal("survival", "typed", "phrase")).not.toBeNull();
-      expect(answerKindRefusal("survival", "typed", "word")).not.toBeNull();
+      expect(answerKindRefusal("asteroids", "choice", "number")).not.toBeNull();
+      expect(answerKindRefusal("asteroids", "typed", "phrase")).not.toBeNull();
+      expect(answerKindRefusal("asteroids", "typed", "word")).not.toBeNull();
     });
   });
 });

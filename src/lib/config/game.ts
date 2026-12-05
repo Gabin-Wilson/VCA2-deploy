@@ -7,7 +7,7 @@ import { ANSWER_FORMATS, type AnswerFormat } from "./answers";
 import type { DIFFICULTY_LEVELS } from "./generation";
 
 /** Identifiers of the available mini-games. */
-export const GAME_IDS = ["quiz-chrono", "survival", "falling-answers"] as const;
+export const GAME_IDS = ["quiz-chrono", "survival", "falling-answers", "asteroids"] as const;
 
 /** Identifier of a mini-game. */
 export type GameId = (typeof GAME_IDS)[number];
@@ -54,6 +54,15 @@ export const FALLING_STAGGER_MS = 1500;
 /** Fewest compatible questions a choice game needs to be offered. */
 export const MIN_QUESTIONS_PER_GAME = 1;
 
+/** Fewest compatible questions a typed game needs to be offered: one question alone makes a poor run. */
+export const MIN_QUESTIONS_TYPED_GAME = 3;
+
+/** Time an asteroid takes to reach the base in "asteroids", in milliseconds. */
+export const ASTEROID_FALL_DURATION_MS = ANSWER_TIME_LIMIT_MS;
+
+/** Interval between two refreshes of the asteroid position, in milliseconds. */
+export const ASTEROID_TICK_MS = 50;
+
 /** How the student answers in a mini-game: picks a choice or types the answer. */
 export type GameInput = "choice" | "typed";
 
@@ -87,5 +96,10 @@ export const GAME_META: Record<GameId, GameMeta> = {
     answerFormats: ANSWER_FORMATS,
     minQuestions: MIN_QUESTIONS_PER_GAME,
     input: "choice",
+  },
+  asteroids: {
+    answerFormats: ["number"],
+    minQuestions: MIN_QUESTIONS_TYPED_GAME,
+    input: "typed",
   },
 };

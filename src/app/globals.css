@@ -83,3 +83,32 @@
     animation: none;
   }
 }
+
+/* "Astéroïdes": the asteroid's height follows --asteroid-progress (0 top, 1 base), set by the component. */
+.asteroid {
+  top: calc((100% - 4rem) * var(--asteroid-progress, 0));
+  transition: top 50ms linear;
+}
+
+@keyframes asteroid-explode {
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.asteroid-exploding {
+  animation: asteroid-explode 600ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asteroid {
+    top: 0.5rem;
+    transition: none;
+  }
+
+  .asteroid-exploding {
+    animation: none;
+    opacity: 0.5;
+  }
+}

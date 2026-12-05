@@ -9,6 +9,7 @@ export const GAME_LABELS: Record<GameId, string> = {
   "quiz-chrono": "Quiz chrono",
   survival: "Survie",
   "falling-answers": "Réponses qui tombent",
+  asteroids: "Astéroïdes",
 };
 
 /** Label of the all-games leaderboard tab. */

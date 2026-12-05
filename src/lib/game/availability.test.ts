@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GAME_IDS } from "@/lib/config/game";
+import { GAME_IDS, GAME_META, MIN_QUESTIONS_TYPED_GAME } from "@/lib/config/game";
 
 import { availableGameIds, compatibleQuestionCount, countByFormat } from "./availability";
 
@@ -19,8 +19,22 @@ describe("countByFormat", () => {
 });
 
 describe("availableGameIds", () => {
-  it("offers every game, in registry order, to a course with only phrase questions", () => {
-    expect(availableGameIds({ ...NONE, phrase: 5 }, [])).toEqual([...GAME_IDS]);
+  it("offers the choice games, in registry order, to a course with only phrase questions", () => {
+    expect(availableGameIds({ ...NONE, phrase: 5 }, [])).toEqual(
+      GAME_IDS.filter((id) => GAME_META[id].input === "choice"),
+    );
+  });
+
+  it("offers every game to a course with enough number questions", () => {
+    expect(availableGameIds({ ...NONE, number: MIN_QUESTIONS_TYPED_GAME }, [])).toEqual([
+      ...GAME_IDS,
+    ]);
+  });
+
+  it("hides a typed game below its minimum of number questions", () => {
+    expect(availableGameIds({ ...NONE, number: MIN_QUESTIONS_TYPED_GAME - 1 }, [])).not.toContain(
+      "asteroids",
+    );
   });
 
   it("offers nothing to a course without question", () => {
@@ -31,6 +45,7 @@ describe("availableGameIds", () => {
     expect(availableGameIds({ ...NONE, number: 3 }, ["survival", "unknown"])).toEqual([
       "quiz-chrono",
       "falling-answers",
+      "asteroids",
     ]);
   });
 });
