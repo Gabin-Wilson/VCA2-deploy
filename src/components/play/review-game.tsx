@@ -11,7 +11,7 @@ import { AnswerFeedback } from "./answer-feedback";
 
 /** Monotonic clock in milliseconds, wrapped so event handlers read it outside render. */
 function now(): number {
-  return now();
+  return performance.now();
 }
 
 type Phase =
