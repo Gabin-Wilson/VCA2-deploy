@@ -1,6 +1,6 @@
 # Architecture
 
-Architecture cible. Le code est créé à partir de l'axe 1 de `docs/roadmap.md` ; ce document est mis à jour dès que la structure réelle s'en écarte.
+Architecture du code de la branche `feat/mvp-full-flow` ; ce document est mis à jour dès que la structure réelle s'en écarte.
 
 ## Vue d'ensemble
 
@@ -20,38 +20,50 @@ flowchart LR
 
 ## Carte du code
 
-- `src/app/` : pages et routes serveur (`src/app/api/`). Dépend de tout le reste ; rien ne dépend de lui.
-- `src/components/` : composants d'interface partagés. Ne dépend ni de la base ni de l'IA.
-- `src/games/` : un dossier par mini-jeu, plus le registre des jeux. Dépend seulement de `src/components/` et du contrat de jeu défini dans `src/lib/`.
+- `src/app/` : pages et routes serveur. Dépend de tout le reste ; rien ne dépend de lui.
+  - Pages : `/` (créer ou rejoindre), `/prof/nouveau`, `/admin/[token]` (documents, génération, relecture, publication, liens, QR code), `/c/[shareCode]` (pseudo, choix du jeu, classement), `/c/[shareCode]/jouer/[gameId]`, `/c/[shareCode]/classement` (vue projetable).
+  - `src/app/api/admin/` : `documents` (POST URL de dépôt signée, PUT enregistrement, DELETE) et `generate`, protégées par l'en-tête `x-admin-token`. `src/app/actions.ts` et les actions de `/admin` : création de cours et corrections de questions, qui revérifient le jeton.
+  - `src/app/api/play/` : `join`, `runs`, `answer`.
+- `src/components/` : composants d'interface partagés, `ui/` (briques), `teacher/`, `play/`, `leaderboard/`. Ne dépend ni de la base ni de l'IA.
+- `src/games/` : un dossier par mini-jeu (`quiz-chrono`, `survival`, `falling-answers`) et le registre `registry.ts`. Dépend seulement de `src/components/` et du contrat de jeu de `src/lib/game/`.
 - `src/instrumentation.ts` : exécuté au démarrage du serveur, valide la configuration.
-- `src/lib/config/` : `env.ts` (schémas des variables d'environnement), `server.ts` (secrets, serveur uniquement grâce à `server-only`), `public.ts` (variables `NEXT_PUBLIC_`, utilisables dans le navigateur), et un fichier de constantes métier par domaine (`generation.ts` pour les plafonds de génération).
-- `src/lib/` : configuration, clients Supabase (navigateur et serveur), client OpenAI, génération des questions, progression de difficulté, calcul des points. Ne dépend jamais de `src/app/` ni de `src/games/`.
-- `supabase/migrations/` : schéma de la base en SQL.
+- `src/lib/` : ne dépend jamais de `src/app/` ni de `src/games/`.
+  - `config/` : `env.ts` (schémas des variables), `server.ts` (secrets, serveur uniquement grâce à `server-only`), `public.ts` (variables `NEXT_PUBLIC_`), et un fichier de constantes métier par domaine : `access`, `storage`, `game`, `play`, `courses`, `leaderboard`, `generation`.
+  - `supabase/` : client serveur (clé secrète), client navigateur (clé publique, lecture et Realtime), types `Database`.
+  - `security/tokens.ts` : jetons aléatoires et leur empreinte.
+  - `courses/` : recherche par jeton, CRUD professeur, schémas, code d'accès professeur.
+  - `generation/` : documents vers entrée du modèle, prompt, schéma Zod de la sortie, appel à l'API Responses d'OpenAI, service (réserve d'une génération, enregistrement).
+  - `play/` : schémas, notation, service (join, runs, answer), client d'API, stockage du joueur dans le navigateur.
+  - `leaderboard/rank.ts` : tri et rangs.
+  - `game/` : types, contrat de jeu, points, progression de difficulté, questions factices.
+- `supabase/migrations/` : schéma de la base en SQL ; `supabase/seed.sql` : cours de démonstration publié (`DEMO2026`, 12 questions, sans accès administrateur).
 
 ## Modèle de données
 
-- cours : titre, code de partage public, jeton d'administration secret, état (brouillon ou publié).
-- document : fichier déposé, rattaché à un cours.
-- question : énoncé, choix, bonne réponse, explication, difficulté, rattachée à un cours.
-- joueur : pseudo, rattaché à un cours.
-- réponse : joueur, question, mini-jeu, juste ou fausse, temps, points.
-- score : total de points par joueur et par mini-jeu ; le classement global en est la somme.
+- `courses` : titre, code de partage public, empreinte du jeton d'administration secret, état (`draft` ou `published`), `generation_count` (générations IA consommées).
+- `documents` : fichier déposé (chemin dans le bucket privé `documents`), rattaché à un cours.
+- `questions` : énoncé, 4 choix, bonne réponse, explication, difficulté, rattachée à un cours. Pas d'état de brouillon par question : l'état du cours seul décide de la visibilité, donc un cours publié montre aussitôt les questions nouvellement générées.
+- `players` : pseudo unique dans le cours, empreinte du jeton du joueur.
+- `runs` : une partie d'un joueur à un jeu, avec `question_ids`, la liste des questions tirées au lancement.
+- `answers` : partie, question, juste ou fausse, temps, points.
+- `scores` : meilleure partie (`best_points`) par joueur et par jeu ; le classement global est la somme des meilleurs scores par jeu. Seule table lisible par le navigateur, et seulement pour les cours publiés (`is_course_published`).
+- Fonctions SQL : `record_answer` (enregistrement atomique d'une réponse, voir ADR 0004) et `claim_generation_slot` (voir ADR 0005).
 
 ## Flux de données
 
 ### Génération des questions
 
-1. Le professeur crée un cours ; le serveur renvoie le lien d'administration.
-2. Le navigateur dépose chaque document directement dans Supabase Storage, sans passer par une fonction Vercel (limite de taille de requête).
-3. Une route serveur lit les documents, prépare l'entrée pour le modèle (PDF et images transmis tels quels, PowerPoint et Word convertis en texte), et appelle l'API OpenAI en demandant une sortie structurée.
-4. La sortie est validée par un schéma ; les questions valides sont enregistrées en brouillon.
-5. Le professeur relit, corrige, puis publie.
+1. Le professeur crée un cours (avec le code professeur si `TEACHER_ACCESS_CODE` est défini) ; le serveur renvoie le lien d'administration.
+2. Pour chaque document, le navigateur demande une URL signée à `/api/admin/documents` (POST), dépose le fichier directement dans Supabase Storage, sans passer par une fonction Vercel (limite de taille de requête), puis l'enregistre (PUT).
+3. `/api/admin/generate` vérifie le jeton, réserve une génération (`claim_generation_slot`, refus au-delà du plafond), lit les documents, prépare l'entrée du modèle (PDF et images transmis tels quels, PowerPoint et Word convertis en texte) et appelle l'API OpenAI avec une sortie structurée.
+4. La sortie est validée par un schéma ; les questions valides sont enregistrées. Si le cours est déjà publié, les élèves les voient aussitôt.
+5. Le professeur relit, corrige, supprime, puis publie.
 
 ### Partie d'un élève
 
-1. L'élève ouvre le lien du cours et saisit un pseudo ; le serveur crée le joueur.
-2. Le moteur de jeu demande les questions au serveur, ordonnées par difficulté, sans la bonne réponse.
-3. Le mini-jeu envoie chaque réponse au serveur, qui la valide, calcule les points et met à jour le score.
+1. L'élève ouvre le lien du cours et saisit un pseudo ; `/api/play/join` crée le joueur et renvoie son jeton, gardé dans le navigateur.
+2. Le mini-jeu demande une partie à `/api/play/runs` : le serveur tire les questions, les ordonne par difficulté, enregistre leur liste dans `runs.question_ids` et les renvoie sans la bonne réponse.
+3. Chaque réponse part vers `/api/play/answer` : le serveur la note et appelle `record_answer`, qui l'enregistre, cumule les points de la partie et met à jour la meilleure partie dans `scores`. Le serveur renvoie le résultat à l'élève, qui apprend la bonne réponse seulement à ce moment.
 4. Supabase Realtime diffuse le changement de score ; les classements ouverts se mettent à jour sans rechargement.
 
 ## Invariants
@@ -64,6 +76,7 @@ flowchart LR
 - Toute sortie du modèle est validée par un schéma avant d'être enregistrée.
 - Les pages du professeur exigent le jeton d'administration du cours.
 - Une partie ne peut enregistrer que les questions tirées au lancement (`runs.question_ids`), et une partie de survie s'arrête à la dernière vie : `record_answer` le vérifie en base, sous verrou.
+- Le score d'un joueur par jeu est sa meilleure partie : une nouvelle partie ne peut jamais le baisser.
 - Chaque cours est limité à `MAX_GENERATIONS_PER_COURSE` générations IA (`claim_generation_slot`), et, si `TEACHER_ACCESS_CODE` est défini, la création d'un cours exige ce code.
 
 ## Sujets transverses
