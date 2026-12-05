@@ -28,7 +28,7 @@ function now(): number {
 type Phase =
   | { kind: "answering" }
   | { kind: "submitting"; choice: number }
-  | { kind: "revealed"; choice: number; result: AnswerResult }
+  | { kind: "revealed"; choice: number; result: AnswerResult; timedOut?: boolean }
   | { kind: "timeout" }
   | { kind: "error"; message: string };
 
@@ -66,6 +66,26 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
     }, TICK_MS);
     return () => clearInterval(timer);
   }, [answering, index]);
+
+  // When the time runs out, the timeout is sent like an answer: the server records the miss
+  // and reveals the right answer and its explanation (ADR 0013).
+  useEffect(() => {
+    if (phase.kind !== "timeout" || !question) return;
+    let cancelled = false;
+    submitAnswer({ questionId: question.id, elapsedMs: ANSWER_TIME_LIMIT_MS, timedOut: true }).then(
+      (result) => {
+        if (cancelled) return;
+        setScore(result.runPoints);
+        setPhase({ kind: "revealed", choice: -1, result, timedOut: true });
+      },
+      () => {
+        // Not revealed (network, run over): the timeout screen stays, with its button.
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [phase.kind, question, submitAnswer]);
 
   if (!question) return null;
 
@@ -180,8 +200,14 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
 
       {revealed ? (
         <div className="flex flex-col gap-3">
-          {/* A miss shows no verdict box: the red answer, its cross and the lost heart already say it. */}
-          {revealed.result.correct ? (
+          {/* A miss shows no verdict box: the red answer and its cross already say it. A timeout
+              has no red answer, so it says so and names the right one. */}
+          {revealed.timedOut ? (
+            <p className="rounded-md bg-warning-soft px-4 py-3 text-lg font-bold text-warning">
+              Temps écoulé, tu perds une vie. La bonne réponse était «{" "}
+              {question.choices[revealed.result.correctIndex]} ».
+            </p>
+          ) : revealed.result.correct ? (
             <p className="rounded-md bg-success-soft px-4 py-3 text-lg font-bold text-success">
               Bravo ! +{revealed.result.points} pts
             </p>

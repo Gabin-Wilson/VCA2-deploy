@@ -130,4 +130,24 @@ describe("answerRequestSchema", () => {
       expect(answerRequestSchema.safeParse({ ...base, typed: ok + "a" }).success).toBe(false);
     });
   });
+
+  describe("timed-out answers", () => {
+    const { choiceIndex: _choice, ...base } = valid;
+    void _choice;
+
+    it("accepts a timeout with neither a choice nor a text", () => {
+      expect(answerRequestSchema.parse({ ...base, timedOut: true })).toEqual({
+        ...base,
+        timedOut: true,
+      });
+    });
+
+    it("rejects a timeout mixed with a choice or a text, or set to false", () => {
+      expect(answerRequestSchema.safeParse({ ...valid, timedOut: true }).success).toBe(false);
+      expect(answerRequestSchema.safeParse({ ...base, typed: "3", timedOut: true }).success).toBe(
+        false,
+      );
+      expect(answerRequestSchema.safeParse({ ...base, timedOut: false }).success).toBe(false);
+    });
+  });
 });

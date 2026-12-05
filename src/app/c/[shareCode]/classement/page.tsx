@@ -4,10 +4,9 @@ import { Suspense } from "react";
 import { LiveLeaderboard } from "@/components/leaderboard/live-leaderboard";
 import { LogoMark } from "@/components/layout/site-header";
 import { Card } from "@/components/ui/card";
-import { GAME_IDS } from "@/lib/config/game";
 import { getPublicConfig } from "@/lib/config/public";
 import { qrCodeDataUri } from "@/lib/courses/qr";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
+import { getPublishedCourseByShareCode, listAvailableGameIds } from "@/lib/play/service";
 
 /**
  * Projectable leaderboard of a published course: the global board large, one
@@ -35,7 +34,11 @@ async function LeaderboardContent({
   const appUrl = getPublicConfig().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
   const host = new URL(appUrl).host;
   const studentUrl = `${appUrl}/c/${course.share_code}`;
-  const qrSrc = await qrCodeDataUri(studentUrl);
+  const [qrSrc, gameIds] = await Promise.all([
+    qrCodeDataUri(studentUrl),
+    // One board per game the course offers: a hidden game has nobody to rank.
+    listAvailableGameIds(course),
+  ]);
 
   return (
     <main className="mx-auto grid w-full max-w-[96rem] flex-1 grid-cols-1 items-start gap-6 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8 lg:py-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
@@ -55,7 +58,7 @@ async function LeaderboardContent({
         </Card>
 
         <div className="grid gap-6 lg:grid-cols-3">
-          {GAME_IDS.map((gameId) => (
+          {gameIds.map((gameId) => (
             <Card key={gameId}>
               <LiveLeaderboard courseId={course.id} variant="projected" gameId={gameId} size={5} />
             </Card>

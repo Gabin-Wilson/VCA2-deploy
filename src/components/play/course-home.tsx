@@ -127,7 +127,11 @@ export function CourseHome({
         </section>
         <aside className="flex flex-col gap-3 lg:sticky lg:top-6">
           <Card className="flex flex-col gap-4">
-            <LiveLeaderboard courseId={courseId} highlightPlayerId={player.playerId} />
+            <LiveLeaderboard
+              courseId={courseId}
+              highlightPlayerId={player.playerId}
+              gameIds={availableGameIds}
+            />
           </Card>
           <Link
             href={`/c/${shareCode}/classement`}

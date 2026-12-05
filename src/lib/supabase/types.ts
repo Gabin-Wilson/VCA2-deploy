@@ -343,6 +343,25 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      submit_choice_answer: {
+        Args: {
+          p_run_id: string;
+          p_player_id: string;
+          /** SHA-256 of the player token. */
+          p_token_hash: string;
+          p_question_id: string;
+          /** `null` for a timeout. */
+          p_choice_index: number | null;
+          p_elapsed_ms: number;
+          /** Points of a right answer for difficulty 1, 2 and 3. */
+          p_points_by_difficulty: number[];
+          /** Games whose runs take choices. */
+          p_choice_games: string[];
+          p_limited_game: string;
+          p_max_wrong: number;
+        };
+        Returns: SubmitChoiceAnswerOutcome;
+      };
       record_answer: {
         Args: {
           p_run_id: string;
@@ -420,6 +439,21 @@ export type SessionRow = PublicTables["sessions"]["Row"];
 export type CourseRow = PublicTables["courses"]["Row"];
 /** A row of `lessons`. */
 export type LessonRow = PublicTables["lessons"]["Row"];
+/**
+ * What `submit_choice_answer` returns (a jsonb object): a refusal code, or the
+ * verdict with the question's lesson row.
+ */
+export type SubmitChoiceAnswerOutcome =
+  | { error: "bad_player" | "run_not_found" | "question_not_found" | "choice_not_allowed" }
+  | {
+      correct: boolean;
+      correct_index: number;
+      explanation: string;
+      choice_explanation: string;
+      points: number;
+      run_points: number;
+      lesson: LessonRow | null;
+    };
 /** A row of `documents`. */
 export type DocumentRow = PublicTables["documents"]["Row"];
 /** A row of `questions`. */

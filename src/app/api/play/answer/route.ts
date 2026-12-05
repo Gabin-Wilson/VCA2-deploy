@@ -1,7 +1,7 @@
 import type { AnswerResult } from "@/lib/play/client-types";
 import { handlePlayPost } from "@/lib/play/http";
 import { answerRequestSchema } from "@/lib/play/schemas";
-import { authenticatePlayer, submitAnswer } from "@/lib/play/service";
+import { submitAnswer } from "@/lib/play/service";
 
 /**
  * `POST /api/play/answer` with `{ runId, playerId, playerToken, questionId,
@@ -10,8 +10,8 @@ import { authenticatePlayer, submitAnswer } from "@/lib/play/service";
  */
 export function POST(request: Request): Promise<Response> {
   return handlePlayPost(request, answerRequestSchema, async (input) => {
-    const player = await authenticatePlayer(input.playerId, input.playerToken);
-    const response: AnswerResult = await submitAnswer(player, input);
+    // submitAnswer authenticates the player itself, alongside its other lookups.
+    const response: AnswerResult = await submitAnswer(input);
     return response;
   });
 }

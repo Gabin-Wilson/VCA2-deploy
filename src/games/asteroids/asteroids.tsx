@@ -20,7 +20,7 @@ function now(): number {
 type Phase =
   | { kind: "falling" }
   | { kind: "submitting" }
-  | { kind: "revealed"; typed: string; result: AnswerResult }
+  | { kind: "revealed"; typed: string; result: AnswerResult; timedOut?: boolean }
   | { kind: "missed" }
   | { kind: "error"; message: string };
 
@@ -52,6 +52,30 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
     }, ASTEROID_TICK_MS);
     return () => clearInterval(timer);
   }, [falling, index]);
+
+  // When the asteroid lands, the timeout is sent like an answer: the server records the miss
+  // and reveals the right answer and its explanation (ADR 0013).
+  useEffect(() => {
+    if (phase.kind !== "missed" || !question) return;
+    let cancelled = false;
+    submitAnswer({
+      questionId: question.id,
+      elapsedMs: ASTEROID_FALL_DURATION_MS,
+      timedOut: true,
+    }).then(
+      (result) => {
+        if (cancelled) return;
+        setScore(result.runPoints);
+        setPhase({ kind: "revealed", typed: "", result, timedOut: true });
+      },
+      () => {
+        // Not revealed (network, run over): the "touched your base" screen stays, with its button.
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [phase.kind, question, submitAnswer]);
 
   if (!question) return null;
 
@@ -90,6 +114,8 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
   const revealed = phase.kind === "revealed" ? phase : null;
   const destroyed = revealed?.result.correct === true;
   const crashed = phase.kind === "missed" || (revealed !== null && !revealed.result.correct);
+  // The laser shows the shot: while the server grades it, and on a hit.
+  const laser = phase.kind === "submitting" || destroyed;
   const isLast = index + 1 >= questions.length;
   const nextLabel = isLast ? "Terminer" : "Question suivante";
 
@@ -125,27 +151,49 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
         />
       </div>
 
+      {/* Space is always dark, whatever the site theme: the subtree uses the dark tokens. */}
       <div
         key={`area-${index}`}
-        className="relative h-[45dvh] overflow-hidden rounded-md border border-border bg-muted"
+        data-theme="dark"
+        className="asteroid-field relative h-[45dvh] min-h-80 overflow-hidden rounded-md bg-background text-foreground"
+        style={{ "--asteroid-progress": progress } as CSSProperties}
       >
+        <Stars />
+        {laser ? (
+          <div
+            aria-hidden="true"
+            className="asteroid-laser absolute left-1/2 w-1.5 -translate-x-1/2 bg-accent"
+          />
+        ) : null}
         <div
-          className={`asteroid absolute left-3 right-3 flex items-center justify-center rounded-md border-2 px-4 py-2 text-center text-lg font-bold leading-tight ${
+          className={`asteroid absolute left-1/2 flex w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 items-center justify-center gap-3 rounded-[2rem] border-2 px-6 py-4 text-center text-lg font-bold leading-tight ${
             destroyed
-              ? "border-success bg-success-soft"
+              ? "border-success bg-success text-on-success"
               : crashed
-                ? "border-danger bg-danger-soft"
-                : "border-border-strong bg-card"
+                ? "border-danger bg-danger text-on-danger"
+                : "border-border-strong bg-muted"
           }`}
-          style={{ "--asteroid-progress": progress } as CSSProperties}
         >
-          {question.prompt}
+          {/* Craters: decoration of the rock, hidden once the verdict colours it. */}
+          {destroyed || crashed ? null : (
+            <>
+              <span
+                aria-hidden="true"
+                className="absolute left-4 top-3 size-3 rounded-full bg-border"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute bottom-3 right-6 size-4 rounded-full bg-border"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute right-12 top-2 size-2 rounded-full bg-border"
+              />
+            </>
+          )}
+          <span className="relative">{question.prompt}</span>
         </div>
-        <div
-          className="absolute inset-x-0 bottom-0 h-2 bg-primary"
-          role="img"
-          aria-label="Ta base"
-        />
+        <Base />
       </div>
 
       <form onSubmit={(event) => void fire(event)} className="flex gap-2">
@@ -184,7 +232,7 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
           >
             {revealed.result.correct
               ? `Détruit ! +${revealed.result.points} pts`
-              : `Raté, la réponse était ${question.choices[revealed.result.correctIndex]}`}
+              : `${revealed.timedOut ? "L'astéroïde a touché ta base ! " : "Raté, "}la réponse était ${question.choices[revealed.result.correctIndex]}`}
           </p>
           <AnswerFeedback result={revealed.result} choice={0} choices={[revealed.typed]} />
           <Button size="lg" fullWidth onClick={next}>
@@ -218,5 +266,54 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** Star positions (left %, top %, size class), fixed so the sky does not move between renders. */
+const STARS = [
+  [6, 12, "size-1"],
+  [14, 40, "size-0.5"],
+  [22, 8, "size-0.5"],
+  [31, 28, "size-1"],
+  [39, 62, "size-0.5"],
+  [47, 14, "size-0.5"],
+  [55, 46, "size-1"],
+  [63, 6, "size-0.5"],
+  [71, 34, "size-0.5"],
+  [79, 18, "size-1"],
+  [87, 52, "size-0.5"],
+  [94, 10, "size-0.5"],
+  [10, 70, "size-0.5"],
+  [26, 82, "size-0.5"],
+  [68, 74, "size-0.5"],
+  [90, 78, "size-1"],
+] as const;
+
+/** Starry background of the play area. Purely decorative. */
+function Stars() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {STARS.map(([left, top, size]) => (
+        <span
+          key={`${left}-${top}`}
+          className={`absolute rounded-full bg-foreground opacity-60 ${size}`}
+          style={{ left: `${left}%`, top: `${top}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The student's base: a planet edge with its cannon, at the bottom of the play area. */
+function Base() {
+  return (
+    <div
+      role="img"
+      aria-label="Ta base"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-10"
+    >
+      <div className="absolute left-1/2 top-0 h-24 w-[160%] -translate-x-1/2 rounded-[50%] bg-primary" />
+      <div className="absolute -top-4 left-1/2 h-6 w-4 -translate-x-1/2 rounded-t-sm bg-primary-strong" />
+    </div>
   );
 }

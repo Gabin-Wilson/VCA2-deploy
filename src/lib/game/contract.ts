@@ -12,7 +12,11 @@ export interface GameSummary {
 /** Props the game engine gives to every mini-game component. */
 export interface GameProps {
   questions: PublicQuestion[];
-  /** Sends an answer to the server and resolves with its verdict. */
+  /**
+   * Sends an answer to the server and resolves with its verdict. A timed game
+   * also sends `{ timedOut: true }` when the time runs out, to get the verdict
+   * of the missed question (ADR 0013).
+   */
   submitAnswer(answer: AnswerSubmission): Promise<AnswerResult>;
   /** Called once when the run is over. */
   onFinish(summary: GameSummary): void;

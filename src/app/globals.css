@@ -122,13 +122,19 @@
   --radius-md: 4px;
 }
 
-/* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component. */
+/* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component.
+   The answers land on the ground strip, not at the very bottom of the field. */
+.falling-field {
+  --falling-item-h: 3.5rem;
+  --falling-ground: 2.75rem;
+}
+
 @keyframes falling-fall {
   from {
     top: -4rem;
   }
   to {
-    top: calc(100% - 3.5rem);
+    top: calc(100% - var(--falling-item-h) - var(--falling-ground));
   }
 }
 
@@ -156,23 +162,41 @@
 }
 
 /*
- * "Astéroïdes": the asteroid's height follows --asteroid-progress (0 top, 1 base),
- * set by the component, which also sets --asteroid-tick-ms from the game config.
+ * "Astéroïdes": the asteroid's height follows --asteroid-progress (0 top, 1 on the base),
+ * set by the component, which also sets --asteroid-tick-ms from the game config. The laser
+ * runs from the cannon up to the asteroid's lower edge.
  */
+.asteroid-field {
+  --asteroid-size: 5rem;
+  --asteroid-base: 2.5rem;
+  --asteroid-rest: 1rem;
+}
+
 .asteroid {
-  --asteroid-size: 4rem;
-  --asteroid-rest: 0.5rem;
   min-height: var(--asteroid-size);
-  top: calc((100% - var(--asteroid-size)) * var(--asteroid-progress, 0));
+  top: calc((100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0));
   transition:
     top var(--asteroid-tick-ms) linear,
     background-color 150ms,
-    border-color 150ms;
+    border-color 150ms,
+    color 150ms;
+}
+
+.asteroid-laser {
+  top: calc(
+    (100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0) +
+      var(--asteroid-size)
+  );
+  bottom: var(--asteroid-base);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .asteroid {
     top: var(--asteroid-rest);
     transition: none;
+  }
+
+  .asteroid-laser {
+    top: calc(var(--asteroid-rest) + var(--asteroid-size));
   }
 }

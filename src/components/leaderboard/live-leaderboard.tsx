@@ -32,6 +32,8 @@ export interface LiveLeaderboardProps {
   variant?: "embedded" | "projected";
   /** Restricts the component to one game's board, without tabs. Used by the projected page columns. */
   gameId?: GameId;
+  /** Games that get a tab: the ones the course offers. Every registered game when absent. */
+  gameIds?: readonly GameId[];
 }
 
 type Tab = "global" | GameId;
@@ -57,6 +59,7 @@ export function LiveLeaderboard({
   size,
   variant = "embedded",
   gameId,
+  gameIds = GAME_IDS,
 }: LiveLeaderboardProps) {
   const projected = variant === "projected";
   const limit = size ?? (projected ? LEADERBOARD_SIZE_PROJECTED : LEADERBOARD_SIZE_EMBEDDED);
@@ -131,7 +134,7 @@ export function LiveLeaderboard({
           </h2>
         ) : (
           <div role="tablist" aria-label="Classements" className="grid w-full grid-cols-2 gap-2">
-            {(["global", ...GAME_IDS] as Tab[]).map((id) => (
+            {(["global", ...gameIds] as Tab[]).map((id) => (
               <button
                 key={id}
                 type="button"

@@ -8,7 +8,11 @@ import {
   PLAYER_TOKEN_MAX_LENGTH,
 } from "@/lib/config/play";
 import { normalizeShareCode } from "@/lib/security/tokens";
-import { choiceSubmissionSchema, typedSubmissionSchema } from "@/lib/game/types";
+import {
+  choiceSubmissionSchema,
+  timedOutSubmissionSchema,
+  typedSubmissionSchema,
+} from "@/lib/game/types";
 
 /**
  * Request fields whose validation message is written for the student and can
@@ -76,12 +80,13 @@ const answerIdentity = {
 };
 
 /**
- * Body of `POST /api/play/answer`: the shared submission (a choice or a typed
- * text, never both) plus identity and run.
+ * Body of `POST /api/play/answer`: the shared submission (a choice, a typed
+ * text or a timeout, exactly one) plus identity and run.
  */
 export const answerRequestSchema = z.union([
   choiceSubmissionSchema.extend(answerIdentity),
   typedSubmissionSchema.extend(answerIdentity),
+  timedOutSubmissionSchema.extend(answerIdentity),
 ]);
 
 /** A validated join request. */

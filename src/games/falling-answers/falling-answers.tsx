@@ -25,7 +25,7 @@ function now(): number {
 type Phase =
   | { kind: "falling" }
   | { kind: "submitting"; choice: number }
-  | { kind: "revealed"; choice: number; result: AnswerResult }
+  | { kind: "revealed"; choice: number; result: AnswerResult; timedOut?: boolean }
   | { kind: "late" }
   | { kind: "error"; message: string };
 
@@ -58,6 +58,26 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
     const timer = setTimeout(() => setPhase({ kind: "late" }), totalMs);
     return () => clearTimeout(timer);
   }, [falling, index, totalMs]);
+
+  // When the time runs out, the timeout is sent like an answer: the server records the miss
+  // and reveals the right answer and its explanation (ADR 0013).
+  useEffect(() => {
+    if (phase.kind !== "late" || !question) return;
+    let cancelled = false;
+    submitAnswer({ questionId: question.id, elapsedMs: totalMs, timedOut: true }).then(
+      (result) => {
+        if (cancelled) return;
+        setScore(result.runPoints);
+        setPhase({ kind: "revealed", choice: -1, result, timedOut: true });
+      },
+      () => {
+        // Not revealed (network, run over): the timeout screen stays, with its button.
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [phase.kind, question, submitAnswer, totalMs]);
 
   if (!question) return null;
 
@@ -137,8 +157,9 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
 
       <div
         key={`area-${index}`}
-        className="relative h-[60dvh] overflow-hidden rounded-md border border-border bg-muted motion-reduce:grid motion-reduce:h-auto motion-reduce:grid-cols-2 motion-reduce:gap-3 motion-reduce:p-3"
+        className="falling-field relative h-[60dvh] min-h-80 overflow-hidden rounded-md bg-primary-soft motion-reduce:grid motion-reduce:h-auto motion-reduce:min-h-0 motion-reduce:grid-cols-2 motion-reduce:gap-3 motion-reduce:p-3 motion-reduce:pb-16"
       >
+        <FallingScenery />
         {renderOrder.map((i) => {
           const lane = lanes[i];
           const state = answerState(i, answerPhase);
@@ -148,7 +169,7 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
               type="button"
               disabled={!falling}
               onClick={() => void choose(i)}
-              className={`falling-item absolute flex h-14 w-[calc(50%-0.75rem)] items-center gap-2 rounded-md border-2 px-2 text-left text-sm font-bold leading-tight transition-[background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default motion-reduce:static motion-reduce:h-auto motion-reduce:min-h-14 motion-reduce:w-auto motion-reduce:py-2 ${lane.column === 0 ? "left-2" : "right-2"} ${answerClasses(i, state)}`}
+              className={`falling-item absolute z-10 flex h-14 w-[calc(50%-1.25rem)] items-center gap-2 rounded-md border-2 px-2 text-left text-sm font-bold leading-tight sm:text-base transition-[background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default motion-reduce:static motion-reduce:h-auto motion-reduce:min-h-14 motion-reduce:w-auto motion-reduce:py-2 ${lane.column === 0 ? "left-3" : "right-3"} ${state === "correct" ? "z-20" : ""} ${revealed?.timedOut && state === "dimmed" ? "invisible" : ""} ${answerClasses(i, state)}`}
               style={
                 {
                   "--falling-duration": `${FALLING_DURATION_MS}ms`,
@@ -167,8 +188,14 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
 
       {revealed ? (
         <div className="flex flex-col gap-3">
-          {/* A miss shows no verdict box: the red answer and its cross already say it. */}
-          {revealed.result.correct ? (
+          {/* A miss shows no verdict box: the red answer and its cross already say it. A timeout
+              has no red answer, so it says so and names the right one. */}
+          {revealed.timedOut ? (
+            <p className="rounded-md bg-warning-soft px-4 py-3 text-lg font-bold text-warning">
+              Trop tard ! La bonne réponse était « {question.choices[revealed.result.correctIndex]}{" "}
+              ».
+            </p>
+          ) : revealed.result.correct ? (
             <p className="rounded-md bg-success-soft px-4 py-3 text-lg font-bold text-success">
               Bravo ! +{revealed.result.points} pts
             </p>
@@ -186,7 +213,9 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
 
       {phase.kind === "late" ? (
         <div className="flex flex-col gap-3">
-          <p className="text-lg font-semibold text-warning">Trop tard !</p>
+          <p className="rounded-md bg-warning-soft px-4 py-3 text-lg font-bold text-warning">
+            Trop tard ! Les réponses ont touché le sol.
+          </p>
           <Button size="lg" fullWidth onClick={next}>
             {isLast ? "Terminer" : "Question suivante"}
           </Button>
@@ -195,7 +224,10 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
 
       {phase.kind === "error" ? (
         <div className="flex flex-col gap-3">
-          <p role="alert" className="text-danger">
+          <p
+            role="alert"
+            className="rounded-md bg-danger-soft px-4 py-3 text-lg font-bold text-danger"
+          >
             {phase.message}
           </p>
           <Button size="lg" fullWidth onClick={next}>
@@ -204,5 +236,38 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** Clouds as three flat discs each: left offset, top offset and scale, in the field. */
+const CLOUDS = [
+  { left: "8%", top: "10%", scale: 1 },
+  { left: "62%", top: "26%", scale: 0.8 },
+  { left: "28%", top: "52%", scale: 0.65 },
+] as const;
+
+/**
+ * Decor of the play area: a sky with flat clouds, a dashed line between the two
+ * lanes and the ground the answers must not reach. Purely decorative.
+ */
+function FallingScenery() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {CLOUDS.map((cloud) => (
+        <div
+          key={cloud.left}
+          className="absolute h-10 w-28 opacity-80 dark-theme:opacity-15"
+          style={{ left: cloud.left, top: cloud.top, transform: `scale(${cloud.scale})` }}
+        >
+          <span className="absolute bottom-0 left-0 h-6 w-28 rounded-full bg-card dark-theme:bg-foreground" />
+          <span className="absolute bottom-2 left-4 size-10 rounded-full bg-card dark-theme:bg-foreground" />
+          <span className="absolute bottom-2 left-12 size-12 rounded-full bg-card dark-theme:bg-foreground" />
+        </div>
+      ))}
+      <div className="absolute inset-y-0 left-1/2 border-l-2 border-dashed border-card dark-theme:border-border-strong motion-reduce:hidden" />
+      <div className="absolute inset-x-0 bottom-0 h-11 bg-answer-d">
+        <div className="h-1.5 bg-answer-d-key dark-theme:bg-on-answer-key" />
+      </div>
+    </div>
   );
 }
