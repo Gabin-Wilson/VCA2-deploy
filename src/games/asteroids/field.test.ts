@@ -77,4 +77,10 @@ describe("toggleSign", () => {
     const full = "1".repeat(MAX_TYPED_ANSWER_LENGTH);
     expect(toggleSign(full)).toHaveLength(MAX_TYPED_ANSWER_LENGTH);
   });
+
+  it("leaves a full-length text without minus unchanged", () => {
+    const full = "1234567890".repeat(MAX_TYPED_ANSWER_LENGTH).slice(0, MAX_TYPED_ANSWER_LENGTH);
+    expect(toggleSign(full)).toBe(full);
+    expect(toggleSign(`-${full.slice(1)}`)).toBe(full.slice(1));
+  });
 });

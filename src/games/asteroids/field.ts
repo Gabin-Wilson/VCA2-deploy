@@ -37,7 +37,12 @@ export function isSubmittableNumber(text: string): boolean {
   return text.trim().length <= MAX_TYPED_ANSWER_LENGTH && parseNumberAnswer(text) !== null;
 }
 
-/** Flips the leading minus of the text, for keypads that have no minus key. */
+/**
+ * Flips the leading minus of the text, for keypads that have no minus key.
+ * Text already at the length limit is returned unchanged when it has no minus,
+ * so the toggle never drops its last digit.
+ */
 export function toggleSign(text: string): string {
+  if (!text.startsWith("-") && text.length >= MAX_TYPED_ANSWER_LENGTH) return text;
   return sanitizeNumberInput(text.startsWith("-") ? text.slice(1) : `-${text}`);
 }

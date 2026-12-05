@@ -151,6 +151,7 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
       <form onSubmit={(event) => void fire(event)} className="flex gap-2">
         <button
           type="button"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => setText(toggleSign(text))}
           disabled={!falling}
           aria-label="Changer le signe"
