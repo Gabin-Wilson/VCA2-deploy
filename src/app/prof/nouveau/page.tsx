@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Page } from "@/components/layout/page";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
 import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
@@ -15,11 +16,14 @@ export const metadata: Metadata = {
 /** Names a new course, then opens its page. Needs a teacher account. */
 export default function NewCoursePage() {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-4 py-10 sm:px-6">
-      <Link href={TEACHER_HOME_PATH} className="text-muted-foreground underline">
-        Retour à mes cours
+    <Page width="narrow" className="justify-center">
+      <Link
+        href={TEACHER_HOME_PATH}
+        className="self-start text-sm font-bold text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      >
+        ← Mes cours
       </Link>
-      <h1 className="text-3xl font-semibold tracking-tight">Créer un cours</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Créer un cours</h1>
       <Card className="flex flex-col gap-4">
         <p className="text-muted-foreground">
           Le cours est créé en brouillon et rangé dans « Mes cours ». Tu y déposes ensuite tes
@@ -29,7 +33,7 @@ export default function NewCoursePage() {
           <CourseForm />
         </Suspense>
       </Card>
-    </main>
+    </Page>
   );
 }
 

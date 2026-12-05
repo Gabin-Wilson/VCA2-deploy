@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { LiveLeaderboard } from "@/components/leaderboard/live-leaderboard";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getGame } from "@/games/registry";
-import { REVIEW_GAME_ID } from "@/lib/config/game";
+import { isGameId, REVIEW_GAME_ID } from "@/lib/config/game";
 import type { GameSummary } from "@/lib/game/contract";
 import type { AnswerResult, AnswerSubmission } from "@/lib/game/types";
 import { collectLessonsToReview } from "@/lib/lessons/review";
@@ -15,6 +17,7 @@ import { ApiClientError, startRun, submitAnswer } from "@/lib/play/api-client";
 import type { StartRunResponse } from "@/lib/play/client-types";
 import { useRouter } from "next/navigation";
 
+import { GameIcon } from "./game-visual";
 import { ReviewGame } from "./review-game";
 import { usePlayer } from "./use-player";
 
@@ -23,6 +26,8 @@ export interface GameRunnerProps {
   shareCode: string;
   /** A mini-game id, or `REVIEW_GAME_ID` to replay the student's mistakes. */
   gameId: string;
+  courseId: string;
+  courseTitle: string;
 }
 
 type RunState =
@@ -34,9 +39,10 @@ type RunState =
 /**
  * Game engine of the student side: starts a run on the server, renders the
  * mini-game with the contract props, forwards answers and shows the end
- * screen, with the lessons to review after the mistakes of the run.
+ * screen, with the lessons to review after the mistakes of the run. Everything
+ * sits in the game frame: top bar, play area and the game's live leaderboard.
  */
-export function GameRunner({ shareCode, gameId }: GameRunnerProps) {
+export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRunnerProps) {
   const router = useRouter();
   const { player, clear } = usePlayer(shareCode);
   const [state, setState] = useState<RunState>({ phase: "loading" });
@@ -107,83 +113,120 @@ export function GameRunner({ shareCode, gameId }: GameRunnerProps) {
   );
 
   const GameComponent = review ? ReviewGame : getGame(gameId)?.component;
-  if (!GameComponent) return <p role="alert">Ce jeu n&apos;est pas disponible.</p>;
+  const shell = {
+    shareCode,
+    courseId,
+    courseTitle,
+    gameId,
+    gameName: review ? "Réviser mes erreurs" : (getGame(gameId)?.name ?? "Mini-jeu"),
+    playerId: player?.playerId,
+  };
+
+  if (!GameComponent) {
+    return (
+      <GameShell {...shell}>
+        <p role="alert">Ce jeu n&apos;est pas disponible.</p>
+      </GameShell>
+    );
+  }
 
   if (!player || state.phase === "loading") {
-    return <p className="text-muted-foreground">Préparation de la partie…</p>;
+    return (
+      <GameShell {...shell}>
+        <p className="text-muted-foreground">Préparation de la partie…</p>
+      </GameShell>
+    );
   }
 
   if (state.phase === "error") {
     return (
-      <Card className="flex flex-col gap-4">
-        <p role="alert" className="text-danger">
-          {state.message}
-        </p>
-        {state.canRetry ? (
-          <Button size="lg" onClick={() => setAttempt((n) => n + 1)}>
-            Réessayer
-          </Button>
-        ) : null}
-        <Link href={`/c/${shareCode}`} className={buttonClasses({ variant: "secondary" })}>
-          Retour
-        </Link>
-      </Card>
+      <GameShell {...shell}>
+        <Card className="flex flex-col gap-4">
+          <p role="alert" className="text-danger">
+            {state.message}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {state.canRetry ? (
+              <Button size="lg" onClick={() => setAttempt((n) => n + 1)}>
+                Réessayer
+              </Button>
+            ) : null}
+            <Link
+              href={`/c/${shareCode}`}
+              className={buttonClasses({ variant: "secondary", size: "lg" })}
+            >
+              Retour au cours
+            </Link>
+          </div>
+        </Card>
+      </GameShell>
     );
   }
 
   if (state.phase === "done") {
     return (
-      <Card className="flex flex-col gap-4 text-center">
-        <h1 className="text-2xl font-semibold">
-          {review ? "Révision terminée !" : "Partie terminée !"}
-        </h1>
-        {review ? null : <p className="text-4xl font-bold text-primary">{state.points} pts</p>}
-        <ReviewSummary
-          shareCode={shareCode}
-          lessons={state.toReview}
-          // A review run already offers to go on with the remaining mistakes.
-          showReviewLink={state.hadMistakes && !review}
-        />
-        <Button
-          size="lg"
-          fullWidth
-          onClick={() => {
-            setState({ phase: "loading" });
-            setAttempt((n) => n + 1);
-          }}
-        >
-          {review ? "Revoir mes erreurs restantes" : "Rejouer"}
-        </Button>
-        <Link
-          href={`/c/${shareCode}`}
-          className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
-        >
-          Changer de jeu
-        </Link>
-        <Link
-          href={`/c/${shareCode}/classement`}
-          className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
-        >
-          Classement
-        </Link>
-      </Card>
+      // The leaderboard is the point of the end screen: shown on phones too.
+      <GameShell {...shell} boardOnPhones>
+        <Card className="flex flex-col items-center gap-6 py-10 text-center lg:py-12">
+          <GameIcon gameId={gameId} className="size-16" />
+          <div className="flex flex-col gap-2">
+            <h1 className="font-display text-2xl font-semibold">
+              {review ? "Révision terminée !" : "Partie terminée !"}
+            </h1>
+            {review ? null : (
+              <p className="font-display text-6xl font-bold tabular-nums text-primary">
+                {state.points}
+                <span className="ml-2 text-2xl text-muted-foreground">pts</span>
+              </p>
+            )}
+          </div>
+          <ReviewSummary
+            shareCode={shareCode}
+            lessons={state.toReview}
+            // A review run already offers to go on with the remaining mistakes.
+            showReviewLink={state.hadMistakes && !review}
+          />
+          <div className="flex w-full max-w-md flex-col gap-3 sm:flex-row">
+            <Button
+              size="lg"
+              fullWidth
+              onClick={() => {
+                setState({ phase: "loading" });
+                setAttempt((n) => n + 1);
+              }}
+            >
+              {review ? "Revoir mes erreurs restantes" : "Rejouer"}
+            </Button>
+            <Link
+              href={`/c/${shareCode}`}
+              className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
+            >
+              {review ? "Retour au cours" : "Changer de jeu"}
+            </Link>
+          </div>
+        </Card>
+      </GameShell>
     );
   }
 
   return (
-    <GameComponent
-      key={state.run.runId}
-      questions={state.run.questions}
-      submitAnswer={submit}
-      onFinish={(summary: GameSummary) =>
-        setState({
-          phase: "done",
-          points: summary.points,
-          toReview: collectLessonsToReview(verdictsRef.current),
-          hadMistakes: verdictsRef.current.some((verdict) => !verdict.correct),
-        })
-      }
-    />
+    <GameShell {...shell}>
+      <Card className="lg:p-8">
+        <GameComponent
+          key={state.run.runId}
+          questions={state.run.questions}
+          submitAnswer={submit}
+          onFinish={(summary: GameSummary) =>
+            setState({
+              phase: "done",
+              points: summary.points,
+              toReview: collectLessonsToReview(verdictsRef.current),
+              hadMistakes: verdictsRef.current.some((verdict) => !verdict.correct),
+            })
+          }
+        />
+      </Card>
+    </GameShell>
   );
 }
 
@@ -202,16 +245,16 @@ function ReviewSummary({
 }) {
   if (lessons.length === 0 && !showReviewLink) return null;
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/50 p-4 text-left">
+    <div className="flex w-full max-w-md flex-col gap-3 rounded-md bg-muted p-4 text-left">
       {lessons.length > 0 ? (
         <>
-          <h2 className="font-semibold">À revoir</h2>
+          <h2 className="font-bold">À revoir</h2>
           <ul className="flex flex-col gap-2">
             {lessons.map((lesson) => (
               <li key={lesson.id}>
                 <Link
                   href={`/c/${shareCode}/cours/${lesson.id}`}
-                  className="font-medium text-primary underline underline-offset-4"
+                  className="font-bold text-primary-strong underline underline-offset-4"
                 >
                   {lesson.title}
                 </Link>
@@ -228,6 +271,87 @@ function ReviewSummary({
           Réviser mes erreurs
         </Link>
       ) : null}
+    </div>
+  );
+}
+
+/** Props of {@link GameShell}. */
+interface GameShellProps {
+  shareCode: string;
+  courseId: string;
+  courseTitle: string;
+  /** A mini-game id, or `REVIEW_GAME_ID`. */
+  gameId: string;
+  gameName: string;
+  playerId?: string;
+  /** Show the leaderboard on narrow screens too (it sits under the game). */
+  boardOnPhones?: boolean;
+  children: ReactNode;
+}
+
+/**
+ * Frame of a run: a top bar to leave and to know what is being played, the
+ * game itself, and the game's live leaderboard beside it on wide screens.
+ * A review has no leaderboard (it scores nothing), so it gets the whole width.
+ */
+function GameShell({
+  shareCode,
+  courseId,
+  courseTitle,
+  gameId,
+  gameName,
+  playerId,
+  boardOnPhones = false,
+  children,
+}: GameShellProps) {
+  const board = isGameId(gameId);
+  return (
+    <div data-fullscreen className="flex flex-1 flex-col">
+      <div className="border-b border-border bg-card">
+        <div
+          className={`mx-auto flex h-16 w-full items-center gap-3 px-4 sm:px-6 lg:px-8 ${board ? "max-w-6xl" : "max-w-3xl"}`}
+        >
+          <Link
+            href={`/c/${shareCode}`}
+            className={buttonClasses({ variant: "ghost" })}
+            aria-label={`Quitter et revenir au cours ${courseTitle}`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span className="hidden sm:inline">Quitter</span>
+          </Link>
+          <GameIcon gameId={gameId} className="size-9" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-lg leading-6 font-semibold">{gameName}</p>
+            <p className="truncate text-sm text-muted-foreground">{courseTitle}</p>
+          </div>
+          <ThemeToggle />
+        </div>
+      </div>
+      <main
+        className={`mx-auto grid w-full flex-1 grid-cols-1 items-start gap-6 px-4 py-6 sm:px-6 lg:gap-8 lg:px-8 lg:py-8 ${
+          board ? "max-w-6xl lg:grid-cols-[minmax(0,1fr)_22rem]" : "max-w-3xl"
+        }`}
+      >
+        <div className="min-w-0">{children}</div>
+        {board ? (
+          <aside className={boardOnPhones ? "" : "hidden lg:block"}>
+            <Card>
+              <LiveLeaderboard courseId={courseId} gameId={gameId} highlightPlayerId={playerId} />
+            </Card>
+          </aside>
+        ) : null}
+      </main>
     </div>
   );
 }

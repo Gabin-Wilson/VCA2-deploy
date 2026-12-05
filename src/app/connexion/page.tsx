@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { Page } from "@/components/layout/page";
 import { Card } from "@/components/ui/card";
 import { safeNextPath } from "@/lib/accounts/schemas";
 import { getCurrentAccount } from "@/lib/accounts/session";
@@ -20,15 +21,12 @@ export const metadata: Metadata = {
  */
 export default function SignInPage({ searchParams }: PageProps<"/connexion">) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-4 py-10 sm:px-6">
-      <Link href="/" className="text-muted-foreground underline">
-        Retour à l&apos;accueil
-      </Link>
-      <h1 className="text-3xl font-semibold tracking-tight">Connexion professeur</h1>
+    <Page width="narrow" className="justify-center">
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Connexion professeur</h1>
       <Suspense fallback={<p className="text-muted-foreground">Chargement…</p>}>
         <SignInContent searchParams={searchParams} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 

@@ -55,7 +55,7 @@ export function LessonsSection({ access, overview, lessons, questionCounts }: Le
   return (
     <section aria-labelledby="lessons-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="lessons-title" className="text-xl font-semibold">
+        <h2 id="lessons-title" className="font-display text-xl font-semibold">
           Cours et notions ({lessons.length})
         </h2>
         <p className="text-muted-foreground">

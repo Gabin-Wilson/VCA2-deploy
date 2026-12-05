@@ -38,13 +38,13 @@ export function LessonSheet({ lesson, label, buttonStyle }: LessonSheetProps) {
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-full rounded-t-2xl border border-border bg-card p-0 text-foreground backdrop:bg-black/60 sm:m-auto sm:max-w-lg sm:rounded-2xl"
+        className="mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-full rounded-t-md border border-border bg-card p-0 text-foreground backdrop:bg-black/60 sm:m-auto sm:max-w-lg sm:rounded-md"
       >
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
               <p className="text-sm font-medium text-muted-foreground">Notion à revoir</p>
-              <h2 id={titleId} className="text-xl font-semibold">
+              <h2 id={titleId} className="font-display text-xl font-semibold">
                 {lesson.title}
               </h2>
             </div>
@@ -53,7 +53,17 @@ export function LessonSheet({ lesson, label, buttonStyle }: LessonSheetProps) {
               aria-label="Fermer la fiche"
               onClick={() => dialogRef.current?.close()}
             >
-              ✕
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </Button>
           </div>
           <LessonContent lesson={lesson} hideTitle />

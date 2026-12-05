@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { LessonContent } from "@/components/lessons/lesson-content";
+import { Page } from "@/components/layout/page";
 import { buttonClasses } from "@/components/ui/button";
 import { lessonIdSchema } from "@/lib/lessons/schemas";
 import { listLessons } from "@/lib/lessons/service";
@@ -11,11 +12,11 @@ import { getPublishedCourseByShareCode } from "@/lib/play/service";
 /** One lesson ("notion") of a published course, with links to the previous and next ones. */
 export default function LessonPage({ params }: PageProps<"/c/[shareCode]/cours/[lessonId]">) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+    <Page width="reading">
       <Suspense fallback={<p className="text-muted-foreground">Chargement de la fiche…</p>}>
         <LessonPageContent params={params} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
@@ -38,11 +39,11 @@ async function LessonPageContent({
 
   return (
     <>
-      <Link href={base} className="text-sm font-medium text-primary underline underline-offset-4">
-        ← Toutes les notions
-      </Link>
-      <p className="text-sm font-medium text-muted-foreground">
-        {course.title} · Notion {index + 1}/{lessons.length}
+      <p className="text-sm font-bold text-muted-foreground">
+        <Link href={base} className="underline underline-offset-4 hover:text-foreground">
+          ← Toutes les notions
+        </Link>{" "}
+        · {course.title} · Notion {index + 1}/{lessons.length}
       </p>
       <LessonContent lesson={lesson} titleAs="h1" />
 
@@ -67,10 +68,7 @@ async function LessonPageContent({
         ) : null}
       </nav>
 
-      <Link
-        href={`/c/${course.share_code}`}
-        className={buttonClasses({ size: "lg", fullWidth: true })}
-      >
+      <Link href={`/c/${course.share_code}`} className={buttonClasses({ size: "lg" })}>
         Jouer
       </Link>
     </>

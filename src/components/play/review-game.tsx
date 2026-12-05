@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import {
+  AnswerContent,
+  answerClasses,
+  answerState,
+  type AnswerPhase,
+} from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
 import { DifficultyBadge } from "@/components/ui/badge";
 import type { GameProps } from "@/lib/game/contract";
@@ -73,6 +79,12 @@ export function ReviewGame({ questions, submitAnswer, onFinish }: GameProps) {
   }
 
   const revealed = phase.kind === "revealed" ? phase : null;
+  // The right answer only exists once the server revealed it; until then the chosen one waits.
+  const answerPhase: AnswerPhase = revealed
+    ? { revealed: { choice: revealed.choice, correctIndex: revealed.result.correctIndex } }
+    : phase.kind === "submitting"
+      ? { pendingChoice: phase.choice }
+      : { closed: !answering };
 
   return (
     <section className="flex flex-col gap-5" aria-live="polite">
@@ -86,36 +98,29 @@ export function ReviewGame({ questions, submitAnswer, onFinish }: GameProps) {
         </span>
       </header>
 
-      <h2 className="text-xl font-semibold leading-8">{question.prompt}</h2>
+      <h2 className="text-xl font-bold leading-8 sm:text-2xl sm:leading-9">{question.prompt}</h2>
 
-      <ul className="flex flex-col gap-3">
-        {question.choices.map((choice, i) => {
-          let tone = "border-border bg-card";
-          if (revealed) {
-            if (i === revealed.result.correctIndex) tone = "border-success bg-success/15";
-            else if (i === revealed.choice) tone = "border-danger bg-danger/15";
-          } else if (phase.kind === "error") {
-            tone = "border-border bg-card opacity-60";
-          }
-          return (
-            <li key={i}>
-              <button
-                type="button"
-                disabled={!answering}
-                onClick={() => void choose(i)}
-                className={`min-h-14 w-full rounded-lg border-2 px-4 py-3 text-left text-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tone} ${answering ? "hover:bg-muted" : ""}`}
-              >
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {question.choices.map((choice, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              disabled={!answering}
+              onClick={() => void choose(i)}
+              className={`flex min-h-16 w-full items-center gap-3 rounded-md border-2 px-4 py-3 text-left text-lg font-bold leading-6 transition-[background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default ${answerClasses(i, answerState(i, answerPhase))}`}
+            >
+              <AnswerContent index={i} state={answerState(i, answerPhase)}>
                 {choice}
-              </button>
-            </li>
-          );
-        })}
+              </AnswerContent>
+            </button>
+          </li>
+        ))}
       </ul>
 
       {revealed ? (
         <div className="flex flex-col gap-3">
           <p
-            className={`text-lg font-semibold ${revealed.result.correct ? "text-success" : "text-danger"}`}
+            className={`rounded-md px-4 py-3 text-lg font-bold ${revealed.result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}
           >
             {revealed.result.correct ? "Corrigé !" : "Encore raté, lis la fiche."}
           </p>
