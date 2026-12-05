@@ -25,7 +25,7 @@ Avant de lancer, préparer la base (section suivante) et renseigner `.env`. Le s
 ### Base de données
 
 1. Créer un projet Supabase, puis copier son URL, sa clé publique et sa clé secrète dans `.env`.
-2. Appliquer les migrations de `supabase/migrations/` dans l'ordre : coller chaque fichier dans l'éditeur SQL de Supabase (`20261205120000_initial_schema.sql`, `20261205180000_harden_play_and_generation.sql`, `20261205210000_accounts_and_library.sql`, `20261206090000_course_lessons.sql`, `20261206120000_answer_formats.sql`, `20261207090000_timed_out_answers.sql`, puis `20261207100000_submit_choice_answer.sql`), ou lancer `supabase db push` avec la CLI Supabase.
+2. Appliquer les migrations de `supabase/migrations/` dans l'ordre : coller chaque fichier dans l'éditeur SQL de Supabase (`20261205120000_initial_schema.sql`, `20261205180000_harden_play_and_generation.sql`, `20261205210000_accounts_and_library.sql`, `20261206090000_course_lessons.sql`, `20261206120000_answer_formats.sql`, `20261207090000_timed_out_answers.sql`, `20261207100000_submit_choice_answer.sql`, puis `20261207110000_game_speed.sql`), ou lancer `supabase db push` avec la CLI Supabase.
 3. Facultatif : exécuter `supabase/seed.sql` pour charger le cours de démonstration publié « Démo : le système solaire » (12 questions, 5 fiches de cours et une synthèse), jouable sur `/c/DEMO2026`. Le fichier se relance sans risque, par exemple après la migration des fiches de cours. Ce cours n'a pas de lien d'administration.
 4. Vérifier dans Supabase que Realtime est activé pour la table `scores` : la migration l'ajoute à la publication `supabase_realtime`, sans quoi les classements ne se mettent pas à jour en direct.
 
@@ -41,9 +41,9 @@ Scripts :
 
 - Professeur :
   1. Créer un compte sur `/inscription` (nom affiché, e-mail, mot de passe, et code professeur si `TEACHER_ACCESS_CODE` est défini), ou se connecter sur `/connexion`. « Mes cours » (`/prof`) liste ses cours.
-  2. « Créer un cours » (`/prof/nouveau`) : saisir le titre ; le cours s'ouvre sur `/prof/cours/<id>`. Y déposer les documents (PDF, texte, Markdown, Word, PowerPoint, images) ou coller du texte, choisir le « Type de réponses visé » (mixte, surtout numériques ou surtout en un mot), lancer la génération IA (5 par cours au plus), relire, corriger ou supprimer les questions.
+  2. « Créer un cours » (`/prof/nouveau`) : saisir le titre ; le cours s'ouvre sur `/prof/cours/<id>`. Y déposer les documents (PDF, texte, Markdown, Word, PowerPoint, images) ou coller du texte, choisir le « Type de réponses visé » (mixte, surtout numériques ou surtout en un mot) et la « Difficulté des questions » (Facile, Moyen, Difficile, un ou plusieurs niveaux), lancer la génération IA (5 par cours au plus), relire, corriger ou supprimer les questions.
   3. Publier le cours : la page affiche le lien élève `/c/<code>`, son QR code et le lien du classement projetable `/c/<code>/classement`.
-  4. Chaque question reçoit un format (badge « Nombre » ou « Mot » dans la liste). La section « Jeux proposés aux élèves » permet de masquer des mini-jeux ; un jeu sans assez de questions compatibles n'est de toute façon pas proposé.
+  4. Chaque question reçoit un format (badge « Nombre » ou « Mot » dans la liste). La section « Jeux proposés aux élèves » permet de masquer des mini-jeux ; un jeu sans assez de questions compatibles n'est de toute façon pas proposé (« Mots fléchés » demande au moins 4 questions à réponse en un mot : choisir « surtout en un mot » à la génération). « Vitesse des jeux » règle le temps des jeux chronométrés pour toute la classe : rapide, moyen, lent ou sans temps. Côté élève, la page du cours permet de choisir le niveau des questions jouées.
   5. Les questions générées après la publication sont visibles des élèves immédiatement : il n'y a pas de brouillon par question.
   6. Section « Bibliothèque » : passer le cours en public (matière et niveau obligatoires) pour le lister dans `/bibliotheque`, et autoriser ou non sa duplication.
   7. Dans `/bibliotheque`, « Dupliquer » copie un cours public dans ses cours, en brouillon privé, questions comprises.

@@ -7,7 +7,7 @@ import { resolveAdminCourse } from "@/lib/courses/admin";
 import { ADMIN_ACCESS_FIELDS } from "@/lib/courses/admin-access";
 import type { ActionState, LessonFormValues, QuestionFormValues } from "@/lib/courses/action-state";
 import { GAME_IDS } from "@/lib/config/game";
-import { disabledGamesSchema, questionInputSchema } from "@/lib/courses/schemas";
+import { disabledGamesSchema, gameSpeedSchema, questionInputSchema } from "@/lib/courses/schemas";
 import {
   lessonIdSchema,
   lessonInputSchema,
@@ -26,6 +26,7 @@ import {
   deleteQuestion,
   setCourseStatus,
   setDisabledGames,
+  setGameSpeed,
   updateQuestion,
 } from "@/lib/courses/teacher";
 import type { CourseRow } from "@/lib/supabase/types";
@@ -315,6 +316,31 @@ export async function updateDisabledGamesAction(
     return { saved: true };
   } catch (error) {
     console.error("updateDisabledGamesAction failed", error);
+    return { error: GENERIC_ERROR };
+  }
+}
+
+/** Error shown when the database lacks the speed column (migration not applied yet). */
+const SPEED_UNAVAILABLE_ERROR =
+  "La vitesse des jeux n'est pas encore disponible : la base de données doit être mise à jour.";
+
+/** Saves the speed of the timed games (`gameSpeed`: one of `GAME_SPEEDS`). */
+export async function updateGameSpeedAction(
+  _previous: ActionState<string>,
+  formData: FormData,
+): Promise<ActionState<string>> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    const parsed = gameSpeedSchema.safeParse(formData.get("gameSpeed"));
+    if (!parsed.success) return { error: parsed.error.issues[0].message };
+    // The course row has no speed before migration 20261207110000.
+    if (!("game_speed" in course)) return { error: SPEED_UNAVAILABLE_ERROR };
+    await setGameSpeed(course.id, parsed.data);
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("updateGameSpeedAction failed", error);
     return { error: GENERIC_ERROR };
   }
 }

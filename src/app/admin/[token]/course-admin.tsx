@@ -17,6 +17,7 @@ import { listDocumentsForPanel } from "@/lib/generation/service";
 import { listLessons } from "@/lib/lessons/service";
 import type { LessonSummary } from "@/lib/lessons/types";
 import { countByFormat } from "@/lib/game/availability";
+import { parseGameSpeed } from "@/lib/game/timing";
 import type { Question } from "@/lib/game/types";
 import type { CourseRow } from "@/lib/supabase/types";
 
@@ -178,6 +179,7 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
             access={access}
             formatCounts={countByFormat(questions)}
             disabledGames={course.disabled_games}
+            gameSpeed={parseGameSpeed(course.game_speed)}
           />
         </aside>
       </div>

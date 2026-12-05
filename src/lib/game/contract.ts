@@ -2,6 +2,8 @@ import type { ComponentType } from "react";
 
 import type { GameId, GameMeta } from "@/lib/config/game";
 
+import type { CrosswordLayout } from "./crossword";
+import type { GameTiming } from "./timing";
 import type { AnswerResult, AnswerSubmission, PublicQuestion } from "./types";
 
 /** What a mini-game reports when its run ends. */
@@ -20,6 +22,14 @@ export interface GameProps {
   submitAnswer(answer: AnswerSubmission): Promise<AnswerResult>;
   /** Called once when the run is over. */
   onFinish(summary: GameSummary): void;
+  /**
+   * Durations to play with, from the speed the teacher set for the course
+   * (ADR 0015). A game without a timer ignores them; with
+   * `answerTimeLimitMs: null` nothing may run out.
+   */
+  timing: GameTiming;
+  /** Grid laid out by the server for "Mots fléchés" (ADR 0016); absent for the other games. */
+  crossword?: CrosswordLayout;
 }
 
 /**

@@ -6,7 +6,7 @@ import {
   MAX_EXPLANATION_LENGTH,
   MAX_PROMPT_LENGTH,
 } from "@/lib/config/courses";
-import { GAME_IDS } from "@/lib/config/game";
+import { GAME_IDS, GAME_SPEEDS } from "@/lib/config/game";
 import { CHOICES_PER_QUESTION, DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { MAX_CHOICE_EXPLANATION_LENGTH } from "@/lib/config/lessons";
 
@@ -84,3 +84,6 @@ export type QuestionInput = z.infer<typeof questionInputSchema>;
 export const disabledGamesSchema = z
   .array(z.enum(GAME_IDS, "Ce jeu n'existe pas."))
   .transform((ids) => [...new Set(ids)]);
+
+/** Validates the speed of the timed games a teacher picks for a course. */
+export const gameSpeedSchema = z.enum(GAME_SPEEDS, "Cette vitesse n'existe pas.");

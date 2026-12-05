@@ -1,4 +1,4 @@
-import type { AnswerResult, AnswerSubmission } from "@/lib/game/types";
+import type { AnswerResult, AnswerSubmission, Difficulty } from "@/lib/game/types";
 
 import type { JoinResponse, StartRunResponse } from "./client-types";
 
@@ -57,11 +57,16 @@ export function joinCourse(shareCode: string, nickname: string): Promise<JoinRes
 }
 
 /** Starts a run of a game (`POST /api/play/runs`). */
-export function startRun(player: PlayerCredentials, gameId: string): Promise<StartRunResponse> {
+export function startRun(
+  player: PlayerCredentials,
+  gameId: string,
+  difficulties?: readonly Difficulty[],
+): Promise<StartRunResponse> {
   return post<StartRunResponse>("/api/play/runs", {
     playerId: player.playerId,
     playerToken: player.playerToken,
     gameId,
+    ...(difficulties ? { difficulties } : {}),
   });
 }
 

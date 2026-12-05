@@ -31,6 +31,11 @@ const VISUALS: Record<RunGameId, GameVisual> = {
     tile: "bg-accent text-on-accent",
     paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M9 9h.01", "M15 11h.01", "M11 15h.01"],
   },
+  // A grid of letter cells with an arrow, like the clue cells of the game.
+  "arrow-words": {
+    tile: "bg-success text-on-success",
+    paths: ["M3 3h18v18H3z", "M3 9h18", "M9 3v18", "M15 9v12", "M9 15h12", "m4.5 6 1.5-1.5L7.5 6"],
+  },
 };
 
 // A game added later without its own visual still gets a tile.

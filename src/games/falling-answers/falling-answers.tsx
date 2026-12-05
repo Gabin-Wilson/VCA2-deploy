@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/answer";
 import { Button } from "@/components/ui/button";
 import { DifficultyBadge } from "@/components/ui/badge";
-import { FALLING_DURATION_MS, FALLING_STAGGER_MS } from "@/lib/config/game";
 import type { GameProps } from "@/lib/game/contract";
 import type { AnswerResult } from "@/lib/game/types";
 
@@ -35,7 +34,10 @@ type Phase =
  * sent for grading; if nothing is tapped in time the question scores nothing
  * and is not sent.
  */
-export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps) {
+export function FallingAnswers({ questions, submitAnswer, onFinish, timing }: GameProps) {
+  const { fallingDurationMs, fallingStaggerMs } = timing;
+  // Without a time limit the answers land and wait on the ground (ADR 0015).
+  const timed = timing.answerTimeLimitMs !== null;
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "falling" });
   const [score, setScore] = useState(0);
@@ -45,19 +47,20 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
   const falling = phase.kind === "falling";
 
   const lanes = useMemo(
-    () => (question ? layoutChoices(question.id, question.choices.length, FALLING_STAGGER_MS) : []),
-    [question],
+    () => (question ? layoutChoices(question.id, question.choices.length, fallingStaggerMs) : []),
+    [question, fallingStaggerMs],
   );
   const lastDelayMs = lanes.reduce((max, lane) => Math.max(max, lane.delayMs), 0);
-  const totalMs = FALLING_DURATION_MS + lastDelayMs;
+  const totalMs = fallingDurationMs + lastDelayMs;
 
   useEffect(() => {
     if (!falling) return;
     startRef.current = now();
+    if (!timed) return;
     // A timer rather than animationend: it also covers reduced-motion users, whose choices do not move.
     const timer = setTimeout(() => setPhase({ kind: "late" }), totalMs);
     return () => clearTimeout(timer);
-  }, [falling, index, totalMs]);
+  }, [falling, index, totalMs, timed]);
 
   // When the time runs out, the timeout is sent like an answer: the server records the miss
   // and reveals the right answer and its explanation (ADR 0013).
@@ -136,22 +139,24 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
         </span>
       </header>
 
-      <div
-        role="progressbar"
-        aria-label="Temps restant"
-        className="h-3 w-full overflow-hidden bg-primary-soft"
-      >
+      {timed ? (
         <div
-          key={`bar-${index}`}
-          className="falling-bar h-full bg-primary"
-          style={
-            {
-              "--falling-total": `${totalMs}ms`,
-              animationPlayState: playState,
-            } as CSSProperties
-          }
-        />
-      </div>
+          role="progressbar"
+          aria-label="Temps restant"
+          className="h-3 w-full overflow-hidden bg-primary-soft"
+        >
+          <div
+            key={`bar-${index}`}
+            className="falling-bar h-full bg-primary"
+            style={
+              {
+                "--falling-total": `${totalMs}ms`,
+                animationPlayState: playState,
+              } as CSSProperties
+            }
+          />
+        </div>
+      ) : null}
 
       <h2 className="text-xl font-bold leading-8 sm:text-2xl sm:leading-9">{question.prompt}</h2>
 
@@ -172,7 +177,8 @@ export function FallingAnswers({ questions, submitAnswer, onFinish }: GameProps)
               className={`falling-item absolute z-10 flex h-14 w-[calc(50%-1.25rem)] items-center gap-2 rounded-md border-2 px-2 text-left text-sm font-bold leading-tight sm:text-base transition-[background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default motion-reduce:static motion-reduce:h-auto motion-reduce:min-h-14 motion-reduce:w-auto motion-reduce:py-2 ${lane.column === 0 ? "left-3" : "right-3"} ${state === "correct" ? "z-20" : ""} ${revealed?.timedOut && state === "dimmed" ? "invisible" : ""} ${answerClasses(i, state)}`}
               style={
                 {
-                  "--falling-duration": `${FALLING_DURATION_MS}ms`,
+                  "--falling-duration": `${fallingDurationMs}ms`,
+                  "--falling-stack": lane.stack,
                   "--falling-delay": `${lane.delayMs}ms`,
                   animationPlayState: playState,
                 } as CSSProperties

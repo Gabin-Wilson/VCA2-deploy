@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-import { PLAYER_STORAGE_KEY_PREFIX } from "@/lib/config/play";
+import { LEVELS_STORAGE_KEY_PREFIX, PLAYER_STORAGE_KEY_PREFIX } from "@/lib/config/play";
+import { difficultyListSchema } from "@/lib/game/difficulties";
+import type { Difficulty } from "@/lib/game/types";
 
 import type { JoinResponse } from "./client-types";
 
@@ -76,5 +78,36 @@ export function clearPlayer(
     storage?.removeItem(playerStorageKey(shareCode));
   } catch {
     // Nothing to clear if storage is blocked.
+  }
+}
+
+/**
+ * Reads the difficulty levels a student picked for a course.
+ * @returns the levels, or `null` when none were saved or the value is malformed.
+ */
+export function loadLevels(
+  shareCode: string,
+  storage: PlayerStorage | null = defaultStorage(),
+): Difficulty[] | null {
+  try {
+    const raw = storage?.getItem(`${LEVELS_STORAGE_KEY_PREFIX}${shareCode}`);
+    if (!raw) return null;
+    const parsed = difficultyListSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Saves the difficulty levels a student picked for a course. Failures are ignored. */
+export function saveLevels(
+  shareCode: string,
+  levels: readonly Difficulty[],
+  storage: PlayerStorage | null = defaultStorage(),
+): void {
+  try {
+    storage?.setItem(`${LEVELS_STORAGE_KEY_PREFIX}${shareCode}`, JSON.stringify(levels));
+  } catch {
+    // The choice still applies to this visit.
   }
 }

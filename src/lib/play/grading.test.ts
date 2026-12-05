@@ -125,6 +125,8 @@ describe("answerKindRefusal", () => {
   describe("with a typed game", () => {
     it("accepts a typed answer for a format the game plays", () => {
       expect(answerKindRefusal("asteroids", "typed", "number")).toBeNull();
+      expect(answerKindRefusal("arrow-words", "typed", "word")).toBeNull();
+      expect(answerKindRefusal("arrow-words", "typed", "number")).not.toBeNull();
     });
 
     it("refuses a choice, a phrase question or a format the game does not play", () => {

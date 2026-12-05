@@ -79,6 +79,15 @@ describe("startRunRequestSchema", () => {
     expect(startRunRequestSchema.safeParse({ ...valid, playerId: "abc" }).success).toBe(false);
     expect(startRunRequestSchema.safeParse({ ...valid, playerToken: "" }).success).toBe(false);
   });
+
+  it("normalises the chosen levels and refuses an empty or unknown one", () => {
+    expect(startRunRequestSchema.parse({ ...valid, difficulties: [3, 1, 3] })).toEqual({
+      ...valid,
+      difficulties: [1, 3],
+    });
+    expect(startRunRequestSchema.safeParse({ ...valid, difficulties: [] }).success).toBe(false);
+    expect(startRunRequestSchema.safeParse({ ...valid, difficulties: [4] }).success).toBe(false);
+  });
 });
 
 describe("answerRequestSchema", () => {

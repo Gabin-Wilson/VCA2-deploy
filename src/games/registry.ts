@@ -4,6 +4,7 @@ import { quizChrono } from "./quiz-chrono";
 import { survival } from "./survival";
 import { fallingAnswers } from "./falling-answers";
 import { asteroids } from "./asteroids";
+import { arrowWords } from "./arrow-words";
 
 /**
  * Registry of the mini-games. To add a game: create `src/games/<id>/` with a
@@ -13,7 +14,13 @@ import { asteroids } from "./asteroids";
  * `src/components/play/game-visual.tsx`, then add a `GameDefinition` entry to
  * this array. Nothing else needs to change.
  */
-export const GAMES: GameDefinition[] = [quizChrono, survival, fallingAnswers, asteroids];
+export const GAMES: GameDefinition[] = [
+  quizChrono,
+  survival,
+  fallingAnswers,
+  asteroids,
+  arrowWords,
+];
 
 /** Finds a registered game by id, or `undefined` when unknown. */
 export function getGame(id: string): GameDefinition | undefined {

@@ -38,8 +38,9 @@ export function toPublicQuestion(question: Question): PublicQuestion {
 
 /**
  * Selects the questions of one run: only those whose answer format the game
- * accepts; survival plays them all, the other games play the first
- * `QUESTIONS_PER_RUN` of the ordered list (easiest first).
+ * accepts; survival plays them all, "Mots fléchés" gets them all to pick its
+ * grid words from, the other games play the first `QUESTIONS_PER_RUN` of the
+ * ordered list (easiest first).
  */
 export function questionsForGame<T extends { difficulty: Difficulty; answerFormat: AnswerFormat }>(
   gameId: GameId,
@@ -51,5 +52,7 @@ export function questionsForGame<T extends { difficulty: Difficulty; answerForma
     questions.filter((question) => accepted.includes(question.answerFormat)),
     random,
   );
-  return gameId === "survival" ? ordered : ordered.slice(0, QUESTIONS_PER_RUN);
+  return gameId === "survival" || gameId === "arrow-words"
+    ? ordered
+    : ordered.slice(0, QUESTIONS_PER_RUN);
 }

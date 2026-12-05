@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { getGame } from "@/games/registry";
 import { isGameId, REVIEW_GAME_ID } from "@/lib/config/game";
 import type { GameSummary } from "@/lib/game/contract";
+import { gameTiming } from "@/lib/game/timing";
 import type { AnswerResult, AnswerSubmission } from "@/lib/game/types";
 import { collectLessonsToReview } from "@/lib/lessons/review";
 import type { Lesson } from "@/lib/lessons/types";
@@ -19,6 +20,7 @@ import { useRouter } from "next/navigation";
 
 import { GameIcon } from "./game-visual";
 import { ReviewGame } from "./review-game";
+import { useLevels } from "./use-levels";
 import { usePlayer } from "./use-player";
 
 /** Props of {@link GameRunner}. */
@@ -45,6 +47,8 @@ type RunState =
 export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRunnerProps) {
   const router = useRouter();
   const { player, clear } = usePlayer(shareCode);
+  // Levels picked on the course page; a review replays every mistake whatever they are.
+  const [levels] = useLevels(shareCode);
   const [state, setState] = useState<RunState>({ phase: "loading" });
   const [attempt, setAttempt] = useState(0);
   const runIdRef = useRef<string | null>(null);
@@ -74,12 +78,12 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
   }, [player, router, shareCode]);
 
   useEffect(() => {
-    if (!player) return;
+    if (!player || !levels) return;
     let cancelled = false;
     // Starting a run is an external request, so the loading state is reset first.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ phase: "loading" });
-    startRun(player, gameId)
+    startRun(player, gameId, review ? undefined : levels)
       .then((run) => {
         if (cancelled) return;
         runIdRef.current = run.runId;
@@ -93,7 +97,7 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
       cancelled = true;
     };
     // `player` identity is stable once loaded; `attempt` triggers a replay.
-  }, [player, gameId, attempt, handleError]);
+  }, [player, levels, review, gameId, attempt, handleError]);
 
   const submit = useCallback(
     (answer: AnswerSubmission) => {
@@ -216,6 +220,8 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
           key={state.run.runId}
           questions={state.run.questions}
           submitAnswer={submit}
+          timing={gameTiming(state.run.speed)}
+          crossword={state.run.crossword}
           onFinish={(summary: GameSummary) =>
             setState({
               phase: "done",

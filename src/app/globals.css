@@ -133,8 +133,12 @@
   from {
     top: -4rem;
   }
+  /* Each answer rests on its row: the second of a column lands on top of the first. */
   to {
-    top: calc(100% - var(--falling-item-h) - var(--falling-ground));
+    top: calc(
+      100% - var(--falling-item-h) - var(--falling-ground) - var(--falling-stack, 0) *
+        (var(--falling-item-h) + 0.5rem)
+    );
   }
 }
 
@@ -167,9 +171,11 @@
  * runs from the cannon up to the asteroid's lower edge.
  */
 .asteroid-field {
-  --asteroid-size: 5rem;
+  --asteroid-size: 6rem;
   --asteroid-base: 2.5rem;
-  --asteroid-rest: 1rem;
+  /* Height of the cannon above the ground: the laser starts at its tip. */
+  --asteroid-cannon: 3rem;
+  --asteroid-rest: 1.5rem;
 }
 
 .asteroid {
@@ -177,17 +183,103 @@
   top: calc((100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0));
   transition:
     top var(--asteroid-tick-ms) linear,
-    background-color 150ms,
-    border-color 150ms,
     color 150ms;
 }
 
 .asteroid-laser {
   top: calc(
     (100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0) +
-      var(--asteroid-size)
+      var(--asteroid-size) * 0.8
   );
-  bottom: var(--asteroid-base);
+  bottom: calc(var(--asteroid-base) + var(--asteroid-cannon));
+}
+
+.asteroid-base {
+  height: var(--asteroid-base);
+}
+
+/* Fire trail of the falling rock. */
+@keyframes asteroid-flame {
+  to {
+    transform: scaleY(0.78);
+  }
+}
+
+.asteroid-flame {
+  transform-origin: bottom;
+  animation: asteroid-flame 280ms ease-in-out infinite alternate;
+}
+
+@keyframes asteroid-twinkle {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0.2;
+  }
+}
+
+.asteroid-twinkle {
+  animation: asteroid-twinkle 1.8s ease-in-out var(--twinkle-delay, 0s) infinite alternate;
+}
+
+/* Explosions play once and fade; the rock's colour keeps telling the verdict. */
+@keyframes asteroid-burst {
+  from {
+    transform: translate(-50%, -50%) scale(0.2) rotate(-25deg);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.1) rotate(0);
+    opacity: 0;
+  }
+}
+
+.asteroid-burst,
+.asteroid-impact {
+  left: 50%;
+  animation: asteroid-burst 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.asteroid-burst {
+  top: 50%;
+}
+
+.asteroid-impact {
+  top: calc(100% - var(--asteroid-base));
+}
+
+@keyframes asteroid-debris {
+  from {
+    transform: translate(-50%, -50%);
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+.asteroid-debris {
+  left: 50%;
+  top: 50%;
+  animation: asteroid-debris 800ms ease-out both;
+}
+
+@keyframes asteroid-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+.asteroid-shake {
+  animation: asteroid-shake 400ms ease-in-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -197,6 +289,18 @@
   }
 
   .asteroid-laser {
-    top: calc(var(--asteroid-rest) + var(--asteroid-size));
+    top: calc(var(--asteroid-rest) + var(--asteroid-size) * 0.8);
+  }
+
+  .asteroid-flame,
+  .asteroid-twinkle,
+  .asteroid-shake {
+    animation: none;
+  }
+
+  .asteroid-burst,
+  .asteroid-impact,
+  .asteroid-debris {
+    display: none;
   }
 }

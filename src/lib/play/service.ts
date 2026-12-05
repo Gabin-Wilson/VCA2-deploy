@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  ARROW_WORDS_MAX_SIZE,
+  ARROW_WORDS_MAX_WORDS,
   type GameId,
   QUESTIONS_PER_RUN,
   REVIEW_GAME_ID,
@@ -10,8 +12,11 @@ import {
 import { rowToQuestion } from "@/lib/courses/mappers";
 import { availableGameIds, countByFormat, isGameAvailable } from "@/lib/game/availability";
 import { orderByDifficulty, questionsForGame, toPublicQuestion } from "@/lib/game/progression";
+import { buildCrossword, type CrosswordLayout } from "@/lib/game/crossword";
+import { parseGameSpeed } from "@/lib/game/timing";
 import { rowToLesson } from "@/lib/lessons/mappers";
 import { getLesson } from "@/lib/lessons/service";
+import type { Difficulty } from "@/lib/game/types";
 import type { Lesson } from "@/lib/lessons/types";
 import { generateSecretToken, hashToken, normalizeShareCode } from "@/lib/security/tokens";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -58,6 +63,8 @@ const NICKNAME_TAKEN = "Ce pseudo est déjà pris dans ce cours";
 const BAD_PLAYER = "Joueur non reconnu, rejoins le cours à nouveau";
 const NO_QUESTIONS = "Ce cours ne contient pas encore de questions";
 const GAME_UNAVAILABLE = "Ce jeu n'est pas disponible pour ce cours";
+const TOO_FEW_AT_LEVEL =
+  "Pas assez de questions de ce niveau pour ce jeu. Choisis d'autres niveaux sur la page du cours.";
 const NO_MISTAKES = "Aucune erreur à revoir pour l'instant. Joue une partie, puis reviens ici !";
 const RUN_NOT_FOUND = "Partie introuvable";
 const QUESTION_NOT_FOUND = "Question introuvable";
@@ -171,18 +178,23 @@ async function listMistakeIds(playerId: string): Promise<Set<string>> {
  * (`REVIEW_GAME_ID`) picks the questions the player last answered wrong,
  * easiest first, at most `QUESTIONS_PER_RUN`.
  *
+ * `difficulties` keeps only the questions of those levels (the student's
+ * choice, ADR 0015); a review ignores it and replays every mistake.
+ *
  * @throws {PlayError} 404 when the course is no longer published, 409 when it
  *   has no question, the game is disabled or lacks compatible questions, or a review run has no mistake to replay.
  */
 export async function startRun(
   player: AuthenticatedPlayer,
   gameId: RunGameId,
+  difficulties?: readonly Difficulty[],
 ): Promise<StartRunResponse> {
   const db = getSupabaseAdmin();
 
+  // Every column: game_speed is missing until migration 20261207110000, and naming it would fail.
   const { data: course, error: courseError } = await db
     .from("courses")
-    .select("id, disabled_games")
+    .select("*")
     .eq("id", player.courseId)
     .eq("status", "published")
     .maybeSingle();
@@ -197,6 +209,7 @@ export async function startRun(
 
   const questions = rows.map(rowToQuestion);
   let selected;
+  let crossword: CrosswordLayout | undefined;
   if (gameId === REVIEW_GAME_ID) {
     const mistakes = await listMistakeIds(player.id);
     const toReview = questions.filter((question) => mistakes.has(question.id));
@@ -206,7 +219,26 @@ export async function startRun(
     if (!isGameAvailable(gameId, countByFormat(questions), course.disabled_games)) {
       throw new PlayError(409, questions.length === 0 ? NO_QUESTIONS : GAME_UNAVAILABLE);
     }
-    selected = questionsForGame(gameId, questions);
+    const pool = difficulties
+      ? questions.filter((question) => difficulties.includes(question.difficulty))
+      : questions;
+    // The course offers the game, but the chosen levels may not feed it.
+    if (!isGameAvailable(gameId, countByFormat(pool), [])) {
+      throw new PlayError(409, TOO_FEW_AT_LEVEL);
+    }
+    selected = questionsForGame(gameId, pool);
+    if (gameId === "arrow-words") {
+      // The grid needs the answers, so it is laid out here; only the positions leave the server.
+      crossword = buildCrossword(
+        selected.map((question) => ({
+          questionId: question.id,
+          answer: question.choices[question.correctIndex] ?? "",
+        })),
+        { maxWords: ARROW_WORDS_MAX_WORDS, maxSize: ARROW_WORDS_MAX_SIZE },
+      );
+      const byId = new Map(selected.map((question) => [question.id, question]));
+      selected = crossword.entries.map((entry) => byId.get(entry.questionId)!);
+    }
     if (selected.length === 0) throw new PlayError(409, NO_QUESTIONS);
   }
 
@@ -224,7 +256,12 @@ export async function startRun(
   if (runError) throw new Error(`Run creation failed: ${runError.message}`);
 
   // toPublicQuestion is the only exit for questions: it drops the answer.
-  return { runId: run.id, questions: selected.map(toPublicQuestion) };
+  return {
+    runId: run.id,
+    questions: selected.map(toPublicQuestion),
+    speed: parseGameSpeed(course.game_speed),
+    ...(crossword ? { crossword } : {}),
+  };
 }
 
 /**

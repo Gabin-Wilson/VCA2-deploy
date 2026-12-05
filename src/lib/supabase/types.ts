@@ -74,6 +74,8 @@ export type Database = {
           forked_from: string | null;
           overview: string;
           disabled_games: string[];
+          /** One of GAME_SPEEDS; absent until migration 20261207110000 is applied. */
+          game_speed: string;
         };
         Insert: {
           id?: string;
@@ -92,6 +94,7 @@ export type Database = {
           forked_from?: string | null;
           overview?: string;
           disabled_games?: string[];
+          game_speed?: string;
         };
         Update: {
           id?: string;
@@ -110,6 +113,7 @@ export type Database = {
           forked_from?: string | null;
           overview?: string;
           disabled_games?: string[];
+          game_speed?: string;
         };
         Relationships: [];
       };

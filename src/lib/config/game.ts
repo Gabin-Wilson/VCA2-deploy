@@ -7,7 +7,13 @@ import { ANSWER_FORMATS, type AnswerFormat } from "./answers";
 import type { DIFFICULTY_LEVELS } from "./generation";
 
 /** Identifiers of the available mini-games. */
-export const GAME_IDS = ["quiz-chrono", "survival", "falling-answers", "asteroids"] as const;
+export const GAME_IDS = [
+  "quiz-chrono",
+  "survival",
+  "falling-answers",
+  "asteroids",
+  "arrow-words",
+] as const;
 
 /** Identifier of a mini-game. */
 export type GameId = (typeof GAME_IDS)[number];
@@ -60,8 +66,51 @@ export const MIN_QUESTIONS_TYPED_GAME = 3;
 /** Time an asteroid takes to reach the base in "asteroids", in milliseconds. */
 export const ASTEROID_FALL_DURATION_MS = ANSWER_TIME_LIMIT_MS;
 
+/** Fewest one-word questions "Mots fléchés" needs: fewer make a grid with almost no crossing. */
+export const MIN_QUESTIONS_ARROW_WORDS = 4;
+
+/** Most words in a "Mots fléchés" grid. */
+export const ARROW_WORDS_MAX_WORDS = 8;
+
+/** Most rows or columns of a "Mots fléchés" grid, so it fits a phone screen. */
+export const ARROW_WORDS_MAX_SIZE = 12;
+
 /** Interval between two refreshes of the asteroid position, in milliseconds. */
 export const ASTEROID_TICK_MS = 50;
+
+/**
+ * Speed of the timed games, set by the teacher for the whole course: the same
+ * for every student, so the leaderboard stays fair. The `game_speed` column of
+ * `courses` repeats these values.
+ */
+export const GAME_SPEEDS = ["fast", "normal", "slow", "none"] as const;
+
+/** One of the `GAME_SPEEDS`. */
+export type GameSpeed = (typeof GAME_SPEEDS)[number];
+
+/** Speed of a course whose teacher did not choose. */
+export const DEFAULT_GAME_SPEED: GameSpeed = "normal";
+
+/** Teacher-facing label of each speed. */
+export const GAME_SPEED_LABELS: Record<GameSpeed, string> = {
+  fast: "Rapide",
+  normal: "Moyen",
+  slow: "Lent",
+  none: "Sans temps",
+};
+
+/**
+ * Multiplier of every game duration (answer time, falls) per timed speed. With
+ * "none" nothing runs out: falling games then move at the "slow" pace.
+ */
+export const GAME_SPEED_FACTORS: Record<Exclude<GameSpeed, "none">, number> = {
+  fast: 0.6,
+  normal: 1,
+  slow: 1.6,
+};
+
+/** Share of the play area an asteroid descends before hovering, when the course has no time limit. */
+export const ASTEROID_UNTIMED_STOP = 0.5;
 
 /** How the student answers in a mini-game: picks a choice or types the answer. */
 export type GameInput = "choice" | "typed";
@@ -95,6 +144,11 @@ export const GAME_META: Record<GameId, GameMeta> = {
   asteroids: {
     answerFormats: ["number"],
     minQuestions: MIN_QUESTIONS_TYPED_GAME,
+    input: "typed",
+  },
+  "arrow-words": {
+    answerFormats: ["word"],
+    minQuestions: MIN_QUESTIONS_ARROW_WORDS,
     input: "typed",
   },
 };

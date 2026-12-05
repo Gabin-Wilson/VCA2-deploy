@@ -7,6 +7,7 @@ import {
   NICKNAME_MIN_LENGTH,
   PLAYER_TOKEN_MAX_LENGTH,
 } from "@/lib/config/play";
+import { difficultyListSchema } from "@/lib/game/difficulties";
 import { normalizeShareCode } from "@/lib/security/tokens";
 import {
   choiceSubmissionSchema,
@@ -69,6 +70,8 @@ export const startRunRequestSchema = z.object({
   playerId: uuidField,
   playerToken: playerTokenField,
   gameId: z.enum([...GAME_IDS, REVIEW_GAME_ID], { error: "Jeu inconnu" }),
+  /** Difficulty levels to play; every level when omitted. Ignored by a review. */
+  difficulties: difficultyListSchema.optional(),
 });
 
 const answerIdentity = {

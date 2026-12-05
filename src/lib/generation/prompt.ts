@@ -29,17 +29,25 @@ export function existingLessonKey(index: number): string {
 }
 
 /**
- * Splits `count` questions as evenly as possible across the difficulty
- * levels, easiest levels first when it does not divide evenly.
+ * Splits `count` questions as evenly as possible across the chosen difficulty
+ * levels, easiest levels first when it does not divide evenly. Levels not
+ * chosen get none.
  *
+ * @param levels - Levels the teacher asked for; all of them by default.
  * @returns Questions wanted per difficulty level.
  */
-export function distributeDifficulties(count: number): Record<Difficulty, number> {
-  const levels = DIFFICULTY_LEVELS.length;
-  const base = Math.floor(count / levels);
-  const remainder = count % levels;
+export function distributeDifficulties(
+  count: number,
+  levels: readonly Difficulty[] = DIFFICULTY_LEVELS,
+): Record<Difficulty, number> {
+  const chosen = DIFFICULTY_LEVELS.filter((level) => levels.includes(level));
+  const base = Math.floor(count / chosen.length);
+  const remainder = count % chosen.length;
   return Object.fromEntries(
-    DIFFICULTY_LEVELS.map((level, index) => [level, base + (index < remainder ? 1 : 0)]),
+    DIFFICULTY_LEVELS.map((level) => {
+      const index = chosen.indexOf(level);
+      return [level, index < 0 ? 0 : base + (index < remainder ? 1 : 0)];
+    }),
   ) as Record<Difficulty, number>;
 }
 
@@ -87,6 +95,8 @@ export interface CourseContext {
   maxNewLessons: number;
   /** Answer mix the teacher asked for; `mixed` when omitted. */
   answerFormatTarget?: AnswerFormatTarget;
+  /** Difficulty levels the teacher asked for; all of them when omitted. */
+  difficulties?: readonly Difficulty[];
 }
 
 /** Instruction lines steering the format of the answers, per target. */
@@ -114,13 +124,18 @@ function answerFormatLines(target: AnswerFormatTarget): string[] {
  * @param context - Lessons and overview the course already has.
  */
 export function buildUserInstructions(count: number, context: CourseContext): string {
-  const mix = distributeDifficulties(count);
-  const mixText = DIFFICULTY_LEVELS.map((level) => `${mix[level]} de difficulté ${level}`).join(
-    ", ",
-  );
+  const levels = context.difficulties ?? DIFFICULTY_LEVELS;
+  const mix = distributeDifficulties(count, levels);
+  const mixText = DIFFICULTY_LEVELS.filter((level) => mix[level] > 0)
+    .map((level) => `${mix[level]} de difficulté ${level}`)
+    .join(", ");
   const lines = [
     `Rédige ${count} questions à partir des documents de cours ci-dessus.`,
     `Répartition souhaitée : ${mixText}.`,
+    // A partial choice is a firm request: say it, not only through the numbers.
+    ...(levels.length < DIFFICULTY_LEVELS.length
+      ? ["N'écris aucune question d'une autre difficulté que celles demandées."]
+      : []),
     "Si les documents ne suffisent pas pour autant de questions distinctes, rédige-en moins plutôt que d'inventer.",
     ...answerFormatLines(context.answerFormatTarget ?? DEFAULT_ANSWER_FORMAT_TARGET),
     "",
