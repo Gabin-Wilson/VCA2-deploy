@@ -1,7 +1,7 @@
-import QRCode from "qrcode";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { PageHeader } from "@/components/layout/page";
 import { Badge, DIFFICULTY_LABELS } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { GenerationPanel } from "@/components/teacher/generation-panel";
@@ -10,6 +10,7 @@ import { DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { getPublicConfig } from "@/lib/config/public";
 import type { AdminAccess } from "@/lib/courses/admin-access";
 import { rowToQuestion } from "@/lib/courses/mappers";
+import { qrCodeDataUri } from "@/lib/courses/qr";
 import { listQuestions } from "@/lib/courses/teacher";
 import { listDocumentsForPanel } from "@/lib/generation/service";
 import { listLessons } from "@/lib/lessons/service";
@@ -60,67 +61,85 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
 
   return (
     <>
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight">{course.title}</h1>
-          <Badge tone={published ? "success" : "neutral"}>
-            {published ? "Publié" : "Brouillon"}
-          </Badge>
-          {course.visibility === "public" ? <Badge tone="warning">Bibliothèque</Badge> : null}
-        </div>
-      </header>
-
-      {notice}
-
-      <DocumentsSection
-        documentsSlot={
-          <GenerationPanel
-            access={access}
-            initialDocuments={await listDocumentsForPanel(course.id)}
-            courseStatus={course.status}
-          />
+      <PageHeader
+        eyebrow="Espace professeur"
+        title={course.title}
+        badges={
+          <>
+            <Badge tone={published ? "success" : "neutral"}>
+              {published ? "Publié" : "Brouillon"}
+            </Badge>
+            {course.visibility === "public" ? <Badge tone="warning">Bibliothèque</Badge> : null}
+          </>
         }
       />
 
-      <section aria-labelledby="publication-title" className="flex flex-col gap-4">
-        <h2 id="publication-title" className="text-xl font-semibold">
-          Publication
-        </h2>
-        <PublishControl access={access} status={course.status} questionCount={questions.length} />
-        {published ? <SharePanel appUrl={appUrl} shareCode={course.share_code} /> : null}
-      </section>
+      {notice}
 
-      {librarySlot}
+      {/* Content work on the left; publication, sharing and library settings beside it. */}
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+        <div className="flex min-w-0 flex-col gap-10">
+          <DocumentsSection
+            documentsSlot={
+              <GenerationPanel
+                access={access}
+                initialDocuments={await listDocumentsForPanel(course.id)}
+                courseStatus={course.status}
+              />
+            }
+          />
 
-      <LessonsSection
-        access={access}
-        overview={course.overview}
-        lessons={lessons}
-        questionCounts={questionCounts}
-      />
+          <LessonsSection
+            access={access}
+            overview={course.overview}
+            lessons={lessons}
+            questionCounts={questionCounts}
+          />
 
-      <section aria-labelledby="questions-title" className="flex flex-col gap-6">
-        <h2 id="questions-title" className="text-xl font-semibold">
-          Questions ({questions.length})
-        </h2>
-        {questions.length === 0 ? (
-          <p className="text-muted-foreground">
-            Aucune question pour l&apos;instant. Génère-en depuis tes documents ou ajoute-en une à
-            la main.
-          </p>
-        ) : (
-          <QuestionsByDifficulty access={access} questions={questions} lessons={lessonSummaries} />
-        )}
-      </section>
+          <section aria-labelledby="questions-title" className="flex flex-col gap-6">
+            <h2 id="questions-title" className="font-display text-2xl font-semibold">
+              Questions ({questions.length})
+            </h2>
+            {questions.length === 0 ? (
+              <p className="text-muted-foreground">
+                Aucune question pour l&apos;instant. Génère-en depuis tes documents ou ajoute-en une
+                à la main.
+              </p>
+            ) : (
+              <QuestionsByDifficulty
+                access={access}
+                questions={questions}
+                lessons={lessonSummaries}
+              />
+            )}
+          </section>
 
-      <section aria-labelledby="add-title" className="flex flex-col gap-3">
-        <h2 id="add-title" className="text-xl font-semibold">
-          Ajouter une question
-        </h2>
-        <Card>
-          <AddQuestionForm access={access} lessons={lessonSummaries} />
-        </Card>
-      </section>
+          <section aria-labelledby="add-title" className="flex flex-col gap-3">
+            <h2 id="add-title" className="font-display text-xl font-semibold">
+              Ajouter une question
+            </h2>
+            <Card>
+              <AddQuestionForm access={access} lessons={lessonSummaries} />
+            </Card>
+          </section>
+        </div>
+
+        <aside className="flex flex-col gap-10">
+          <section aria-labelledby="publication-title" className="flex flex-col gap-4">
+            <h2 id="publication-title" className="font-display text-xl font-semibold">
+              Publication
+            </h2>
+            <PublishControl
+              access={access}
+              status={course.status}
+              questionCount={questions.length}
+            />
+            {published ? <SharePanel appUrl={appUrl} shareCode={course.share_code} /> : null}
+          </section>
+
+          {librarySlot}
+        </aside>
+      </div>
     </>
   );
 }
@@ -162,10 +181,7 @@ function QuestionsByDifficulty({
 /** Student link, share code, QR code and leaderboard link of a published course. */
 async function SharePanel({ appUrl, shareCode }: { appUrl: string; shareCode: string }) {
   const studentUrl = `${appUrl}/c/${shareCode}`;
-  // Generated on the server so no QR code library reaches the browser. An
-  // <img> with a data URI avoids injecting markup into the page.
-  const svg = await QRCode.toString(studentUrl, { type: "svg", margin: 2 });
-  const qrSrc = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  const qrSrc = await qrCodeDataUri(studentUrl);
 
   return (
     <Card className="flex flex-col gap-5">
@@ -185,7 +201,7 @@ async function SharePanel({ appUrl, shareCode }: { appUrl: string; shareCode: st
         alt={`QR code du lien ${studentUrl}`}
         width={224}
         height={224}
-        className="size-56 self-center rounded-lg border border-border"
+        className="size-56 self-center rounded-md border border-border"
       />
       <Link
         href={`/c/${shareCode}/classement`}

@@ -65,6 +65,7 @@ Tout passe par des variables d'environnement, listées dans `.env.example`.
 
 - Brief : `project.md`
 - Architecture : `docs/architecture.md`
+- Design system (couleurs, polices, composants) : `docs/design-system.md`
 - Roadmap : `docs/roadmap.md`
 - Décisions : `docs/adr/`
 - Contribuer : `CONTRIBUTING.md`

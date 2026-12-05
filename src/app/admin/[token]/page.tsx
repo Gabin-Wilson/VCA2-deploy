@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Page } from "@/components/layout/page";
 import { ClaimCourseForm } from "@/app/prof/claim-course-form";
 import { buttonClasses } from "@/components/ui/button";
 import { getCurrentAccount } from "@/lib/accounts/session";
@@ -19,11 +20,11 @@ import { CourseAdmin } from "./course-admin";
  */
 export default function AdminPage({ params }: PageProps<"/admin/[token]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
+    <Page>
       <Suspense fallback={<p className="text-muted-foreground">Chargement du cours…</p>}>
         <AdminContent params={params} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
@@ -59,9 +60,9 @@ function AdminLinkNotice({
   return (
     <section
       aria-labelledby="admin-link-title"
-      className="flex flex-col gap-3 rounded-xl border-2 border-warning bg-warning/10 p-4 sm:p-6"
+      className="flex flex-col gap-3 rounded-md border border-warning bg-warning-soft p-4 sm:p-6"
     >
-      <h2 id="admin-link-title" className="text-lg font-semibold text-warning">
+      <h2 id="admin-link-title" className="font-display text-lg font-semibold text-warning">
         Garde ce lien secret : il donne le contrôle du cours
       </h2>
       <p>
@@ -70,7 +71,7 @@ function AdminLinkNotice({
         retrouver ailleurs.
       </p>
       <CopyField id="admin-link" label="Lien d'administration" value={adminUrl} />
-      <div className="flex flex-col gap-2 border-t border-warning/40 pt-3">
+      <div className="flex flex-col gap-2 border-t border-warning pt-3">
         <h3 className="font-semibold">Rattacher le cours à ton compte</h3>
         <p className="text-sm text-muted-foreground">
           Tu le retrouves dans « Mes cours » et tu peux le partager dans la bibliothèque. Ce lien

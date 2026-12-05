@@ -7,9 +7,9 @@ export type BadgeTone = "neutral" | "success" | "warning" | "danger";
 
 const TONES: Record<BadgeTone, string> = {
   neutral: "bg-muted text-muted-foreground",
-  success: "bg-success/15 text-success",
-  warning: "bg-warning/15 text-warning",
-  danger: "bg-danger/15 text-danger",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 /** Props of {@link Badge}. */
@@ -17,9 +17,9 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;
 }
 
-/** A small rounded label. */
+/** A small flat label. */
 export function Badge({ tone = "neutral", className, ...props }: BadgeProps) {
-  const base = `inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium ${TONES[tone]}`;
+  const base = `inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-0.5 text-sm font-bold ${TONES[tone]}`;
   return <span className={className ? `${base} ${className}` : base} {...props} />;
 }
 
@@ -38,5 +38,18 @@ const DIFFICULTY_TONES: Record<Difficulty, BadgeTone> = {
 
 /** Badge showing a question difficulty: Facile, Moyen or Difficile. */
 export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
-  return <Badge tone={DIFFICULTY_TONES[difficulty]}>{DIFFICULTY_LABELS[difficulty]}</Badge>;
+  return (
+    <Badge tone={DIFFICULTY_TONES[difficulty]}>
+      {/* One to three filled dots, so the level reads without the colour. */}
+      <span className="inline-flex gap-0.5" aria-hidden="true">
+        {([1, 2, 3] as const).map((level) => (
+          <span
+            key={level}
+            className={`size-1.5 rounded-full bg-current ${level <= difficulty ? "" : "opacity-30"}`}
+          />
+        ))}
+      </span>
+      {DIFFICULTY_LABELS[difficulty]}
+    </Badge>
+  );
 }

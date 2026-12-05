@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Page } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,12 +41,11 @@ export const metadata: Metadata = {
  */
 export default function LibraryPage({ searchParams }: PageProps<"/bibliotheque">) {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
-      <Link href="/" className="text-muted-foreground underline">
-        Retour à l&apos;accueil
-      </Link>
+    <Page>
       <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Bibliothèque de cours</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">
+          Bibliothèque de cours
+        </h1>
         <p className="text-muted-foreground">
           Des cours partagés par des professeurs. Joue directement, ou duplique un cours pour
           l&apos;adapter à ta classe sans rien régénérer.
@@ -54,7 +54,7 @@ export default function LibraryPage({ searchParams }: PageProps<"/bibliotheque">
       <Suspense fallback={<p className="text-muted-foreground">Chargement des cours…</p>}>
         <LibraryContent searchParams={searchParams} />
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
@@ -104,8 +104,11 @@ async function LibraryContent({ searchParams }: Pick<PageProps<"/bibliotheque">,
 function Filters({ filters }: { filters: LibraryFilters }) {
   return (
     <Card>
-      <Form action={LIBRARY_PATH} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="sm:col-span-2">
+      <Form
+        action={LIBRARY_PATH}
+        className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
+      >
+        <div className="sm:col-span-2 lg:col-span-1">
           <Field label="Rechercher" htmlFor="library-q">
             <Input
               id="library-q"
@@ -146,8 +149,10 @@ function Filters({ filters }: { filters: LibraryFilters }) {
             ))}
           </Select>
         </Field>
-        <div className="sm:col-span-2 lg:col-span-5">
-          <Button type="submit">Filtrer</Button>
+        <div className="sm:col-span-2 lg:col-span-1">
+          <Button type="submit" className="min-h-12 w-full lg:w-auto">
+            Filtrer
+          </Button>
         </div>
       </Form>
     </Card>
@@ -173,7 +178,7 @@ function CourseCard({
         <Badge>{subjectLabel(course.subject)}</Badge>
         <Badge>{levelLabel(course.level)}</Badge>
       </div>
-      <h2 className="text-lg font-semibold">{course.title}</h2>
+      <h2 className="font-display text-lg font-semibold">{course.title}</h2>
       <p className="text-sm text-muted-foreground">Par {course.author_name}</p>
       {course.description ? <p className="line-clamp-3">{course.description}</p> : null}
       <p className="text-sm text-muted-foreground">

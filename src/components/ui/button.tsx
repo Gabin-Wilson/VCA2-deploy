@@ -14,15 +14,16 @@ export interface ButtonStyleOptions {
   fullWidth?: boolean;
 }
 
+// Flat design: solid fills, 4px corners, no shadow; hover and press only shift the colour.
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors " +
+  "inline-flex items-center justify-center gap-2 rounded-md font-bold transition-colors duration-150 " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground hover:opacity-90",
-  secondary: "border border-border bg-card text-foreground hover:bg-muted",
-  danger: "bg-danger text-danger-foreground hover:opacity-90",
+  primary: "bg-primary text-on-primary hover:bg-primary-strong active:bg-primary-strong",
+  secondary: "border border-border-strong bg-card text-foreground hover:bg-muted",
+  danger: "bg-danger text-on-danger hover:opacity-90",
   ghost: "text-foreground hover:bg-muted",
 };
 

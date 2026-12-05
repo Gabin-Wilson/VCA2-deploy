@@ -1,0 +1,60 @@
+# Design system
+
+Référence visuelle de la plateforme. Décision : ADR 0011. Les jetons vivent dans `src/app/globals.css` ; un composant n'écrit jamais une couleur, une police ou un rayon en dur, il passe par les classes Tailwind qui en dérivent (`bg-primary`, `text-on-answer`, `font-display`, `rounded-md`…).
+
+Version de référence consultable, avec aperçus des composants : artifact « VCA2 » (design system) et page « Palettes VCA2 » (comparaison des palettes, curseur d'intensité, réponses cliquables).
+
+## Principes
+
+1. **Le pouce d'abord** : cibles de 44px au moins, 64px pour les réponses.
+2. **Lisible sans la couleur** : difficulté en points, rang en chiffre, temps en secondes, coche ou croix après une réponse.
+3. **Une action principale par écran** (`primary`).
+4. **Flat** : aplats pleins, traits de 1px, coins de 4px au plus, aucune ombre ni dégradé ; survol et appui changent la couleur, jamais le relief.
+5. **Projetable** : le classement en classe est toujours en thème sombre.
+
+## Couleurs
+
+Chaque jeton porte sa valeur claire et sombre (`light-dark()`). Le bouton soleil/lune de l'en-tête (et de la barre de jeu) bascule entre clair et sombre et retient le choix dans le navigateur (`vca2:theme`) ; sans choix, le thème suit l'appareil. Un script en tête de page (`src/components/layout/theme.ts`) pose `data-theme` sur `<html>` avant l'affichage, pour éviter tout flash. Plus généralement, `data-theme="dark"` ou `data-theme="light"` sur un élément le force pour ce sous-arbre. Les jetons sont redéclarés sur `[data-theme]` : Tailwind compile `light-dark()` en variables résolues là où le jeton est déclaré, sans quoi un sous-arbre forcé garderait les valeurs de la racine.
+
+| Jeton                                                                | Usage                                                                                   |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `background`, `card`, `muted`                                        | Fond de page, surfaces, surfaces secondaires.                                           |
+| `foreground`, `muted-foreground`                                     | Texte principal et secondaire.                                                          |
+| `border`, `border-strong`                                            | Trait décoratif ; bordure des champs et contrôles (3:1).                                |
+| `primary`, `primary-strong`, `primary-soft`, `on-primary`            | Action principale, survol, mise en avant (ma ligne, rail du minuteur), texte dessus.    |
+| `secondary`, `on-secondary`                                          | Couleur de jeu : séries, tuiles des mini-jeux.                                          |
+| `accent`, `on-accent`                                                | Ambre : 1re place, récompenses. En aplat uniquement.                                    |
+| `success`, `warning`, `danger` et leurs `*-soft`, `on-*`             | Signaux : bandeaux de retour, badges de difficulté, suppression, réponse fausse.        |
+| `answer-a` … `answer-d`, `on-answer`                                 | Fond des quatre réponses et leur texte.                                                 |
+| `answer-a-key` … `answer-d-key`, `on-answer-key`                     | Pastille de la lettre (C utilise `on-accent`).                                          |
+| `answer-a-vivid` … `answer-d-vivid`, `on-answer-vivid`               | Bonne réponse une fois révélée : sa couleur à 100 % (C utilise `on-accent`).            |
+| `podium-silver`, `podium-bronze`                                     | 2e et 3e place (texte `on-accent`).                                                     |
+
+Tous les couples texte/fond atteignent 4,5:1 dans les deux thèmes. La palette est à 65 % entre une version douce et une version vive (ADR 0011) : pour la régler, recalculer les deux thèmes et revérifier les contrastes plutôt que retoucher une couleur isolée.
+
+## Typographie
+
+- **Nunito** (`font-sans`, par défaut) : tout le texte. 16px minimum pour le texte courant, 700 pour les questions et les réponses.
+- **Fredoka** (`font-display`) : titres, scores, rangs, lettres des réponses. Jamais pour un paragraphe.
+- Scores et classements en chiffres tabulaires (`tabular-nums`).
+
+## Formes et mouvement
+
+- Rayons : `rounded-sm` (2px, badges), `rounded-md` (4px, tout le reste), `rounded-full` réservé aux pastilles rondes (lettre, rang, points).
+- Transitions de couleur de 150ms ; rien n'anime la taille. `prefers-reduced-motion` coupe la chute des réponses (déjà géré dans `globals.css`).
+
+## Mise en page
+
+- **En-tête du site** (`src/components/layout/site-header.tsx`) sur toutes les pages : logo vers l'accueil, liens « Bibliothèque » et « Espace prof ». Les écrans plein écran (partie en cours, révision, classement projeté) posent `data-fullscreen` sur leur racine et l'en-tête se masque en CSS (`globals.css`).
+- **Page** (`src/components/layout/page.tsx`) : `<Page>` donne la largeur et les marges communes (`default` 72rem, `reading` 48rem pour une fiche, `narrow` 36rem pour un formulaire seul, `wide` pour la projection) ; `<PageHeader>` le titre, le sur-titre, la description, les badges et les actions.
+- **Deux colonnes** sur grand écran dès qu'un écran a un contenu principal et un complément : jeux et classement (page du cours), partie et classement du jeu, contenu et publication (espace prof du cours), cours et bibliothèque (« Mes cours »), classement et QR code (projection). Une seule colonne sous 1024px, le complément passe dessous. Les grilles commencent par `grid-cols-1` pour qu'un contenu large (onglets défilants) n'élargisse jamais la page sur téléphone.
+
+## Composants
+
+- `Button`, `Card`, `Input` / `Field`, `Badge` / `DifficultyBadge` : `src/components/ui/`.
+- **Réponses** : `src/components/ui/answer.tsx`, partagé par les trois mini-jeux. `answerState(index, phase)` donne l'état de chaque réponse (`idle`, `pending`, `correct`, `wrong`, `dimmed`) ; `answerClasses` les couleurs ; `AnswerContent` la lettre, le texte et la coche ou la croix. La bonne réponse n'est connue qu'après la réponse du serveur (`phase.revealed`), conformément aux invariants de `docs/architecture.md`.
+- **Classement** : pastilles de rang or, argent, bronze ; ma ligne sur `primary-soft` avec la mention « (toi) » ; badge « En direct ».
+
+## Icônes
+
+SVG inline (tracés Lucide), `aria-hidden` à côté d'un texte. Pas d'emoji dans l'interface.
