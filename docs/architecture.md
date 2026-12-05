@@ -103,6 +103,7 @@ flowchart LR
 - Les pages du professeur exigent le jeton d'administration d'un cours sans propriétaire, ou la session du compte propriétaire. Un cours rattaché à un compte ne répond plus à aucun jeton.
 - Les mots de passe et les jetons de session ne sont stockés que sous forme d'empreinte ; le navigateur ne lit jamais `accounts` ni `sessions`.
 - Seuls les cours publics et publiés sont listés ou duplicables, et seulement si leur auteur l'autorise ; la duplication exige un compte, car la copie contient les bonnes réponses.
+- Supprimer un cours (`deleteCourseWithFiles`) supprime sa ligne : toutes les clés étrangères vers `courses` sont en `on delete cascade` (questions, notions, documents, joueurs, parties, réponses, scores), puis le serveur efface ses fichiers du stockage, que la base ne tient pas. Les copies d'autres professeurs restent (`forked_from` passe à vide).
 - Une partie ne peut enregistrer que les questions tirées au lancement (`runs.question_ids`), et une partie de survie s'arrête à la dernière vie : `record_answer` le vérifie en base, sous verrou.
 - Le score d'un joueur par jeu est sa meilleure partie : une nouvelle partie ne peut jamais le baisser.
 - Chaque cours est limité à `MAX_GENERATIONS_PER_COURSE` générations IA (`claim_generation_slot`). Créer un cours exige un compte, et, si `TEACHER_ACCESS_CODE` est défini, créer un compte exige ce code.

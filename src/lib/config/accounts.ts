@@ -41,5 +41,8 @@ export const SCRYPT_KEY_BYTES = 64;
 /** Page a teacher lands on after signing in, when no other page was asked for. */
 export const TEACHER_HOME_PATH = "/prof";
 
+/** Query parameter set on the teacher home after a course was deleted, to confirm it. */
+export const COURSE_DELETED_PARAM = "supprime";
+
 /** Sign-in page, where pages that need an account send signed-out visitors. */
 export const SIGN_IN_PATH = "/connexion";

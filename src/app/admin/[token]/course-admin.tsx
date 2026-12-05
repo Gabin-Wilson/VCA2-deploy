@@ -23,6 +23,7 @@ import type { CourseRow } from "@/lib/supabase/types";
 
 import { AddQuestionForm } from "./add-question-form";
 import { CopyField } from "./copy-field";
+import { DeleteCourseSection } from "./delete-course-section";
 import { DocumentsSection } from "./documents-section";
 import { GamesSection } from "./games-section";
 import { LessonsSection } from "./lessons-section";
@@ -181,6 +182,8 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
             disabledGames={course.disabled_games}
             gameSpeed={parseGameSpeed(course.game_speed)}
           />
+
+          <DeleteCourseSection access={access} title={course.title} />
         </aside>
       </div>
     </>

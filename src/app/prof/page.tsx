@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
-import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { COURSE_DELETED_PARAM, TEACHER_HOME_PATH } from "@/lib/config/accounts";
 import { LIBRARY_PATH } from "@/lib/config/library";
 import { listOwnedCourses, type OwnedCourse } from "@/lib/courses/teacher";
 
@@ -20,19 +20,21 @@ export const metadata: Metadata = {
 };
 
 /** Teacher dashboard: the account's courses, course creation, library, old admin links. */
-export default function TeacherHomePage() {
+export default function TeacherHomePage({ searchParams }: PageProps<"/prof">) {
   return (
     <Page>
       <Suspense fallback={<p className="text-muted-foreground">Chargement de tes cours…</p>}>
-        <TeacherHome />
+        <TeacherHome searchParams={searchParams} />
       </Suspense>
     </Page>
   );
 }
 
-async function TeacherHome() {
+async function TeacherHome({ searchParams }: Pick<PageProps<"/prof">, "searchParams">) {
   const account = await requireAccount(TEACHER_HOME_PATH);
-  const courses = await listOwnedCourses(account.id);
+  const [courses, params] = await Promise.all([listOwnedCourses(account.id), searchParams]);
+  // Set by the delete action when it brings the teacher back here.
+  const deleted = params[COURSE_DELETED_PARAM] !== undefined;
 
   return (
     <>
@@ -52,6 +54,12 @@ async function TeacherHome() {
           </>
         }
       />
+
+      {deleted ? (
+        <p role="status" className="rounded-md bg-success-soft px-4 py-3 font-bold text-success">
+          Le cours a été supprimé.
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
         <section aria-labelledby="courses-title" className="flex min-w-0 flex-col gap-4">

@@ -1,7 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 
+import { COURSE_DELETED_PARAM, TEACHER_HOME_PATH } from "@/lib/config/accounts";
 import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
 import { resolveAdminCourse } from "@/lib/courses/admin";
 import { ADMIN_ACCESS_FIELDS } from "@/lib/courses/admin-access";
@@ -29,6 +31,7 @@ import {
   setGameSpeed,
   updateQuestion,
 } from "@/lib/courses/teacher";
+import { deleteCourseWithFiles } from "@/lib/generation/service";
 import type { CourseRow } from "@/lib/supabase/types";
 
 const GENERIC_ERROR = "Une erreur est survenue. Réessaie dans un instant.";
@@ -343,4 +346,26 @@ export async function updateGameSpeedAction(
     console.error("updateGameSpeedAction failed", error);
     return { error: GENERIC_ERROR };
   }
+}
+
+/**
+ * Deletes the course for good, with everything in it, then leaves the page:
+ * to the teacher's courses for an owned course, to the home page for a course
+ * managed by its admin link (the link no longer leads anywhere).
+ */
+export async function deleteCourseAction(
+  _previous: ActionState<string>,
+  formData: FormData,
+): Promise<ActionState<string>> {
+  let course: CourseRow | null;
+  try {
+    course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    await deleteCourseWithFiles(course.id);
+  } catch (error) {
+    console.error("deleteCourseAction failed", error);
+    return { error: GENERIC_ERROR };
+  }
+  // Outside the try: redirect() works by throwing.
+  redirect(course.owner_id ? `${TEACHER_HOME_PATH}?${COURSE_DELETED_PARAM}=1` : "/");
 }
