@@ -80,23 +80,18 @@ export interface GameMeta {
   input: GameInput;
 }
 
+/** Requirements shared by the games where the student picks among the choices. */
+const CHOICE_GAME_META: GameMeta = {
+  answerFormats: ANSWER_FORMATS,
+  minQuestions: MIN_QUESTIONS_PER_GAME,
+  input: "choice",
+};
+
 /** Requirements of each mini-game; the single source for `GameDefinition`. */
 export const GAME_META: Record<GameId, GameMeta> = {
-  "quiz-chrono": {
-    answerFormats: ANSWER_FORMATS,
-    minQuestions: MIN_QUESTIONS_PER_GAME,
-    input: "choice",
-  },
-  survival: {
-    answerFormats: ANSWER_FORMATS,
-    minQuestions: MIN_QUESTIONS_PER_GAME,
-    input: "choice",
-  },
-  "falling-answers": {
-    answerFormats: ANSWER_FORMATS,
-    minQuestions: MIN_QUESTIONS_PER_GAME,
-    input: "choice",
-  },
+  "quiz-chrono": CHOICE_GAME_META,
+  survival: CHOICE_GAME_META,
+  "falling-answers": CHOICE_GAME_META,
   asteroids: {
     answerFormats: ["number"],
     minQuestions: MIN_QUESTIONS_TYPED_GAME,

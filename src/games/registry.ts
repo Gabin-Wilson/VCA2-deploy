@@ -8,8 +8,10 @@ import { asteroids } from "./asteroids";
 /**
  * Registry of the mini-games. To add a game: create `src/games/<id>/` with a
  * component that implements `GameProps`, add its id to `GAME_IDS` in
- * `src/lib/config/game.ts`, then add a `GameDefinition` entry to this array.
- * Nothing else needs to change.
+ * `src/lib/config/game.ts`, add its `GAME_META` entry there (answerFormats,
+ * minQuestions, input) and its `GAME_LABELS` entry, give it a tile in
+ * `src/components/play/game-visual.tsx`, then add a `GameDefinition` entry to
+ * this array. Nothing else needs to change.
  */
 export const GAMES: GameDefinition[] = [quizChrono, survival, fallingAnswers, asteroids];
 

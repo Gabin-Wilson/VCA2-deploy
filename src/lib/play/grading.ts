@@ -113,3 +113,13 @@ export function answerKindRefusal(
   }
   return null;
 }
+
+/**
+ * Format a typed answer is graded under: the question's own format when it
+ * can be typed.
+ *
+ * @returns `number` or `word`, `null` for a `phrase` question.
+ */
+export function typedGradingFormat(answerFormat: AnswerFormat): "number" | "word" | null {
+  return answerFormat === "phrase" ? null : answerFormat;
+}

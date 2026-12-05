@@ -16,14 +16,12 @@ const WORD_PATTERN = /^\p{L}+$/u;
  * Normalizes text for comparison: case, accents and repeated spacing ignored.
  */
 export function normalizeText(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-}
-
-/**
- * Normalizes a word for comparison: trimmed, accents removed, lowercase.
- */
-export function normalizeWord(text: string): string {
-  return normalizeText(text);
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -81,5 +79,5 @@ export function matchesTypedAnswer(
     const expectedValue = parseNumberAnswer(expected);
     return typedValue !== null && expectedValue !== null && typedValue === expectedValue;
   }
-  return normalizeWord(typed) === normalizeWord(expected);
+  return normalizeText(typed) === normalizeText(expected);
 }

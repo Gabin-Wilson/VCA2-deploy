@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 
-import { LessonSheet } from "@/components/lessons/lesson-sheet";
-import { Button } from "@/components/ui/button";
+import { AnswerFeedback } from "@/components/play/answer-feedback";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { DifficultyBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { ASTEROID_FALL_DURATION_MS, ASTEROID_TICK_MS } from "@/lib/config/game";
 import type { GameProps } from "@/lib/game/contract";
 import type { AnswerResult } from "@/lib/game/types";
 
-import { asteroidProgress, isSubmittableNumber, sanitizeNumberInput } from "./field";
+import { asteroidProgress, isSubmittableNumber, sanitizeNumberInput, toggleSign } from "./field";
 
 /** Monotonic clock in milliseconds, wrapped so event handlers read it outside render. */
 function now(): number {
@@ -20,7 +20,7 @@ function now(): number {
 type Phase =
   | { kind: "falling" }
   | { kind: "submitting" }
-  | { kind: "revealed"; result: AnswerResult }
+  | { kind: "revealed"; typed: string; result: AnswerResult }
   | { kind: "missed" }
   | { kind: "error"; message: string };
 
@@ -67,7 +67,7 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
         typed: text.trim(),
       });
       setScore(result.runPoints);
-      setPhase({ kind: "revealed", result });
+      setPhase({ kind: "revealed", typed: text.trim(), result });
     } catch (error) {
       setPhase({
         kind: "error",
@@ -93,27 +93,49 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
   const isLast = index + 1 >= questions.length;
   const nextLabel = isLast ? "Terminer" : "Question suivante";
 
+  const remainingMs = (1 - progress) * ASTEROID_FALL_DURATION_MS;
+  const cssVars = { "--asteroid-tick-ms": `${ASTEROID_TICK_MS}ms` } as CSSProperties;
+
   return (
-    <section className="flex flex-col gap-4" aria-live="polite">
+    <section className="flex flex-col gap-5" style={cssVars} aria-live="polite">
       <header className="flex items-center justify-between gap-3">
         <span className="font-medium">
           Question {index + 1}/{questions.length}
         </span>
         <DifficultyBadge difficulty={question.difficulty} />
-        <span className="font-semibold text-primary">{score} pts</span>
+        <span className="font-display text-xl font-semibold tabular-nums text-primary">
+          {score} pts
+        </span>
       </header>
 
       <div
-        key={`area-${index}`}
-        className="relative h-[45dvh] overflow-hidden rounded-lg border-2 border-border bg-muted/40"
+        role="progressbar"
+        aria-label="Temps restant"
+        aria-valuemin={0}
+        aria-valuemax={ASTEROID_FALL_DURATION_MS}
+        aria-valuenow={Math.round(remainingMs)}
+        className="h-3 w-full overflow-hidden bg-primary-soft"
       >
         <div
-          className={`asteroid absolute left-3 right-3 flex min-h-16 items-center justify-center rounded-full border-2 px-4 py-2 text-center text-lg font-semibold leading-tight ${
+          className="h-full bg-primary transition-[width] ease-linear"
+          style={{
+            width: `${(remainingMs / ASTEROID_FALL_DURATION_MS) * 100}%`,
+            transitionDuration: "var(--asteroid-tick-ms)",
+          }}
+        />
+      </div>
+
+      <div
+        key={`area-${index}`}
+        className="relative h-[45dvh] overflow-hidden rounded-md border border-border bg-muted"
+      >
+        <div
+          className={`asteroid absolute left-3 right-3 flex items-center justify-center rounded-md border-2 px-4 py-2 text-center text-lg font-bold leading-tight ${
             destroyed
-              ? "asteroid-exploding border-success bg-success/15"
+              ? "border-success bg-success-soft"
               : crashed
-                ? "border-danger bg-danger/15"
-                : "border-border bg-card"
+                ? "border-danger bg-danger-soft"
+                : "border-border-strong bg-card"
           }`}
           style={{ "--asteroid-progress": progress } as CSSProperties}
         >
@@ -127,6 +149,15 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
       </div>
 
       <form onSubmit={(event) => void fire(event)} className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setText(toggleSign(text))}
+          disabled={!falling}
+          aria-label="Changer le signe"
+          className={`${buttonClasses({ variant: "secondary", size: "lg" })} shrink-0 px-4`}
+        >
+          ±
+        </button>
         <Input
           key={index}
           value={text}
@@ -148,29 +179,13 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
       {revealed ? (
         <div className="flex flex-col gap-3">
           <p
-            className={`text-lg font-semibold ${revealed.result.correct ? "text-success" : "text-danger"}`}
+            className={`rounded-md px-4 py-3 text-lg font-bold ${revealed.result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}
           >
             {revealed.result.correct
               ? `Détruit ! +${revealed.result.points} pts`
               : `Raté, la réponse était ${question.choices[revealed.result.correctIndex]}`}
           </p>
-          {revealed.result.explanation ? (
-            <p className="text-muted-foreground">{revealed.result.explanation}</p>
-          ) : null}
-          {revealed.result.lesson ? (
-            <LessonSheet
-              lesson={revealed.result.lesson}
-              label={
-                revealed.result.correct
-                  ? "Voir la notion"
-                  : `Revoir la notion : ${revealed.result.lesson.title}`
-              }
-              buttonStyle={{
-                variant: revealed.result.correct ? "ghost" : "secondary",
-                fullWidth: true,
-              }}
-            />
-          ) : null}
+          <AnswerFeedback result={revealed.result} choice={0} choices={[revealed.typed]} />
           <Button size="lg" fullWidth onClick={next}>
             {nextLabel}
           </Button>
@@ -179,7 +194,9 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
 
       {phase.kind === "missed" ? (
         <div className="flex flex-col gap-3">
-          <p className="text-lg font-semibold text-warning">L&apos;astéroïde a touché ta base !</p>
+          <p className="rounded-md bg-warning-soft px-4 py-3 text-lg font-bold text-warning">
+            L&apos;astéroïde a touché ta base !
+          </p>
           <Button size="lg" fullWidth onClick={next}>
             {nextLabel}
           </Button>
@@ -188,7 +205,10 @@ export function Asteroids({ questions, submitAnswer, onFinish }: GameProps) {
 
       {phase.kind === "error" ? (
         <div className="flex flex-col gap-3">
-          <p role="alert" className="text-danger">
+          <p
+            role="alert"
+            className="rounded-md bg-danger-soft px-4 py-3 text-lg font-bold text-danger"
+          >
             {phase.message}
           </p>
           <Button size="lg" fullWidth onClick={next}>

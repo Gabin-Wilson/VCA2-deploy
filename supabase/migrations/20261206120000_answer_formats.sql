@@ -1,4 +1,4 @@
--- Typed answers (ADR 0011).
+-- Typed answers (ADR 0012).
 --   1. questions get an answer format: can the right answer also be typed?
 --   2. courses can hide mini-games,
 --   3. answers can hold a typed answer instead of a choice,

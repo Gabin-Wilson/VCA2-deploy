@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   detectAnswerFormat,
   matchesTypedAnswer,
-  normalizeWord,
+  normalizeText,
   parseNumberAnswer,
 } from "./answer-format";
 
@@ -67,9 +67,9 @@ describe("parseNumberAnswer", () => {
   });
 });
 
-describe("normalizeWord", () => {
+describe("normalizeText", () => {
   it("trims, strips accents and lowercases", () => {
-    expect(normalizeWord("  Évry ")).toBe("evry");
+    expect(normalizeText("  Évry ")).toBe("evry");
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ANSWER_TIME_LIMIT_MS, REVIEW_GAME_ID } from "@/lib/config/game";
 
-import { answerKindRefusal, gradeAnswer, gradeTypedAnswer } from "./grading";
+import { answerKindRefusal, gradeAnswer, gradeTypedAnswer, typedGradingFormat } from "./grading";
 
 const question = { correct_index: 1, difficulty: 2 };
 
@@ -102,5 +102,13 @@ describe("answerKindRefusal", () => {
       expect(answerKindRefusal("asteroids", "typed", "phrase")).not.toBeNull();
       expect(answerKindRefusal("asteroids", "typed", "word")).not.toBeNull();
     });
+  });
+});
+
+describe("typedGradingFormat", () => {
+  it("keeps number and word, refuses phrase", () => {
+    expect(typedGradingFormat("number")).toBe("number");
+    expect(typedGradingFormat("word")).toBe("word");
+    expect(typedGradingFormat("phrase")).toBeNull();
   });
 });

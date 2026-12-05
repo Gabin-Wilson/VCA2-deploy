@@ -1,7 +1,5 @@
 import { MAX_TYPED_ANSWER_LENGTH } from "@/lib/config/answers";
-
-/** Matches a number the server accepts: optional minus, digits, optional decimal part. */
-const SUBMITTABLE_NUMBER = /^-?\d+(?:[.,]\d+)?$/;
+import { parseNumberAnswer } from "@/lib/game/answer-format";
 
 /**
  * Share of the fall already done, from 0 (top) to 1 (base reached). Clamped,
@@ -31,8 +29,15 @@ export function sanitizeNumberInput(raw: string): string {
   return out.slice(0, MAX_TYPED_ANSWER_LENGTH);
 }
 
-/** Whether the text is a complete number that can be sent (enables the fire button). */
+/**
+ * Whether the text is a complete number the server accepts (same rule as
+ * `parseNumberAnswer`), which enables the fire button.
+ */
 export function isSubmittableNumber(text: string): boolean {
-  const value = text.trim();
-  return value.length <= MAX_TYPED_ANSWER_LENGTH && SUBMITTABLE_NUMBER.test(value);
+  return text.trim().length <= MAX_TYPED_ANSWER_LENGTH && parseNumberAnswer(text) !== null;
+}
+
+/** Flips the leading minus of the text, for keypads that have no minus key. */
+export function toggleSign(text: string): string {
+  return sanitizeNumberInput(text.startsWith("-") ? text.slice(1) : `-${text}`);
 }

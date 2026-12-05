@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_TYPED_ANSWER_LENGTH } from "@/lib/config/answers";
 
-import { asteroidProgress, isSubmittableNumber, sanitizeNumberInput } from "./field";
+import { asteroidProgress, isSubmittableNumber, sanitizeNumberInput, toggleSign } from "./field";
 
 describe("asteroidProgress", () => {
   it("goes from 0 to 1 over the fall", () => {
@@ -55,12 +55,26 @@ describe("isSubmittableNumber", () => {
   });
 
   it("refuses incomplete or malformed text", () => {
-    for (const bad of ["", "-", "3,", "3.", ",5", "1e5", "1 2", "--1", "abc"]) {
+    for (const bad of ["", "-", "3,", "3.", ",5", "1e5", "1 2", "--1", "abc", "1,000", "1.000"]) {
       expect(isSubmittableNumber(bad)).toBe(false);
     }
   });
 
   it("refuses text longer than the API limit", () => {
     expect(isSubmittableNumber("1".repeat(MAX_TYPED_ANSWER_LENGTH + 1))).toBe(false);
+  });
+});
+
+describe("toggleSign", () => {
+  it("adds and removes the leading minus", () => {
+    expect(toggleSign("12")).toBe("-12");
+    expect(toggleSign("-12")).toBe("12");
+    expect(toggleSign("")).toBe("-");
+    expect(toggleSign("-")).toBe("");
+  });
+
+  it("keeps the text within the API limit", () => {
+    const full = "1".repeat(MAX_TYPED_ANSWER_LENGTH);
+    expect(toggleSign(full)).toHaveLength(MAX_TYPED_ANSWER_LENGTH);
   });
 });

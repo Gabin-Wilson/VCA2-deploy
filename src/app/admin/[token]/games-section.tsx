@@ -35,7 +35,7 @@ export function GamesSection({ access, formatCounts, disabledGames }: GamesSecti
 
   return (
     <section aria-labelledby="games-title" className="flex flex-col gap-4">
-      <h2 id="games-title" className="text-xl font-semibold">
+      <h2 id="games-title" className="font-display text-xl font-semibold">
         Jeux proposés aux élèves
       </h2>
       <Card>
@@ -48,7 +48,7 @@ export function GamesSection({ access, formatCounts, disabledGames }: GamesSecti
               const tooFew = count < GAME_META[id].minQuestions;
               return (
                 <li key={id}>
-                  <label className="flex items-start gap-3">
+                  <label className="flex min-h-11 items-start gap-3">
                     <input
                       type="checkbox"
                       name="offeredGame"

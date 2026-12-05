@@ -19,7 +19,13 @@ import type { CourseRow } from "@/lib/supabase/types";
 import { isPlayerTokenValid } from "./auth";
 import type { AnswerResult, JoinResponse, StartRunResponse } from "./client-types";
 import { PlayError } from "./errors";
-import { answerKindRefusal, type Grade, gradeAnswer, gradeTypedAnswer } from "./grading";
+import {
+  answerKindRefusal,
+  type Grade,
+  gradeAnswer,
+  gradeTypedAnswer,
+  typedGradingFormat,
+} from "./grading";
 import type { AnswerRequest } from "./schemas";
 
 /** Postgres error code of a unique violation. */
@@ -37,6 +43,7 @@ const GAME_UNAVAILABLE = "Ce jeu n'est pas disponible pour ce cours";
 const NO_MISTAKES = "Aucune erreur à revoir pour l'instant. Joue une partie, puis reviens ici !";
 const RUN_NOT_FOUND = "Partie introuvable";
 const QUESTION_NOT_FOUND = "Question introuvable";
+const TYPED_FORMAT_REFUSED = "Cette question ne peut pas être répondue en tapant";
 const ALREADY_ANSWERED = "Question déjà répondue";
 
 /** The public part of a published course: never the admin token hash. */
@@ -252,8 +259,9 @@ export async function submitAnswer(
   let typedAnswer: string | null = null;
   if ("typed" in input) {
     typedAnswer = input.typed;
-    // answerKindRefusal let only number and word questions through.
-    const format = question.answer_format === "number" ? "number" : "word";
+    // answerKindRefusal already let only number and word questions through.
+    const format = typedGradingFormat(question.answer_format);
+    if (!format) throw new PlayError(400, TYPED_FORMAT_REFUSED);
     ({ matchedIndex, ...graded } = gradeTypedAnswer(
       question,
       format,
