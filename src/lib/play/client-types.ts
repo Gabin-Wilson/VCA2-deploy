@@ -1,0 +1,27 @@
+/**
+ * Request-independent response types of the play API, shared by the route
+ * handlers and the student pages. Type-only: safe to import from the browser.
+ */
+
+import type { AnswerResult, PublicQuestion } from "@/lib/game/types";
+
+export type { AnswerResult, PublicQuestion };
+
+/** Response of `POST /api/play/join`. The token is shown once and never stored in clear. */
+export interface JoinResponse {
+  playerId: string;
+  playerToken: string;
+  nickname: string;
+  courseId: string;
+}
+
+/** Response of `POST /api/play/runs`: the questions of the run, without answers. */
+export interface StartRunResponse {
+  runId: string;
+  questions: PublicQuestion[];
+}
+
+/** Body of every error response; `error` is a message in French fit for display. */
+export interface ApiError {
+  error: string;
+}

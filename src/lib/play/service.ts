@@ -1,0 +1,207 @@
+import "server-only";
+
+import { type GameId, QUESTIONS_PER_RUN } from "@/lib/config/game";
+import { rowToQuestion } from "@/lib/courses/mappers";
+import { questionsForGame, toPublicQuestion } from "@/lib/game/progression";
+import { generateSecretToken, hashToken, normalizeShareCode } from "@/lib/security/tokens";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import type { CourseRow } from "@/lib/supabase/types";
+
+import { isPlayerTokenValid } from "./auth";
+import type { AnswerResult, JoinResponse, StartRunResponse } from "./client-types";
+import { PlayError } from "./errors";
+import { gradeAnswer } from "./grading";
+import type { AnswerRequest } from "./schemas";
+
+/** Postgres error code of a unique violation. */
+const UNIQUE_VIOLATION = "23505";
+
+const COURSE_NOT_FOUND = "Cours introuvable";
+const RUN_FINISHED = "Cette partie est terminée, lance-en une nouvelle";
+const NICKNAME_TAKEN = "Ce pseudo est déjà pris dans ce cours";
+const BAD_PLAYER = "Joueur non reconnu, rejoins le cours à nouveau";
+const NO_QUESTIONS = "Ce cours ne contient pas encore de questions";
+const RUN_NOT_FOUND = "Partie introuvable";
+const QUESTION_NOT_FOUND = "Question introuvable";
+const ALREADY_ANSWERED = "Question déjà répondue";
+
+/** The public part of a published course: never the admin token hash. */
+export type PublishedCourse = Pick<CourseRow, "id" | "title" | "share_code">;
+
+/** A player whose token has been checked. */
+export interface AuthenticatedPlayer {
+  id: string;
+  courseId: string;
+  nickname: string;
+}
+
+/**
+ * Finds a published course by its share code (normalised first). Drafts are
+ * treated as unknown so a code cannot be probed before publication.
+ *
+ * @returns The course, or `null` when none matches.
+ * @throws If the database query fails.
+ */
+export async function getPublishedCourseByShareCode(code: string): Promise<PublishedCourse | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("courses")
+    .select("id, title, share_code")
+    .eq("share_code", normalizeShareCode(code))
+    .eq("status", "published")
+    .maybeSingle();
+  if (error) throw new Error(`Course lookup failed: ${error.message}`);
+  return data;
+}
+
+/**
+ * Creates a player in a published course and returns their credentials. Only
+ * the token hash is stored.
+ *
+ * @param nickname - Already normalised nickname (see `nicknameSchema`).
+ * @throws {PlayError} 404 when the course is unknown or unpublished, 409 when the nickname is taken.
+ */
+export async function joinCourse(shareCode: string, nickname: string): Promise<JoinResponse> {
+  const course = await getPublishedCourseByShareCode(shareCode);
+  if (!course) throw new PlayError(404, COURSE_NOT_FOUND);
+
+  const playerToken = generateSecretToken();
+  const { data, error } = await getSupabaseAdmin()
+    .from("players")
+    .insert({ course_id: course.id, nickname, token_hash: hashToken(playerToken) })
+    .select("id")
+    .single();
+  if (error) {
+    if (error.code === UNIQUE_VIOLATION) throw new PlayError(409, NICKNAME_TAKEN);
+    throw new Error(`Player creation failed: ${error.message}`);
+  }
+  return { playerId: data.id, playerToken, nickname, courseId: course.id };
+}
+
+/**
+ * Checks a player id and token pair. An unknown id and a wrong token give
+ * the same error so ids cannot be probed.
+ *
+ * @throws {PlayError} 401 when the credentials do not match a player.
+ */
+export async function authenticatePlayer(
+  playerId: string,
+  token: string,
+): Promise<AuthenticatedPlayer> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("players")
+    .select("id, course_id, nickname, token_hash")
+    .eq("id", playerId)
+    .maybeSingle();
+  if (error) throw new Error(`Player lookup failed: ${error.message}`);
+  if (!data || !isPlayerTokenValid(token, data.token_hash)) throw new PlayError(401, BAD_PLAYER);
+  return { id: data.id, courseId: data.course_id, nickname: data.nickname };
+}
+
+/**
+ * Starts a run: picks the questions of the course for the game, records the
+ * run and returns the questions without their answers.
+ *
+ * @throws {PlayError} 404 when the course is no longer published, 409 when it has no question.
+ */
+export async function startRun(
+  player: AuthenticatedPlayer,
+  gameId: GameId,
+): Promise<StartRunResponse> {
+  const db = getSupabaseAdmin();
+
+  const { data: course, error: courseError } = await db
+    .from("courses")
+    .select("id")
+    .eq("id", player.courseId)
+    .eq("status", "published")
+    .maybeSingle();
+  if (courseError) throw new Error(`Course lookup failed: ${courseError.message}`);
+  if (!course) throw new PlayError(404, COURSE_NOT_FOUND);
+
+  const { data: rows, error: questionsError } = await db
+    .from("questions")
+    .select("*")
+    .eq("course_id", player.courseId);
+  if (questionsError) throw new Error(`Questions lookup failed: ${questionsError.message}`);
+
+  const selected = questionsForGame(gameId, rows.map(rowToQuestion));
+  if (selected.length === 0) throw new PlayError(409, NO_QUESTIONS);
+
+  const { data: run, error: runError } = await db
+    .from("runs")
+    .insert({ player_id: player.id, course_id: player.courseId, game_id: gameId })
+    .select("id")
+    .single();
+  if (runError) throw new Error(`Run creation failed: ${runError.message}`);
+
+  // toPublicQuestion is the only exit for questions: it drops the answer.
+  return { runId: run.id, questions: selected.map(toPublicQuestion) };
+}
+
+/**
+ * Grades and records an answer, then reveals the verdict. Everything is
+ * decided here: correctness from the stored answer, points from the clamped
+ * elapsed time, the run total and the leaderboard through `record_answer`.
+ *
+ * @throws {PlayError} 404 when the run is not the player's or the question is not in its course,
+ *   409 when the question was already answered in this run.
+ */
+export async function submitAnswer(
+  player: AuthenticatedPlayer,
+  input: Pick<AnswerRequest, "runId" | "questionId" | "choiceIndex" | "elapsedMs">,
+): Promise<AnswerResult> {
+  const db = getSupabaseAdmin();
+
+  const { data: run, error: runError } = await db
+    .from("runs")
+    .select("id, player_id, course_id, game_id")
+    .eq("id", input.runId)
+    .maybeSingle();
+  if (runError) throw new Error(`Run lookup failed: ${runError.message}`);
+  // A run of another player looks like an unknown run.
+  if (!run || run.player_id !== player.id) throw new PlayError(404, RUN_NOT_FOUND);
+
+  // Runs do not store their question list, so cap the answers instead: a
+  // client cannot farm points by answering every course question in one run.
+  // Survival plays the whole course, so the course size is its natural cap.
+  if (run.game_id !== "survival") {
+    const { count, error: countError } = await db
+      .from("answers")
+      .select("id", { count: "exact", head: true })
+      .eq("run_id", run.id);
+    if (countError) throw new Error(`Answer count failed: ${countError.message}`);
+    if ((count ?? 0) >= QUESTIONS_PER_RUN) throw new PlayError(409, RUN_FINISHED);
+  }
+
+  const { data: question, error: questionError } = await db
+    .from("questions")
+    .select("*")
+    .eq("id", input.questionId)
+    .eq("course_id", run.course_id)
+    .maybeSingle();
+  if (questionError) throw new Error(`Question lookup failed: ${questionError.message}`);
+  if (!question) throw new PlayError(404, QUESTION_NOT_FOUND);
+
+  const grade = gradeAnswer(question, input.choiceIndex, input.elapsedMs);
+
+  const { data: runPoints, error: recordError } = await db.rpc("record_answer", {
+    p_run_id: run.id,
+    p_question_id: question.id,
+    p_choice_index: input.choiceIndex,
+    p_is_correct: grade.correct,
+    p_elapsed_ms: grade.elapsedMs,
+    p_points: grade.points,
+  });
+  if (recordError) {
+    if (recordError.code === UNIQUE_VIOLATION) throw new PlayError(409, ALREADY_ANSWERED);
+    throw new Error(`Answer recording failed: ${recordError.message}`);
+  }
+
+  return {
+    correct: grade.correct,
+    correctIndex: question.correct_index,
+    explanation: question.explanation,
+    points: grade.points,
+    runPoints,
+  };
+}
