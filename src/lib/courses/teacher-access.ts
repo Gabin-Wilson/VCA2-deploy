@@ -4,8 +4,9 @@ import { getServerConfig } from "@/lib/config/server";
 import { secretsMatch } from "@/lib/security/tokens";
 
 /**
- * Whether creating a course requires the teacher access code, that is whether
- * `TEACHER_ACCESS_CODE` is set. Unset means open creation (local development).
+ * Whether creating a teacher account requires the teacher access code, that
+ * is whether `TEACHER_ACCESS_CODE` is set. Unset means open sign-up (local
+ * development).
  *
  * @throws {ConfigError} If the server configuration is invalid.
  */

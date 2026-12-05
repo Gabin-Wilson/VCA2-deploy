@@ -1,6 +1,6 @@
 # 0002. Accès sans compte : lien d'administration et pseudo
 
-- Status: accepted
+- Status: accepted, amended by 0008 (comptes professeurs ; les élèves restent sans compte)
 - Date: 2026-12-05
 
 ## Context

@@ -4,7 +4,7 @@ Architecture du code de la branche `feat/mvp-full-flow` ; ce document est mis à
 
 ## Vue d'ensemble
 
-Une application Next.js unique, déployée sur Vercel, sert les pages (professeur, élève, classements) et les routes serveur. Supabase fournit la base Postgres, le stockage des documents et la diffusion temps réel des classements. Les routes serveur sont les seules à parler à l'API Claude et à écrire en base.
+Une application Next.js unique, déployée sur Vercel, sert les pages (professeur, bibliothèque, élève, classements) et les routes serveur. Supabase fournit la base Postgres, le stockage des documents et la diffusion temps réel des classements. Les routes serveur sont les seules à parler à l'API Claude et à écrire en base.
 
 ```mermaid
 flowchart LR
@@ -21,17 +21,20 @@ flowchart LR
 ## Carte du code
 
 - `src/app/` : pages et routes serveur. Dépend de tout le reste ; rien ne dépend de lui.
-  - Pages : `/` (créer ou rejoindre), `/prof/nouveau`, `/admin/[token]` (documents, génération, relecture, publication, liens, QR code), `/c/[shareCode]` (pseudo, choix du jeu, classement), `/c/[shareCode]/jouer/[gameId]`, `/c/[shareCode]/classement` (vue projetable).
-  - `src/app/api/admin/` : `documents` (POST URL de dépôt signée, PUT enregistrement, DELETE) et `generate`, protégées par l'en-tête `x-admin-token`. `src/app/actions.ts` et les actions de `/admin` : création de cours et corrections de questions, qui revérifient le jeton.
+  - Pages : `/` (rejoindre, bibliothèque, espace professeur), `/inscription` et `/connexion` (compte professeur), `/prof` (« Mes cours », rattachement d'un ancien cours, déconnexion), `/prof/nouveau`, `/prof/cours/[courseId]` (cours du compte, avec ses réglages de bibliothèque), `/admin/[token]` (cours sans propriétaire, géré par son lien secret), `/bibliotheque` (recherche, filtres, jouer, dupliquer), `/c/[shareCode]` (pseudo, choix du jeu, classement), `/c/[shareCode]/jouer/[gameId]`, `/c/[shareCode]/classement` (vue projetable).
+  - `/prof/cours/[courseId]` et `/admin/[token]` affichent le même composant, `src/app/admin/[token]/course-admin.tsx` (documents, génération, relecture, publication, liens, QR code), avec une preuve d'accès différente (`AdminAccess`).
+  - `src/app/api/admin/` : `documents` (POST URL de dépôt signée, PUT enregistrement, DELETE) et `generate`, protégées par l'en-tête `x-admin-token` ou par l'en-tête `x-course-id` et la session du propriétaire. Les actions de `/admin`, `/prof` et `/bibliotheque` (corrections de questions, création, rattachement, réglages de bibliothèque, duplication) revérifient l'accès à chaque appel.
   - `src/app/api/play/` : `join`, `runs`, `answer`.
 - `src/components/` : composants d'interface partagés, `ui/` (briques), `teacher/`, `play/`, `leaderboard/`. Ne dépend ni de la base ni de l'IA.
 - `src/games/` : un dossier par mini-jeu (`quiz-chrono`, `survival`, `falling-answers`) et le registre `registry.ts`. Dépend seulement de `src/components/` et du contrat de jeu de `src/lib/game/`.
 - `src/instrumentation.ts` : exécuté au démarrage du serveur, valide la configuration.
 - `src/lib/` : ne dépend jamais de `src/app/` ni de `src/games/`.
-  - `config/` : `env.ts` (schémas des variables), `server.ts` (secrets, serveur uniquement grâce à `server-only`), `public.ts` (variables `NEXT_PUBLIC_`), et un fichier de constantes métier par domaine : `access`, `storage`, `game`, `play`, `courses`, `leaderboard`, `generation`.
+  - `config/` : `env.ts` (schémas des variables), `server.ts` (secrets, serveur uniquement grâce à `server-only`), `public.ts` (variables `NEXT_PUBLIC_`), et un fichier de constantes métier par domaine : `access`, `accounts`, `storage`, `game`, `play`, `courses`, `leaderboard`, `generation`, `library`.
   - `supabase/` : client serveur (clé secrète), client navigateur (clé publique, lecture et Realtime), types `Database`.
-  - `security/tokens.ts` : jetons aléatoires et leur empreinte.
-  - `courses/` : recherche par jeton, CRUD professeur, schémas, code d'accès professeur.
+  - `security/tokens.ts` : jetons aléatoires et leur empreinte ; `security/passwords.ts` : hachage scrypt des mots de passe.
+  - `accounts/` : schémas d'inscription et de connexion, service (comptes, sessions), `session.ts` (cookie de session, `getCurrentAccount`, `requireAccount`).
+  - `courses/` : accès d'administration (`admin-access.ts` côté navigateur, `admin.ts` : jeton, propriétaire, rattachement), CRUD professeur, schémas, code d'accès professeur.
+  - `library/` : schémas des filtres et des réglages de bibliothèque, service (listage, duplication, réglages).
   - `generation/` : documents vers entrée du modèle, prompt, schéma Zod de la sortie, appel à l'API Claude (Messages, sortie structurée, en streaming), service (réserve d'une génération, enregistrement).
   - `play/` : schémas, notation, service (join, runs, answer), client d'API, stockage du joueur dans le navigateur.
   - `leaderboard/rank.ts` : tri et rangs.
@@ -40,24 +43,39 @@ flowchart LR
 
 ## Modèle de données
 
-- `courses` : titre, code de partage public, empreinte du jeton d'administration secret, état (`draft` ou `published`), `generation_count` (générations IA consommées).
+- `accounts` : compte professeur (e-mail unique sans tenir compte de la casse, nom affiché, empreinte scrypt du mot de passe).
+- `sessions` : session d'un compte, empreinte du jeton du cookie, date d'expiration.
+- `courses` : titre, code de partage public, empreinte du jeton d'administration secret, état (`draft` ou `published`), `generation_count` (générations IA consommées), `owner_id` (compte propriétaire, vide pour un cours géré par son lien), `visibility` (`private` ou `public`), `subject`, `level`, `description`, `allow_remix`, `forked_from` (cours d'origine d'une copie).
 - `documents` : fichier déposé (chemin dans le bucket privé `documents`), rattaché à un cours.
 - `questions` : énoncé, 4 choix, bonne réponse, explication, difficulté, rattachée à un cours. Pas d'état de brouillon par question : l'état du cours seul décide de la visibilité, donc un cours publié montre aussitôt les questions nouvellement générées.
 - `players` : pseudo unique dans le cours, empreinte du jeton du joueur.
 - `runs` : une partie d'un joueur à un jeu, avec `question_ids`, la liste des questions tirées au lancement.
 - `answers` : partie, question, juste ou fausse, temps, points.
 - `scores` : meilleure partie (`best_points`) par joueur et par jeu ; le classement global est la somme des meilleurs scores par jeu. Seule table lisible par le navigateur, et seulement pour les cours publiés (`is_course_published`).
-- Fonctions SQL : `record_answer` (enregistrement atomique d'une réponse, voir ADR 0004) et `claim_generation_slot` (voir ADR 0005).
+- Fonctions SQL : `record_answer` (enregistrement atomique d'une réponse, voir ADR 0004), `claim_generation_slot` (voir ADR 0005), `list_public_courses` et `fork_course` (bibliothèque, voir ADR 0009).
 
 ## Flux de données
 
 ### Génération des questions
 
-1. Le professeur crée un cours (avec le code professeur si `TEACHER_ACCESS_CODE` est défini) ; le serveur renvoie le lien d'administration.
+1. Le professeur, connecté (le code professeur est demandé à l'inscription si `TEACHER_ACCESS_CODE` est défini), crée un cours ; le serveur l'ouvre sur `/prof/cours/<id>`.
 2. Pour chaque document, le navigateur demande une URL signée à `/api/admin/documents` (POST), dépose le fichier directement dans Supabase Storage, sans passer par une fonction Vercel (limite de taille de requête), puis l'enregistre (PUT).
 3. `/api/admin/generate` vérifie le jeton, réserve une génération (`claim_generation_slot`, refus au-delà du plafond), lit les documents, prépare l'entrée du modèle (PDF et images transmis tels quels, PowerPoint et Word convertis en texte) et appelle l'API Claude avec une sortie structurée.
 4. La sortie est validée par un schéma ; les questions valides sont enregistrées. Si le cours est déjà publié, les élèves les voient aussitôt.
 5. Le professeur relit, corrige, supprime, puis publie.
+
+### Comptes et sessions
+
+1. L'inscription ou la connexion passe par une action serveur : le mot de passe est haché ou vérifié par scrypt, puis le serveur crée une ligne `sessions` (empreinte du jeton) et pose le jeton brut dans un cookie `httpOnly`, `SameSite=Lax`.
+2. Les pages lisent la session par `getCurrentAccount`, derrière une frontière `<Suspense>` (Cache Components) ; les pages réservées appellent `requireAccount`, qui renvoie vers `/connexion?suite=<page>`.
+3. Chaque action ou route d'administration résout l'accès par `resolveAdminCourse` : jeton d'administration d'un cours sans propriétaire, ou identifiant de cours dont le compte de la session est propriétaire.
+4. La déconnexion supprime la ligne `sessions` et le cookie.
+
+### Bibliothèque
+
+1. Le propriétaire passe son cours en public avec une matière et un niveau ; le cours est listé dès qu'il est publié.
+2. `/bibliotheque` lit les filtres de l'URL, puis appelle `list_public_courses` côté serveur (aucune empreinte de jeton ni e-mail renvoyé).
+3. « Dupliquer » appelle `fork_course` pour le compte connecté : nouveau cours privé en brouillon, questions copiées, aucune génération consommée. Le professeur arrive sur la page de la copie.
 
 ### Partie d'un élève
 
@@ -74,14 +92,16 @@ flowchart LR
 - Les points sont calculés côté serveur uniquement.
 - Un mini-jeu ne dépend que du contrat de jeu : ajouter un jeu, c'est ajouter un dossier dans `src/games/` et une entrée au registre.
 - Toute sortie du modèle est validée par un schéma avant d'être enregistrée.
-- Les pages du professeur exigent le jeton d'administration du cours.
+- Les pages du professeur exigent le jeton d'administration d'un cours sans propriétaire, ou la session du compte propriétaire. Un cours rattaché à un compte ne répond plus à aucun jeton.
+- Les mots de passe et les jetons de session ne sont stockés que sous forme d'empreinte ; le navigateur ne lit jamais `accounts` ni `sessions`.
+- Seuls les cours publics et publiés sont listés ou duplicables, et seulement si leur auteur l'autorise ; la duplication exige un compte, car la copie contient les bonnes réponses.
 - Une partie ne peut enregistrer que les questions tirées au lancement (`runs.question_ids`), et une partie de survie s'arrête à la dernière vie : `record_answer` le vérifie en base, sous verrou.
 - Le score d'un joueur par jeu est sa meilleure partie : une nouvelle partie ne peut jamais le baisser.
-- Chaque cours est limité à `MAX_GENERATIONS_PER_COURSE` générations IA (`claim_generation_slot`), et, si `TEACHER_ACCESS_CODE` est défini, la création d'un cours exige ce code.
+- Chaque cours est limité à `MAX_GENERATIONS_PER_COURSE` générations IA (`claim_generation_slot`). Créer un cours exige un compte, et, si `TEACHER_ACCESS_CODE` est défini, créer un compte exige ce code.
 
 ## Sujets transverses
 
 - Configuration : variables d'environnement, lues et validées une seule fois dans `src/lib/config`. Le serveur valide au démarrage (`src/instrumentation.ts`) les variables Supabase et l'URL publique, et s'arrête en nommant celles qui manquent, sans afficher leur valeur. Les variables de l'API Claude ne sont exigées qu'à l'appel de `getClaudeConfig`, pour que l'équipe lance l'application sans la clé personnelle. Les réglages métier (points par difficulté, règle de progression, plafonds de taille de document et de nombre de questions) sont des constantes nommées dans ce module, un fichier par domaine pour éviter les conflits entre zones.
 - Erreurs et journalisation : les routes serveur renvoient une erreur lisible sans détail interne ; le détail est journalisé côté serveur. Un échec de génération n'efface pas les questions déjà enregistrées.
-- Sécurité : pas de compte (ADR 0002). Le jeton d'administration est long et aléatoire. La base est en lecture seule pour le navigateur grâce aux règles d'accès Supabase (seuls les scores des cours publiés sont lisibles) ; les écritures utilisent la clé secrète côté serveur. Les documents sont dans un espace de stockage privé. Le contenu des documents est une donnée : il ne modifie jamais les consignes données au modèle.
+- Sécurité : comptes pour les professeurs seulement (ADR 0008), les élèves jouent avec un pseudo (ADR 0002). Le jeton d'administration et le jeton de session sont longs et aléatoires. La base est en lecture seule pour le navigateur grâce aux règles d'accès Supabase (seuls les scores des cours publiés sont lisibles) ; les écritures utilisent la clé secrète côté serveur. Les documents sont dans un espace de stockage privé. Le contenu des documents est une donnée : il ne modifie jamais les consignes données au modèle.
 - Tests : tests unitaires sur la logique pure de `src/lib/` (points, progression, validation de la sortie du modèle). Le reste est vérifié à la main sur le parcours complet.

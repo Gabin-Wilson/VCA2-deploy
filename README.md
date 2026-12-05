@@ -25,7 +25,7 @@ Avant de lancer, préparer la base (section suivante) et renseigner `.env`. Le s
 ### Base de données
 
 1. Créer un projet Supabase, puis copier son URL, sa clé publique et sa clé secrète dans `.env`.
-2. Appliquer les migrations de `supabase/migrations/` dans l'ordre : coller chaque fichier dans l'éditeur SQL de Supabase (`20261205120000_initial_schema.sql`, puis `20261205180000_harden_play_and_generation.sql`), ou lancer `supabase db push` avec la CLI Supabase.
+2. Appliquer les migrations de `supabase/migrations/` dans l'ordre : coller chaque fichier dans l'éditeur SQL de Supabase (`20261205120000_initial_schema.sql`, `20261205180000_harden_play_and_generation.sql`, puis `20261205210000_accounts_and_library.sql`), ou lancer `supabase db push` avec la CLI Supabase.
 3. Facultatif : exécuter `supabase/seed.sql` pour charger le cours de démonstration publié « Démo : le système solaire » (12 questions), jouable sur `/c/DEMO2026`. Ce cours n'a pas de lien d'administration.
 4. Vérifier dans Supabase que Realtime est activé pour la table `scores` : la migration l'ajoute à la publication `supabase_realtime`, sans quoi les classements ne se mettent pas à jour en direct.
 
@@ -40,11 +40,14 @@ Scripts :
 ## Utilisation
 
 - Professeur :
-  1. `/` puis « Créer un cours », ou `/prof/nouveau` : saisir le titre (et le code professeur si `TEACHER_ACCESS_CODE` est défini). Le serveur renvoie le lien d'administration `/admin/<jeton>` : le garder, il ne se récupère pas.
-  2. Sur `/admin/<jeton>` : déposer les documents (PDF, texte, Markdown, Word, PowerPoint, images) ou coller du texte, lancer la génération IA (5 par cours au plus), relire, corriger ou supprimer les questions.
+  1. Créer un compte sur `/inscription` (nom affiché, e-mail, mot de passe, et code professeur si `TEACHER_ACCESS_CODE` est défini), ou se connecter sur `/connexion`. « Mes cours » (`/prof`) liste ses cours.
+  2. « Créer un cours » (`/prof/nouveau`) : saisir le titre ; le cours s'ouvre sur `/prof/cours/<id>`. Y déposer les documents (PDF, texte, Markdown, Word, PowerPoint, images) ou coller du texte, lancer la génération IA (5 par cours au plus), relire, corriger ou supprimer les questions.
   3. Publier le cours : la page affiche le lien élève `/c/<code>`, son QR code et le lien du classement projetable `/c/<code>/classement`.
   4. Les questions générées après la publication sont visibles des élèves immédiatement : il n'y a pas de brouillon par question.
-- Élève : ouvrir `/c/<code>`, saisir un pseudo, choisir un mini-jeu (`/c/<code>/jouer/<jeu>` : quiz chrono, survie, réponses qui tombent), suivre le classement du jeu et le classement global en direct. Le pseudo est conservé dans le navigateur.
+  5. Section « Bibliothèque » : passer le cours en public (matière et niveau obligatoires) pour le lister dans `/bibliotheque`, et autoriser ou non sa duplication.
+  6. Dans `/bibliotheque`, « Dupliquer » copie un cours public dans ses cours, en brouillon privé, questions comprises.
+  7. Un cours créé avant les comptes reste gérable par son lien `/admin/<jeton>` ; « Rattacher à mon compte » (sur cette page ou dans « Mes cours ») le range dans le compte et désactive le lien.
+- Élève, sans compte : ouvrir `/c/<code>` ou choisir un cours dans `/bibliotheque`, saisir un pseudo, choisir un mini-jeu (`/c/<code>/jouer/<jeu>` : quiz chrono, survie, réponses qui tombent), suivre le classement du jeu et le classement global en direct. Le pseudo est conservé dans le navigateur.
 
 ## Configuration
 
@@ -52,7 +55,7 @@ Tout passe par des variables d'environnement, listées dans `.env.example`.
 
 - `ANTHROPIC_API_KEY` : clé de l'API Claude, serveur uniquement, créée sur https://platform.claude.com (un abonnement Claude.ai ne suffit pas). Pas de valeur par défaut. Facultative au démarrage : seule la génération des questions l'exige.
 - `ANTHROPIC_MODEL` : identifiant du modèle Claude qui génère les questions, par exemple `claude-opus-5-5`. Pas de valeur par défaut. Facultatif au démarrage, comme la clé.
-- `TEACHER_ACCESS_CODE` : code d'accès professeur, serveur uniquement. Facultatif, sans valeur par défaut. S'il est défini, la création d'un cours exige ce code (champ « Code professeur » sur `/prof/nouveau`) ; s'il est vide ou absent, la création reste ouverte à tous. À définir sur le déploiement public : sans lui, n'importe qui peut créer des cours et consommer le budget de l'API Claude (déjà plafonné à 5 générations par cours).
+- `TEACHER_ACCESS_CODE` : code d'accès professeur, serveur uniquement. Facultatif, sans valeur par défaut. S'il est défini, la création d'un compte professeur exige ce code (champ « Code professeur » sur `/inscription`) ; s'il est vide ou absent, l'inscription reste ouverte à tous. Créer ou dupliquer un cours exige un compte. À définir sur le déploiement public : sans lui, n'importe qui peut créer un compte, des cours, consommer le budget de l'API Claude (déjà plafonné à 5 générations par cours) et lire les bonnes réponses des cours publics duplicables.
 - `NEXT_PUBLIC_SUPABASE_URL` : URL du projet Supabase.
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` : clé publique Supabase, utilisée par le navigateur (lecture seule).
 - `SUPABASE_SECRET_KEY` : clé secrète Supabase, serveur uniquement (écritures).

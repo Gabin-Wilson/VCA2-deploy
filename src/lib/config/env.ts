@@ -24,8 +24,9 @@ export const publicEnvSchema = z.object({
  * Variables read on the server. The Claude API ones are optional at startup
  * because only the teammate working on generation holds the key; the
  * generation code requires them through `getClaudeConfig`.
- * `TEACHER_ACCESS_CODE` is optional: when set, creating a course requires it
- * (public deployments); when unset, creation is open (local development).
+ * `TEACHER_ACCESS_CODE` is optional: when set, creating a teacher account
+ * requires it (public deployments); when unset, sign-up is open (local
+ * development). Creating or duplicating a course needs an account.
  */
 export const serverEnvSchema = publicEnvSchema.extend({
   SUPABASE_SECRET_KEY: requiredString,

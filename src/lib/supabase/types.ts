@@ -6,6 +6,54 @@
 export type Database = {
   public: {
     Tables: {
+      accounts: {
+        Row: {
+          id: string;
+          email: string;
+          display_name: string;
+          password_hash: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          email: string;
+          display_name: string;
+          password_hash: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          email?: string;
+          display_name?: string;
+          password_hash?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      sessions: {
+        Row: {
+          id: string;
+          account_id: string;
+          token_hash: string;
+          expires_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          token_hash: string;
+          expires_at: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          token_hash?: string;
+          expires_at?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       courses: {
         Row: {
           id: string;
@@ -15,6 +63,13 @@ export type Database = {
           status: "draft" | "published";
           generation_count: number;
           created_at: string;
+          owner_id: string | null;
+          visibility: "private" | "public";
+          subject: string | null;
+          level: string | null;
+          description: string;
+          allow_remix: boolean;
+          forked_from: string | null;
         };
         Insert: {
           id?: string;
@@ -24,6 +79,13 @@ export type Database = {
           status?: "draft" | "published";
           generation_count?: number;
           created_at?: string;
+          owner_id?: string | null;
+          visibility?: "private" | "public";
+          subject?: string | null;
+          level?: string | null;
+          description?: string;
+          allow_remix?: boolean;
+          forked_from?: string | null;
         };
         Update: {
           id?: string;
@@ -33,6 +95,13 @@ export type Database = {
           status?: "draft" | "published";
           generation_count?: number;
           created_at?: string;
+          owner_id?: string | null;
+          visibility?: "private" | "public";
+          subject?: string | null;
+          level?: string | null;
+          description?: string;
+          allow_remix?: boolean;
+          forked_from?: string | null;
         };
         Relationships: [];
       };
@@ -237,6 +306,39 @@ export type Database = {
         Args: { p_course_id: string };
         Returns: boolean;
       };
+      list_public_courses: {
+        Args: {
+          p_search: string | null;
+          p_subject: string | null;
+          p_level: string | null;
+          p_sort: "popular" | "recent";
+          p_limit: number;
+          p_offset: number;
+        };
+        Returns: {
+          id: string;
+          title: string;
+          share_code: string;
+          subject: string;
+          level: string;
+          description: string;
+          author_name: string;
+          allow_remix: boolean;
+          question_count: number;
+          player_count: number;
+          remix_count: number;
+          created_at: string;
+        }[];
+      };
+      fork_course: {
+        Args: {
+          p_source_id: string;
+          p_owner_id: string;
+          p_share_code: string;
+          p_admin_token_hash: string;
+        };
+        Returns: string;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -245,6 +347,10 @@ export type Database = {
 
 type PublicTables = Database["public"]["Tables"];
 
+/** A row of `accounts`. */
+export type AccountRow = PublicTables["accounts"]["Row"];
+/** A row of `sessions`. */
+export type SessionRow = PublicTables["sessions"]["Row"];
 /** A row of `courses`. */
 export type CourseRow = PublicTables["courses"]["Row"];
 /** A row of `documents`. */
@@ -259,3 +365,6 @@ export type RunRow = PublicTables["runs"]["Row"];
 export type AnswerRow = PublicTables["answers"]["Row"];
 /** A row of `scores`. */
 export type ScoreRow = PublicTables["scores"]["Row"];
+/** A row returned by `list_public_courses`. */
+export type PublicCourseRow =
+  Database["public"]["Functions"]["list_public_courses"]["Returns"][number];

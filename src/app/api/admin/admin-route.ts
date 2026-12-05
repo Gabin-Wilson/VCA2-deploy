@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
-import { findCourseByAdminToken } from "@/lib/courses/admin";
-import { ADMIN_TOKEN_HEADER } from "@/lib/config/generation";
+import { ADMIN_COURSE_ID_HEADER, ADMIN_TOKEN_HEADER } from "@/lib/config/generation";
+import { resolveAdminCourse } from "@/lib/courses/admin";
 import type { ApiErrorBody } from "@/lib/generation/api";
 import { GenerationError } from "@/lib/generation/errors";
 import type { CourseRow } from "@/lib/supabase/types";
@@ -12,8 +12,8 @@ function jsonError(message: string, status: number): Response {
 }
 
 /**
- * Runs an admin API request: checks the `x-admin-token` header against the
- * course, validates the JSON body, then calls `run`. Errors become
+ * Runs an admin API request: checks the `x-admin-token` header, or the
+ * `x-course-id` header against the signed-in owner's courses, validates the JSON body, then calls `run`. Errors become
  * `{ error }` responses: a `GenerationError` keeps its French message and
  * status, anything else answers 500 with a generic message, its detail
  * logged on the server (messages never contain secrets).
@@ -30,9 +30,11 @@ export async function handleAdminRequest<Schema extends z.ZodType>(
   label: string,
 ): Promise<Response> {
   try {
-    const token = request.headers.get(ADMIN_TOKEN_HEADER);
-    const course = token ? await findCourseByAdminToken(token) : null;
-    if (!course) return jsonError("Lien d'administration invalide ou expiré.", 401);
+    const course = await resolveAdminCourse({
+      token: request.headers.get(ADMIN_TOKEN_HEADER),
+      courseId: request.headers.get(ADMIN_COURSE_ID_HEADER),
+    });
+    if (!course) return jsonError("Accès refusé : lien invalide ou session expirée.", 401);
 
     let raw: unknown;
     try {

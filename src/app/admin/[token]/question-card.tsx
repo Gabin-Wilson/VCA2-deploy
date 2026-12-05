@@ -5,7 +5,9 @@ import { useActionState, useState } from "react";
 import { DifficultyBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { AdminAccessFields } from "@/components/teacher/admin-access-fields";
 import type { ActionState, QuestionFormValues } from "@/lib/courses/action-state";
+import type { AdminAccess } from "@/lib/courses/admin-access";
 import type { Question } from "@/lib/game/types";
 
 import { deleteQuestionAction, updateQuestionAction } from "./actions";
@@ -25,7 +27,7 @@ function toFormValues(question: Question): QuestionFormValues {
 
 /** Props of {@link QuestionCard}. */
 export interface QuestionCardProps {
-  token: string;
+  access: AdminAccess;
   question: Question;
 }
 
@@ -33,7 +35,7 @@ export interface QuestionCardProps {
  * One question of the course: read view with the correct answer marked, an
  * inline edit form, and a two-step delete (the first click asks to confirm).
  */
-export function QuestionCard({ token, question }: QuestionCardProps) {
+export function QuestionCard({ access, question }: QuestionCardProps) {
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -51,7 +53,7 @@ export function QuestionCard({ token, question }: QuestionCardProps) {
     return (
       <Card>
         <form action={updateAction} className="flex flex-col gap-4">
-          <input type="hidden" name="token" value={token} />
+          <AdminAccessFields access={access} />
           <input type="hidden" name="questionId" value={question.id} />
           <QuestionFields
             idPrefix={`edit-${question.id}`}
@@ -102,7 +104,7 @@ export function QuestionCard({ token, question }: QuestionCardProps) {
         </Button>
         {confirmingDelete ? (
           <form action={deleteAction} className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="token" value={token} />
+            <AdminAccessFields access={access} />
             <input type="hidden" name="questionId" value={question.id} />
             <span className="text-sm">Supprimer cette question ?</span>
             <Button type="submit" variant="danger" disabled={deleting}>

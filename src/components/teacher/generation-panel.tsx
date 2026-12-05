@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import {
-  ADMIN_TOKEN_HEADER,
   DEFAULT_QUESTIONS_PER_GENERATION,
   MAX_DOCUMENT_SIZE_BYTES,
   MAX_DOCUMENTS_PER_COURSE,
@@ -15,6 +14,7 @@ import {
   MAX_QUESTIONS_PER_GENERATION,
 } from "@/lib/config/generation";
 import { DOCUMENTS_BUCKET } from "@/lib/config/storage";
+import { adminAccessHeaders, type AdminAccess } from "@/lib/courses/admin-access";
 import {
   DOCUMENTS_API_PATH,
   GENERATE_API_PATH,
@@ -29,8 +29,8 @@ import type { CourseRow } from "@/lib/supabase/types";
 
 /** Props of `GenerationPanel`. */
 export interface GenerationPanelProps {
-  /** Admin token of the course, from the admin link. */
-  adminToken: string;
+  /** How the teacher manages the course: admin link or owner account. */
+  access: AdminAccess;
   /** Documents already attached to the course (`listDocumentsForPanel`). */
   initialDocuments: DocumentSummary[];
   /** Whether the course is published: generated questions are then live for students at once. */
@@ -59,11 +59,7 @@ function formatSize(bytes: number): string {
  * upload URLs created by the server; every database write goes through the
  * admin API routes.
  */
-export function GenerationPanel({
-  adminToken,
-  initialDocuments,
-  courseStatus,
-}: GenerationPanelProps) {
+export function GenerationPanel({ access, initialDocuments, courseStatus }: GenerationPanelProps) {
   const router = useRouter();
   const fieldId = useId();
   const [documents, setDocuments] = useState<DocumentSummary[]>(initialDocuments);
@@ -78,7 +74,7 @@ export function GenerationPanel({
   async function callApi<T>(path: string, method: string, body: unknown): Promise<T> {
     const response = await fetch(path, {
       method,
-      headers: { "content-type": "application/json", [ADMIN_TOKEN_HEADER]: adminToken },
+      headers: { "content-type": "application/json", ...adminAccessHeaders(access) },
       body: JSON.stringify(body),
     });
     const data = (await response.json().catch(() => null)) as T | ApiErrorBody | null;

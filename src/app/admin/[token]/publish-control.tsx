@@ -3,7 +3,9 @@
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AdminAccessFields } from "@/components/teacher/admin-access-fields";
 import type { ActionState } from "@/lib/courses/action-state";
+import type { AdminAccess } from "@/lib/courses/admin-access";
 import type { CourseRow } from "@/lib/supabase/types";
 
 import { setStatusAction } from "./actions";
@@ -12,20 +14,20 @@ const INITIAL_STATE: ActionState = {};
 
 /** Props of {@link PublishControl}. */
 export interface PublishControlProps {
-  token: string;
+  access: AdminAccess;
   status: CourseRow["status"];
   questionCount: number;
 }
 
 /** Publishes the course, or takes it back to draft. Publishing needs a question. */
-export function PublishControl({ token, status, questionCount }: PublishControlProps) {
+export function PublishControl({ access, status, questionCount }: PublishControlProps) {
   const [state, action, pending] = useActionState(setStatusAction, INITIAL_STATE);
   const publishing = status === "draft";
   const blocked = publishing && questionCount === 0;
 
   return (
     <form action={action} className="flex flex-col gap-2">
-      <input type="hidden" name="token" value={token} />
+      <AdminAccessFields access={access} />
       <input type="hidden" name="status" value={publishing ? "published" : "draft"} />
       <Button
         type="submit"
