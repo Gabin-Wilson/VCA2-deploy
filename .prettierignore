@@ -1,0 +1,6 @@
+# Documentation follows its own style; Prettier only formats code.
+*.md
+package-lock.json
+.next/
+coverage/
+.lbdev/

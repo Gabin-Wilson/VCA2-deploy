@@ -10,8 +10,6 @@ Projet du hackathon VCA #2 (Vibe Coding Arena, Lille), track Education of tomorr
 
 ## Démarrage rapide
 
-Le code applicatif n'existe pas encore : il est créé par l'axe 1 de `docs/roadmap.md`. Une fois cet axe terminé :
-
 Prérequis : Node.js 22 ou plus récent, npm, un projet Supabase, une clé API OpenAI.
 
 ```bash
@@ -22,7 +20,15 @@ npm install
 npm run dev
 ```
 
-Renseigner `.env` avant de lancer. L'application écoute sur `http://localhost:3000`.
+Renseigner `.env` avant de lancer. Le serveur vérifie les variables au démarrage et s'arrête en nommant celles qui manquent. Les valeurs d'exemple de `.env.example` suffisent pour afficher les pages ; il faut les vraies valeurs Supabase pour lire ou écrire en base. L'application écoute sur `http://localhost:3000`.
+
+Scripts :
+
+- `npm run dev` : serveur de développement ;
+- `npm run lint` : ESLint et vérification du format (Prettier) ; `npm run format` corrige le format ;
+- `npm run typecheck` : génère les types des routes puis vérifie les types ;
+- `npm run test` : tests unitaires (Vitest) ;
+- `npm run build` : build de production.
 
 ## Utilisation
 
@@ -33,8 +39,8 @@ Renseigner `.env` avant de lancer. L'application écoute sur `http://localhost:3
 
 Tout passe par des variables d'environnement, listées dans `.env.example`.
 
-- `OPENAI_API_KEY` : clé API OpenAI, serveur uniquement. Pas de valeur par défaut.
-- `OPENAI_MODEL` : identifiant du modèle utilisé pour générer les questions. Pas de valeur par défaut.
+- `OPENAI_API_KEY` : clé API OpenAI, serveur uniquement. Pas de valeur par défaut. Facultative au démarrage : seule la génération des questions l'exige.
+- `OPENAI_MODEL` : identifiant du modèle utilisé pour générer les questions. Pas de valeur par défaut. Facultatif au démarrage, comme la clé.
 - `NEXT_PUBLIC_SUPABASE_URL` : URL du projet Supabase.
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` : clé publique Supabase, utilisée par le navigateur (lecture seule).
 - `SUPABASE_SECRET_KEY` : clé secrète Supabase, serveur uniquement (écritures).

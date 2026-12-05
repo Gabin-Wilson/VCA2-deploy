@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+
+import { ConfigError, openAIEnvSchema, parseEnv, publicEnvSchema, serverEnvSchema } from "./env";
+
+const validServerEnv = {
+  NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "publishable",
+  NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+  SUPABASE_SECRET_KEY: "secret",
+};
+
+describe("parseEnv", () => {
+  it("accepts a complete server environment without OpenAI settings", () => {
+    const env = parseEnv(serverEnvSchema, validServerEnv);
+    expect(env.SUPABASE_SECRET_KEY).toBe("secret");
+    expect(env.OPENAI_API_KEY).toBeUndefined();
+  });
+
+  it("treats empty values as missing", () => {
+    const env = parseEnv(serverEnvSchema, { ...validServerEnv, OPENAI_API_KEY: "" });
+    expect(env.OPENAI_API_KEY).toBeUndefined();
+  });
+
+  it("names every missing or invalid variable without leaking values", () => {
+    const source = { ...validServerEnv, NEXT_PUBLIC_APP_URL: "not-a-url", SUPABASE_SECRET_KEY: "" };
+    try {
+      parseEnv(serverEnvSchema, source);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      const configError = error as ConfigError;
+      expect(configError.variables.sort()).toEqual(["NEXT_PUBLIC_APP_URL", "SUPABASE_SECRET_KEY"]);
+      expect(configError.message).not.toContain("not-a-url");
+    }
+  });
+
+  it("ignores unrelated variables", () => {
+    const env = parseEnv(publicEnvSchema, { ...validServerEnv, PATH: "/usr/bin" });
+    expect(env).not.toHaveProperty("PATH");
+    expect(env).not.toHaveProperty("SUPABASE_SECRET_KEY");
+  });
+
+  it("requires both OpenAI settings for generation", () => {
+    expect(() => parseEnv(openAIEnvSchema, { OPENAI_API_KEY: "key" })).toThrow(ConfigError);
+    expect(parseEnv(openAIEnvSchema, { OPENAI_API_KEY: "key", OPENAI_MODEL: "model" })).toEqual({
+      OPENAI_API_KEY: "key",
+      OPENAI_MODEL: "model",
+    });
+  });
+});
