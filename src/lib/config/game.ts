@@ -11,6 +11,16 @@ export const GAME_IDS = ["quiz-chrono", "survival", "falling-answers"] as const;
 /** Identifier of a mini-game. */
 export type GameId = (typeof GAME_IDS)[number];
 
+/**
+ * Identifier of the review runs ("Réviser mes erreurs"): they replay the
+ * questions the player last answered wrong, earn no points and stay off the
+ * leaderboard. The `record_answer` SQL function repeats this value.
+ */
+export const REVIEW_GAME_ID = "review";
+
+/** Identifier of anything that starts a run: a mini-game or a review. */
+export type RunGameId = GameId | typeof REVIEW_GAME_ID;
+
 /** Type guard for a mini-game identifier. */
 export function isGameId(value: unknown): value is GameId {
   return typeof value === "string" && (GAME_IDS as readonly string[]).includes(value);

@@ -25,8 +25,8 @@ Avant de lancer, préparer la base (section suivante) et renseigner `.env`. Le s
 ### Base de données
 
 1. Créer un projet Supabase, puis copier son URL, sa clé publique et sa clé secrète dans `.env`.
-2. Appliquer les migrations de `supabase/migrations/` dans l'ordre : coller chaque fichier dans l'éditeur SQL de Supabase (`20261205120000_initial_schema.sql`, `20261205180000_harden_play_and_generation.sql`, puis `20261205210000_accounts_and_library.sql`), ou lancer `supabase db push` avec la CLI Supabase.
-3. Facultatif : exécuter `supabase/seed.sql` pour charger le cours de démonstration publié « Démo : le système solaire » (12 questions), jouable sur `/c/DEMO2026`. Ce cours n'a pas de lien d'administration.
+2. Appliquer les migrations de `supabase/migrations/` dans l'ordre : coller chaque fichier dans l'éditeur SQL de Supabase (`20261205120000_initial_schema.sql`, `20261205180000_harden_play_and_generation.sql`, `20261205210000_accounts_and_library.sql`, puis `20261206090000_course_lessons.sql`), ou lancer `supabase db push` avec la CLI Supabase.
+3. Facultatif : exécuter `supabase/seed.sql` pour charger le cours de démonstration publié « Démo : le système solaire » (12 questions, 5 fiches de cours et une synthèse), jouable sur `/c/DEMO2026`. Le fichier se relance sans risque, par exemple après la migration des fiches de cours. Ce cours n'a pas de lien d'administration.
 4. Vérifier dans Supabase que Realtime est activé pour la table `scores` : la migration l'ajoute à la publication `supabase_realtime`, sans quoi les classements ne se mettent pas à jour en direct.
 
 Scripts :

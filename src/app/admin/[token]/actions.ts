@@ -5,8 +5,21 @@ import { refresh } from "next/cache";
 import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
 import { resolveAdminCourse } from "@/lib/courses/admin";
 import { ADMIN_ACCESS_FIELDS } from "@/lib/courses/admin-access";
-import type { ActionState, QuestionFormValues } from "@/lib/courses/action-state";
+import type { ActionState, LessonFormValues, QuestionFormValues } from "@/lib/courses/action-state";
 import { questionInputSchema } from "@/lib/courses/schemas";
+import {
+  lessonIdSchema,
+  lessonInputSchema,
+  overviewSchema,
+  splitKeyPoints,
+} from "@/lib/lessons/schemas";
+import {
+  addLesson,
+  deleteLesson,
+  getLesson,
+  updateCourseOverview,
+  updateLesson,
+} from "@/lib/lessons/service";
 import {
   addQuestion,
   deleteQuestion,
@@ -18,6 +31,7 @@ import type { CourseRow } from "@/lib/supabase/types";
 const GENERIC_ERROR = "Une erreur est survenue. Réessaie dans un instant.";
 const FORBIDDEN_ERROR = "Accès refusé : lien invalide ou session expirée.";
 const MISSING_QUESTION_ERROR = "Cette question n'existe plus.";
+const MISSING_LESSON_ERROR = "Cette notion n'existe plus.";
 
 function text(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -43,6 +57,10 @@ function readQuestionForm(formData: FormData): QuestionFormValues {
     correctIndex: text(formData, "correctIndex"),
     explanation: text(formData, "explanation"),
     difficulty: text(formData, "difficulty"),
+    lessonId: text(formData, "lessonId"),
+    choiceExplanations: Array.from({ length: CHOICES_PER_QUESTION }, (_, i) =>
+      text(formData, `choiceExplanation${i}`),
+    ),
   };
 }
 
@@ -59,10 +77,28 @@ function parseQuestionForm(formData: FormData): Parsed {
     correctIndex: values.correctIndex === "" ? Number.NaN : Number(values.correctIndex),
     explanation: values.explanation,
     difficulty: Number(values.difficulty),
+    lessonId: values.lessonId === "" ? null : values.lessonId,
+    choiceExplanations: values.choiceExplanations,
   });
   if (!parsed.success)
     return { ok: false, state: { error: parsed.error.issues[0].message, values } };
   return { ok: true, data: parsed.data };
+}
+
+/**
+ * Parses the question form and checks that its lesson, if any, belongs to
+ * the course: the form is plain POST data, any id could be sent.
+ */
+async function parseQuestionFormFor(courseId: string, formData: FormData): Promise<Parsed> {
+  const parsed = parseQuestionForm(formData);
+  if (!parsed.ok || parsed.data.lessonId === null) return parsed;
+  if (!(await getLesson(courseId, parsed.data.lessonId))) {
+    return {
+      ok: false,
+      state: { error: MISSING_LESSON_ERROR, values: readQuestionForm(formData) },
+    };
+  }
+  return parsed;
 }
 
 /** Adds a question to the course controlled by the submitted admin access. */
@@ -73,7 +109,7 @@ export async function addQuestionAction(
   try {
     const course = await authorize(formData);
     if (!course) return { error: FORBIDDEN_ERROR };
-    const parsed = parseQuestionForm(formData);
+    const parsed = await parseQuestionFormFor(course.id, formData);
     if (!parsed.ok) return parsed.state;
     await addQuestion(course.id, parsed.data);
     refresh();
@@ -92,7 +128,7 @@ export async function updateQuestionAction(
   try {
     const course = await authorize(formData);
     if (!course) return { error: FORBIDDEN_ERROR };
-    const parsed = parseQuestionForm(formData);
+    const parsed = await parseQuestionFormFor(course.id, formData);
     if (!parsed.ok) return parsed.state;
     const found = await updateQuestion(course.id, text(formData, "questionId"), parsed.data);
     if (!found) return { error: MISSING_QUESTION_ERROR };
@@ -141,5 +177,119 @@ export async function setStatusAction(
   } catch (error) {
     console.error("setStatusAction failed", error);
     return { error: GENERIC_ERROR };
+  }
+}
+
+function readLessonForm(formData: FormData): LessonFormValues {
+  return {
+    title: text(formData, "title"),
+    summary: text(formData, "summary"),
+    keyPoints: text(formData, "keyPoints"),
+    example: text(formData, "example"),
+    pitfall: text(formData, "pitfall"),
+  };
+}
+
+type ParsedLesson =
+  | { ok: true; data: ReturnType<typeof lessonInputSchema.parse> }
+  | { ok: false; state: ActionState<LessonFormValues> };
+
+function parseLessonForm(formData: FormData): ParsedLesson {
+  const values = readLessonForm(formData);
+  const parsed = lessonInputSchema.safeParse({
+    ...values,
+    keyPoints: splitKeyPoints(values.keyPoints),
+  });
+  if (!parsed.success) {
+    return { ok: false, state: { error: parsed.error.issues[0].message, values } };
+  }
+  return { ok: true, data: parsed.data };
+}
+
+/** The `lessonId` field when it is a uuid, else `null` (treated as a missing lesson). */
+function lessonIdField(formData: FormData): string | null {
+  const parsed = lessonIdSchema.safeParse(text(formData, "lessonId"));
+  return parsed.success ? parsed.data : null;
+}
+
+/** Adds a hand-written lesson at the end of the course. */
+export async function addLessonAction(
+  _previous: ActionState<LessonFormValues>,
+  formData: FormData,
+): Promise<ActionState<LessonFormValues>> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    const parsed = parseLessonForm(formData);
+    if (!parsed.ok) return parsed.state;
+    await addLesson(course.id, parsed.data);
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("addLessonAction failed", error);
+    return { error: GENERIC_ERROR, values: readLessonForm(formData) };
+  }
+}
+
+/** Updates the lesson named by the `lessonId` field. */
+export async function updateLessonAction(
+  _previous: ActionState<LessonFormValues>,
+  formData: FormData,
+): Promise<ActionState<LessonFormValues>> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    const parsed = parseLessonForm(formData);
+    if (!parsed.ok) return parsed.state;
+    const lessonId = lessonIdField(formData);
+    if (!lessonId || !(await updateLesson(course.id, lessonId, parsed.data))) {
+      return { error: MISSING_LESSON_ERROR };
+    }
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("updateLessonAction failed", error);
+    return { error: GENERIC_ERROR, values: readLessonForm(formData) };
+  }
+}
+
+/** Deletes the lesson named by the `lessonId` field; its questions stay, without a lesson. */
+export async function deleteLessonAction(
+  _previous: ActionState<LessonFormValues>,
+  formData: FormData,
+): Promise<ActionState<LessonFormValues>> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    const lessonId = lessonIdField(formData);
+    if (!lessonId || !(await deleteLesson(course.id, lessonId))) {
+      return { error: MISSING_LESSON_ERROR };
+    }
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("deleteLessonAction failed", error);
+    return { error: GENERIC_ERROR };
+  }
+}
+
+/** Replaces the course overview with the `overview` field (empty clears it). */
+export async function updateOverviewAction(
+  _previous: ActionState<string>,
+  formData: FormData,
+): Promise<ActionState<string>> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    const parsed = overviewSchema.safeParse(text(formData, "overview"));
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0].message, values: text(formData, "overview") };
+    }
+    await updateCourseOverview(course.id, parsed.data);
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("updateOverviewAction failed", error);
+    return { error: GENERIC_ERROR, values: text(formData, "overview") };
   }
 }

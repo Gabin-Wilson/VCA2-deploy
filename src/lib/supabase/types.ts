@@ -70,6 +70,7 @@ export type Database = {
           description: string;
           allow_remix: boolean;
           forked_from: string | null;
+          overview: string;
         };
         Insert: {
           id?: string;
@@ -86,6 +87,7 @@ export type Database = {
           description?: string;
           allow_remix?: boolean;
           forked_from?: string | null;
+          overview?: string;
         };
         Update: {
           id?: string;
@@ -102,6 +104,43 @@ export type Database = {
           description?: string;
           allow_remix?: boolean;
           forked_from?: string | null;
+          overview?: string;
+        };
+        Relationships: [];
+      };
+      lessons: {
+        Row: {
+          id: string;
+          course_id: string;
+          title: string;
+          summary: string;
+          key_points: string[];
+          example: string;
+          pitfall: string;
+          position: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          course_id: string;
+          title: string;
+          summary?: string;
+          key_points?: string[];
+          example?: string;
+          pitfall?: string;
+          position?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          course_id?: string;
+          title?: string;
+          summary?: string;
+          key_points?: string[];
+          example?: string;
+          pitfall?: string;
+          position?: number;
+          created_at?: string;
         };
         Relationships: [];
       };
@@ -145,6 +184,8 @@ export type Database = {
           explanation: string;
           difficulty: number;
           created_at: string;
+          lesson_id: string | null;
+          choice_explanations: string[];
         };
         Insert: {
           id?: string;
@@ -155,6 +196,8 @@ export type Database = {
           explanation?: string;
           difficulty: number;
           created_at?: string;
+          lesson_id?: string | null;
+          choice_explanations?: string[];
         };
         Update: {
           id?: string;
@@ -165,6 +208,8 @@ export type Database = {
           explanation?: string;
           difficulty?: number;
           created_at?: string;
+          lesson_id?: string | null;
+          choice_explanations?: string[];
         };
         Relationships: [];
       };
@@ -330,6 +375,10 @@ export type Database = {
           created_at: string;
         }[];
       };
+      list_player_mistakes: {
+        Args: { p_player_id: string };
+        Returns: string[];
+      };
       fork_course: {
         Args: {
           p_source_id: string;
@@ -353,6 +402,8 @@ export type AccountRow = PublicTables["accounts"]["Row"];
 export type SessionRow = PublicTables["sessions"]["Row"];
 /** A row of `courses`. */
 export type CourseRow = PublicTables["courses"]["Row"];
+/** A row of `lessons`. */
+export type LessonRow = PublicTables["lessons"]["Row"];
 /** A row of `documents`. */
 export type DocumentRow = PublicTables["documents"]["Row"];
 /** A row of `questions`. */

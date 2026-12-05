@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { SHARE_CODE_LENGTH } from "@/lib/config/access";
-import { GAME_IDS } from "@/lib/config/game";
+import { GAME_IDS, REVIEW_GAME_ID } from "@/lib/config/game";
 import {
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
@@ -64,7 +64,7 @@ export const joinRequestSchema = z.object({
 export const startRunRequestSchema = z.object({
   playerId: uuidField,
   playerToken: playerTokenField,
-  gameId: z.enum(GAME_IDS, { error: "Jeu inconnu" }),
+  gameId: z.enum([...GAME_IDS, REVIEW_GAME_ID], { error: "Jeu inconnu" }),
 });
 
 /** Body of `POST /api/play/answer`: the shared submission fields plus identity and run. */

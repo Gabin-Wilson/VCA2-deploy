@@ -9,6 +9,7 @@ import { AdminAccessFields } from "@/components/teacher/admin-access-fields";
 import type { ActionState, QuestionFormValues } from "@/lib/courses/action-state";
 import type { AdminAccess } from "@/lib/courses/admin-access";
 import type { Question } from "@/lib/game/types";
+import type { LessonSummary } from "@/lib/lessons/types";
 
 import { deleteQuestionAction, updateQuestionAction } from "./actions";
 import { QuestionFields } from "./question-fields";
@@ -22,6 +23,8 @@ function toFormValues(question: Question): QuestionFormValues {
     correctIndex: String(question.correctIndex),
     explanation: question.explanation,
     difficulty: String(question.difficulty),
+    lessonId: question.lessonId ?? "",
+    choiceExplanations: question.choiceExplanations,
   };
 }
 
@@ -29,13 +32,16 @@ function toFormValues(question: Question): QuestionFormValues {
 export interface QuestionCardProps {
   access: AdminAccess;
   question: Question;
+  /** Lessons of the course, to name the question's notion and change it. */
+  lessons: readonly LessonSummary[];
 }
 
 /**
  * One question of the course: read view with the correct answer marked, an
  * inline edit form, and a two-step delete (the first click asks to confirm).
  */
-export function QuestionCard({ access, question }: QuestionCardProps) {
+export function QuestionCard({ access, question, lessons }: QuestionCardProps) {
+  const lesson = lessons.find((item) => item.id === question.lessonId);
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -58,6 +64,7 @@ export function QuestionCard({ access, question }: QuestionCardProps) {
           <QuestionFields
             idPrefix={`edit-${question.id}`}
             defaults={updateState.values ?? toFormValues(question)}
+            lessons={lessons}
           />
           {updateState.error ? (
             <p role="alert" className="text-danger">
@@ -91,12 +98,21 @@ export function QuestionCard({ access, question }: QuestionCardProps) {
           >
             {String.fromCharCode(65 + index)}. {choice}
             {index === question.correctIndex ? " (bonne réponse)" : null}
+            {question.choiceExplanations[index] ? (
+              <span className="block pl-5 text-sm font-normal text-muted-foreground">
+                {question.choiceExplanations[index]}
+              </span>
+            ) : null}
           </li>
         ))}
       </ul>
       {question.explanation ? (
         <p className="text-sm text-muted-foreground">{question.explanation}</p>
       ) : null}
+      <p className="text-sm">
+        <span className="font-medium">Notion : </span>
+        {lesson ? lesson.title : <span className="text-muted-foreground">aucune</span>}
+      </p>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => setEditing(true)}>

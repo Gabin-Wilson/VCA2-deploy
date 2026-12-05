@@ -12,12 +12,15 @@ import type { AdminAccess } from "@/lib/courses/admin-access";
 import { rowToQuestion } from "@/lib/courses/mappers";
 import { listQuestions } from "@/lib/courses/teacher";
 import { listDocumentsForPanel } from "@/lib/generation/service";
+import { listLessons } from "@/lib/lessons/service";
+import type { LessonSummary } from "@/lib/lessons/types";
 import type { Question } from "@/lib/game/types";
 import type { CourseRow } from "@/lib/supabase/types";
 
 import { AddQuestionForm } from "./add-question-form";
 import { CopyField } from "./copy-field";
 import { DocumentsSection } from "./documents-section";
+import { LessonsSection } from "./lessons-section";
 import { PublishControl } from "./publish-control";
 import { QuestionCard } from "./question-card";
 
@@ -35,12 +38,23 @@ export interface CourseAdminProps {
 
 /**
  * Teacher space of one course: documents and AI generation, publication and
- * sharing, question review. Shared by the admin link page (`/admin/[token]`)
+ * sharing, lesson and question review. Shared by the admin link page (`/admin/[token]`)
  * and the owner page (`/prof/cours/[courseId]`), which authorize the course
  * before rendering it.
  */
 export async function CourseAdmin({ course, access, notice, librarySlot }: CourseAdminProps) {
-  const questions = (await listQuestions(course.id)).map(rowToQuestion);
+  const [questionRows, lessons] = await Promise.all([
+    listQuestions(course.id),
+    listLessons(course.id),
+  ]);
+  const questions = questionRows.map(rowToQuestion);
+  const lessonSummaries: LessonSummary[] = lessons.map(({ id, title }) => ({ id, title }));
+  const questionCounts: Record<string, number> = {};
+  for (const question of questions) {
+    if (question.lessonId) {
+      questionCounts[question.lessonId] = (questionCounts[question.lessonId] ?? 0) + 1;
+    }
+  }
   const appUrl = getPublicConfig().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
   const published = course.status === "published";
 
@@ -78,6 +92,13 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
 
       {librarySlot}
 
+      <LessonsSection
+        access={access}
+        overview={course.overview}
+        lessons={lessons}
+        questionCounts={questionCounts}
+      />
+
       <section aria-labelledby="questions-title" className="flex flex-col gap-6">
         <h2 id="questions-title" className="text-xl font-semibold">
           Questions ({questions.length})
@@ -88,7 +109,7 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
             la main.
           </p>
         ) : (
-          <QuestionsByDifficulty access={access} questions={questions} />
+          <QuestionsByDifficulty access={access} questions={questions} lessons={lessonSummaries} />
         )}
       </section>
 
@@ -97,7 +118,7 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
           Ajouter une question
         </h2>
         <Card>
-          <AddQuestionForm access={access} />
+          <AddQuestionForm access={access} lessons={lessonSummaries} />
         </Card>
       </section>
     </>
@@ -107,9 +128,11 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
 function QuestionsByDifficulty({
   access,
   questions,
+  lessons,
 }: {
   access: AdminAccess;
   questions: Question[];
+  lessons: LessonSummary[];
 }) {
   return (
     <>
@@ -122,7 +145,12 @@ function QuestionsByDifficulty({
               {DIFFICULTY_LABELS[level]} ({group.length})
             </h3>
             {group.map((question) => (
-              <QuestionCard key={question.id} access={access} question={question} />
+              <QuestionCard
+                key={question.id}
+                access={access}
+                question={question}
+                lessons={lessons}
+              />
             ))}
           </div>
         );

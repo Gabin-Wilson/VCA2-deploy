@@ -64,6 +64,10 @@ export interface GenerationResult {
   rejected: number;
   /** Sources whose text was truncated before reaching the model. */
   truncated: string[];
+  /** New lessons ("notions") stored. */
+  lessonsInserted: number;
+  /** Whether the course overview was written by this generation. */
+  overviewSaved: boolean;
 }
 
 /** Error body returned by every admin route. */

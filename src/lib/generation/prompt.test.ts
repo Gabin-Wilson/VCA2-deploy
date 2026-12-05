@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSystemPrompt, buildUserInstructions, distributeDifficulties } from "./prompt";
+import {
+  buildSystemPrompt,
+  buildUserInstructions,
+  distributeDifficulties,
+  existingLessonKey,
+} from "./prompt";
 
 describe("distributeDifficulties", () => {
   it("splits evenly when possible", () => {
@@ -23,9 +28,29 @@ describe("buildSystemPrompt", () => {
 });
 
 describe("buildUserInstructions", () => {
+  const fresh = { existingLessons: [], needsOverview: true, maxNewLessons: 8 };
+
   it("states the count and the difficulty mix", () => {
-    const text = buildUserInstructions(10);
+    const text = buildUserInstructions(10, fresh);
     expect(text).toContain("Rédige 10 questions");
     expect(text).toContain("4 de difficulté 1, 3 de difficulté 2, 3 de difficulté 3");
+  });
+
+  it("asks for new lessons and the overview on a fresh course", () => {
+    const text = buildUserInstructions(10, fresh);
+    expect(text).toContain("au plus 8 nouvelles notions");
+    expect(text).toContain("Rédige la synthèse");
+    expect(text).not.toContain("<notions_existantes>");
+  });
+
+  it("lists existing lessons on one line each and keeps the overview", () => {
+    const text = buildUserInstructions(10, {
+      existingLessons: [{ key: existingLessonKey(0), title: "Les\nplanètes" }],
+      needsOverview: false,
+      maxNewLessons: 0,
+    });
+    expect(text).toContain("<notions_existantes>\nE1 : Les planètes\n</notions_existantes>");
+    expect(text).toContain("laisse lessons vide");
+    expect(text).toContain("laisse overview vide");
   });
 });

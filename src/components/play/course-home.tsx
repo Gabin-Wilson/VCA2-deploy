@@ -19,13 +19,16 @@ export interface CourseHomeProps {
   shareCode: string;
   courseId: string;
   title: string;
+  /** Lessons of the course; the course menu link shows only when there is one. */
+  lessonCount: number;
 }
 
 /**
  * Student home of a course: nickname form when nobody joined on this device,
- * otherwise the list of mini-games and the link to the leaderboard.
+ * otherwise the list of mini-games, the mistakes review and the leaderboard.
+ * The course menu (lessons) is open before joining too.
  */
-export function CourseHome({ shareCode, courseId, title }: CourseHomeProps) {
+export function CourseHome({ shareCode, courseId, title, lessonCount }: CourseHomeProps) {
   const { player, save, clear } = usePlayer(shareCode);
 
   return (
@@ -35,6 +38,15 @@ export function CourseHome({ shareCode, courseId, title }: CourseHomeProps) {
         <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       </header>
 
+      {lessonCount > 0 ? (
+        <Link
+          href={`/c/${shareCode}/cours`}
+          className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
+        >
+          📖 Le cours ({lessonCount} notion{lessonCount > 1 ? "s" : ""})
+        </Link>
+      ) : null}
+
       {player === undefined ? (
         <p className="text-muted-foreground">Chargement…</p>
       ) : player === null ? (
@@ -43,6 +55,12 @@ export function CourseHome({ shareCode, courseId, title }: CourseHomeProps) {
         <>
           <h2 className="text-xl font-semibold">Salut {player.nickname} !</h2>
           <GameList shareCode={shareCode} />
+          <Link
+            href={`/c/${shareCode}/reviser`}
+            className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}
+          >
+            Réviser mes erreurs
+          </Link>
           <Link
             href={`/c/${shareCode}/classement`}
             className={buttonClasses({ variant: "secondary", size: "lg", fullWidth: true })}

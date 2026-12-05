@@ -91,6 +91,8 @@ export async function addQuestion(courseId: string, input: QuestionInput): Promi
     correct_index: input.correctIndex,
     explanation: input.explanation,
     difficulty: input.difficulty,
+    lesson_id: input.lessonId,
+    choice_explanations: input.choiceExplanations,
   });
   if (error) throw new Error(`Question creation failed: ${error.message}`);
 }
@@ -115,6 +117,8 @@ export async function updateQuestion(
       correct_index: input.correctIndex,
       explanation: input.explanation,
       difficulty: input.difficulty,
+      lesson_id: input.lessonId,
+      choice_explanations: input.choiceExplanations,
     })
     .eq("id", questionId)
     .eq("course_id", courseId)

@@ -7,6 +7,7 @@ import {
   MAX_PROMPT_LENGTH,
 } from "@/lib/config/courses";
 import { CHOICES_PER_QUESTION, DIFFICULTY_LEVELS } from "@/lib/config/generation";
+import { MAX_CHOICE_EXPLANATION_LENGTH } from "@/lib/config/lessons";
 
 /** Validates a course title typed by the teacher. Messages are shown as is. */
 export const courseTitleSchema = z
@@ -51,6 +52,25 @@ export const questionInputSchema = z.object({
       `L'explication ne doit pas dépasser ${MAX_EXPLANATION_LENGTH} caractères.`,
     ),
   difficulty: z.literal([...DIFFICULTY_LEVELS], "La difficulté est invalide."),
+  /** Lesson of the question; the caller checks it belongs to the course. */
+  lessonId: z.uuid("La notion est invalide.").nullable().default(null),
+  /** One explanation per choice, or none: all blank means none. */
+  choiceExplanations: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(
+          MAX_CHOICE_EXPLANATION_LENGTH,
+          `Une explication de choix ne doit pas dépasser ${MAX_CHOICE_EXPLANATION_LENGTH} caractères.`,
+        ),
+    )
+    .refine(
+      (list) => list.length === 0 || list.length === CHOICES_PER_QUESTION,
+      "Les explications des choix sont invalides.",
+    )
+    .transform((list) => (list.every((text) => text === "") ? [] : list))
+    .default([]),
 });
 
 /** A validated question, ready to store. */

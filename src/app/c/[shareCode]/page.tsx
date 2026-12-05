@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { CourseHome } from "@/components/play/course-home";
+import { listLessons } from "@/lib/lessons/service";
 import { getPublishedCourseByShareCode } from "@/lib/play/service";
 
 /**
@@ -23,5 +24,14 @@ async function CourseContent({ params }: Pick<PageProps<"/c/[shareCode]">, "para
   const course = await getPublishedCourseByShareCode(shareCode);
   if (!course) notFound();
 
-  return <CourseHome shareCode={course.share_code} courseId={course.id} title={course.title} />;
+  const lessons = await listLessons(course.id);
+
+  return (
+    <CourseHome
+      shareCode={course.share_code}
+      courseId={course.id}
+      title={course.title}
+      lessonCount={lessons.length}
+    />
+  );
 }

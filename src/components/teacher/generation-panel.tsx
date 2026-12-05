@@ -157,6 +157,12 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
           ? `${added} Le cours est publié : elles sont déjà visibles par les élèves, relis-les vite.`
           : added,
       ];
+      if (result.lessonsInserted > 0) {
+        parts.push(
+          `${result.lessonsInserted} fiche${result.lessonsInserted > 1 ? "s" : ""} de cours ajoutée${result.lessonsInserted > 1 ? "s" : ""}.`,
+        );
+      }
+      if (result.overviewSaved) parts.push("Synthèse du cours rédigée.");
       if (result.rejected > 0) parts.push(`${result.rejected} écartée(s) car invalides.`);
       if (result.truncated.length > 0) {
         parts.push(`Texte tronqué pour : ${result.truncated.join(", ")}.`);

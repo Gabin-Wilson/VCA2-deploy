@@ -1,8 +1,15 @@
 import "server-only";
 
-import { type GameId, SURVIVAL_LIVES } from "@/lib/config/game";
+import {
+  QUESTIONS_PER_RUN,
+  REVIEW_GAME_ID,
+  type RunGameId,
+  SURVIVAL_LIVES,
+} from "@/lib/config/game";
 import { rowToQuestion } from "@/lib/courses/mappers";
-import { questionsForGame, toPublicQuestion } from "@/lib/game/progression";
+import { orderByDifficulty, questionsForGame, toPublicQuestion } from "@/lib/game/progression";
+import { getLesson } from "@/lib/lessons/service";
+import type { Lesson } from "@/lib/lessons/types";
 import { generateSecretToken, hashToken, normalizeShareCode } from "@/lib/security/tokens";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CourseRow } from "@/lib/supabase/types";
@@ -24,6 +31,7 @@ const DB_RUN_OVER = "run_over";
 const NICKNAME_TAKEN = "Ce pseudo est déjà pris dans ce cours";
 const BAD_PLAYER = "Joueur non reconnu, rejoins le cours à nouveau";
 const NO_QUESTIONS = "Ce cours ne contient pas encore de questions";
+const NO_MISTAKES = "Aucune erreur à revoir pour l'instant. Joue une partie, puis reviens ici !";
 const RUN_NOT_FOUND = "Partie introuvable";
 const QUESTION_NOT_FOUND = "Question introuvable";
 const ALREADY_ANSWERED = "Question déjà répondue";
@@ -101,14 +109,30 @@ export async function authenticatePlayer(
 }
 
 /**
- * Starts a run: picks the questions of the course for the game, records the
- * run and returns the questions without their answers.
+ * Ids of the questions the player last answered wrong (`list_player_mistakes`).
  *
- * @throws {PlayError} 404 when the course is no longer published, 409 when it has no question.
+ * @throws If the query fails.
+ */
+async function listMistakeIds(playerId: string): Promise<Set<string>> {
+  const { data, error } = await getSupabaseAdmin().rpc("list_player_mistakes", {
+    p_player_id: playerId,
+  });
+  if (error) throw new Error(`Mistakes lookup failed: ${error.message}`);
+  return new Set(data);
+}
+
+/**
+ * Starts a run: picks the questions of the course for the game, records the
+ * run and returns the questions without their answers. A review run
+ * (`REVIEW_GAME_ID`) picks the questions the player last answered wrong,
+ * easiest first, at most `QUESTIONS_PER_RUN`.
+ *
+ * @throws {PlayError} 404 when the course is no longer published, 409 when it
+ *   has no question, or a review run has no mistake to replay.
  */
 export async function startRun(
   player: AuthenticatedPlayer,
-  gameId: GameId,
+  gameId: RunGameId,
 ): Promise<StartRunResponse> {
   const db = getSupabaseAdmin();
 
@@ -127,8 +151,17 @@ export async function startRun(
     .eq("course_id", player.courseId);
   if (questionsError) throw new Error(`Questions lookup failed: ${questionsError.message}`);
 
-  const selected = questionsForGame(gameId, rows.map(rowToQuestion));
-  if (selected.length === 0) throw new PlayError(409, NO_QUESTIONS);
+  const questions = rows.map(rowToQuestion);
+  let selected;
+  if (gameId === REVIEW_GAME_ID) {
+    const mistakes = await listMistakeIds(player.id);
+    const toReview = questions.filter((question) => mistakes.has(question.id));
+    selected = orderByDifficulty(toReview).slice(0, QUESTIONS_PER_RUN);
+    if (selected.length === 0) throw new PlayError(409, NO_MISTAKES);
+  } else {
+    selected = questionsForGame(gameId, questions);
+    if (selected.length === 0) throw new PlayError(409, NO_QUESTIONS);
+  }
 
   const { data: run, error: runError } = await db
     .from("runs")
@@ -179,7 +212,10 @@ export async function submitAnswer(
   if (questionError) throw new Error(`Question lookup failed: ${questionError.message}`);
   if (!question) throw new PlayError(404, QUESTION_NOT_FOUND);
 
-  const grade = gradeAnswer(question, input.choiceIndex, input.elapsedMs);
+  const review = run.game_id === REVIEW_GAME_ID;
+  const graded = gradeAnswer(question, input.choiceIndex, input.elapsedMs);
+  // A review replays known questions: it teaches, it does not score.
+  const grade = review ? { ...graded, points: 0 } : graded;
 
   const { data: runPoints, error: recordError } = await db.rpc("record_answer", {
     p_run_id: run.id,
@@ -204,7 +240,23 @@ export async function submitAnswer(
     correct: grade.correct,
     correctIndex: question.correct_index,
     explanation: question.explanation,
+    choiceExplanation: question.choice_explanations[input.choiceIndex] ?? "",
+    lesson: await lessonOf(question.course_id, question.lesson_id),
     points: grade.points,
     runPoints,
   };
+}
+
+/**
+ * The lesson of an answered question. A failed lookup only costs the link to
+ * the lesson, never the verdict, so it is logged and ignored.
+ */
+async function lessonOf(courseId: string, lessonId: string | null): Promise<Lesson | null> {
+  if (!lessonId) return null;
+  try {
+    return await getLesson(courseId, lessonId);
+  } catch (error) {
+    console.error("Lesson lookup failed", error);
+    return null;
+  }
 }

@@ -87,3 +87,19 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - un visiteur non connecté joue un cours de la bibliothèque mais ne peut pas le dupliquer.
 - Depends on : 3.
 - Status : in progress (code fait, migration testée sur un Postgres local ; reste à appliquer la migration sur le projet Supabase et à tester le parcours de bout en bout)
+
+### 8. Fiches de cours et révision
+
+- Goal : l'IA rédige, avec les questions, des fiches par notion et une synthèse du cours, que l'élève consulte après une erreur ou depuis un menu « Le cours », et l'élève rejoue ses erreurs (ADR 0010).
+- Done when :
+  - une génération enregistre des notions, rattache chaque question à une notion et rédige la synthèse d'un nouveau cours ;
+  - une deuxième génération réutilise les notions existantes au lieu de les recréer ;
+  - après une mauvaise réponse, l'élève lit l'explication de son choix et ouvre la fiche sans quitter la partie ;
+  - l'écran de fin liste les notions à revoir ;
+  - le menu « Le cours » affiche la synthèse et les fiches d'un cours publié, même sans pseudo ;
+  - « Réviser mes erreurs » rejoue les questions ratées, sans points ni place au classement ;
+  - le professeur modifie, ajoute et supprime les fiches et la synthèse, et choisit la notion de chaque question ;
+  - la duplication d'un cours copie ses notions et sa synthèse.
+- Depends on : 2, 4.
+- Status : in progress (code fait, migration testée sur un Postgres local ; reste à appliquer la migration et le seed sur le projet Supabase et à tester avec une vraie génération)
+

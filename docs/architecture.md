@@ -21,21 +21,22 @@ flowchart LR
 ## Carte du code
 
 - `src/app/` : pages et routes serveur. Dépend de tout le reste ; rien ne dépend de lui.
-  - Pages : `/` (rejoindre, bibliothèque, espace professeur), `/inscription` et `/connexion` (compte professeur), `/prof` (« Mes cours », rattachement d'un ancien cours, déconnexion), `/prof/nouveau`, `/prof/cours/[courseId]` (cours du compte, avec ses réglages de bibliothèque), `/admin/[token]` (cours sans propriétaire, géré par son lien secret), `/bibliotheque` (recherche, filtres, jouer, dupliquer), `/c/[shareCode]` (pseudo, choix du jeu, classement), `/c/[shareCode]/jouer/[gameId]`, `/c/[shareCode]/classement` (vue projetable).
-  - `/prof/cours/[courseId]` et `/admin/[token]` affichent le même composant, `src/app/admin/[token]/course-admin.tsx` (documents, génération, relecture, publication, liens, QR code), avec une preuve d'accès différente (`AdminAccess`).
+  - Pages : `/` (rejoindre, bibliothèque, espace professeur), `/inscription` et `/connexion` (compte professeur), `/prof` (« Mes cours », rattachement d'un ancien cours, déconnexion), `/prof/nouveau`, `/prof/cours/[courseId]` (cours du compte, avec ses réglages de bibliothèque), `/admin/[token]` (cours sans propriétaire, géré par son lien secret), `/bibliotheque` (recherche, filtres, jouer, dupliquer), `/c/[shareCode]` (pseudo, choix du jeu, menu du cours, révision des erreurs, classement), `/c/[shareCode]/jouer/[gameId]`, `/c/[shareCode]/cours` (synthèse et liste des notions) et `/c/[shareCode]/cours/[lessonId]` (une fiche), `/c/[shareCode]/reviser` (« Réviser mes erreurs »), `/c/[shareCode]/classement` (vue projetable).
+  - `/prof/cours/[courseId]` et `/admin/[token]` affichent le même composant, `src/app/admin/[token]/course-admin.tsx` (documents, génération, publication, liens, QR code, relecture des notions et des questions), avec une preuve d'accès différente (`AdminAccess`).
   - `src/app/api/admin/` : `documents` (POST URL de dépôt signée, PUT enregistrement, DELETE) et `generate`, protégées par l'en-tête `x-admin-token` ou par l'en-tête `x-course-id` et la session du propriétaire. Les actions de `/admin`, `/prof` et `/bibliotheque` (corrections de questions, création, rattachement, réglages de bibliothèque, duplication) revérifient l'accès à chaque appel.
   - `src/app/api/play/` : `join`, `runs`, `answer`.
-- `src/components/` : composants d'interface partagés, `ui/` (briques), `teacher/`, `play/`, `leaderboard/`. Ne dépend ni de la base ni de l'IA.
+- `src/components/` : composants d'interface partagés, `ui/` (briques), `teacher/`, `play/` (dont `answer-feedback.tsx`, affiché par chaque mini-jeu sous le verdict, et `review-game.tsx`, la révision des erreurs), `lessons/` (rendu d'une fiche, panneau de fiche), `leaderboard/`. Ne dépend ni de la base ni de l'IA.
 - `src/games/` : un dossier par mini-jeu (`quiz-chrono`, `survival`, `falling-answers`) et le registre `registry.ts`. Dépend seulement de `src/components/` et du contrat de jeu de `src/lib/game/`.
 - `src/instrumentation.ts` : exécuté au démarrage du serveur, valide la configuration.
 - `src/lib/` : ne dépend jamais de `src/app/` ni de `src/games/`.
-  - `config/` : `env.ts` (schémas des variables), `server.ts` (secrets, serveur uniquement grâce à `server-only`), `public.ts` (variables `NEXT_PUBLIC_`), et un fichier de constantes métier par domaine : `access`, `accounts`, `storage`, `game`, `play`, `courses`, `leaderboard`, `generation`, `library`.
+  - `config/` : `env.ts` (schémas des variables), `server.ts` (secrets, serveur uniquement grâce à `server-only`), `public.ts` (variables `NEXT_PUBLIC_`), et un fichier de constantes métier par domaine : `access`, `accounts`, `storage`, `game`, `play`, `courses`, `leaderboard`, `generation`, `library`, `lessons`.
   - `supabase/` : client serveur (clé secrète), client navigateur (clé publique, lecture et Realtime), types `Database`.
   - `security/tokens.ts` : jetons aléatoires et leur empreinte ; `security/passwords.ts` : hachage scrypt des mots de passe.
   - `accounts/` : schémas d'inscription et de connexion, service (comptes, sessions), `session.ts` (cookie de session, `getCurrentAccount`, `requireAccount`).
   - `courses/` : accès d'administration (`admin-access.ts` côté navigateur, `admin.ts` : jeton, propriétaire, rattachement), CRUD professeur, schémas, code d'accès professeur.
   - `library/` : schémas des filtres et des réglages de bibliothèque, service (listage, duplication, réglages).
-  - `generation/` : documents vers entrée du modèle, prompt, schéma Zod de la sortie, appel à l'API Claude (Messages, sortie structurée, en streaming), service (réserve d'une génération, enregistrement).
+  - `generation/` : documents vers entrée du modèle, prompt, schéma Zod de la sortie (questions, notions, synthèse), appel à l'API Claude (Messages, sortie structurée, en streaming), service (réserve d'une génération, enregistrement des notions puis des questions).
+  - `lessons/` : types des notions, schémas des formulaires du professeur, service (lecture, ajout, modification, suppression, synthèse), `review.ts` (notions à revoir après une partie).
   - `play/` : schémas, notation, service (join, runs, answer), client d'API, stockage du joueur dans le navigateur.
   - `leaderboard/rank.ts` : tri et rangs.
   - `game/` : types, contrat de jeu, points, progression de difficulté, questions factices.
@@ -47,12 +48,14 @@ flowchart LR
 - `sessions` : session d'un compte, empreinte du jeton du cookie, date d'expiration.
 - `courses` : titre, code de partage public, empreinte du jeton d'administration secret, état (`draft` ou `published`), `generation_count` (générations IA consommées), `owner_id` (compte propriétaire, vide pour un cours géré par son lien), `visibility` (`private` ou `public`), `subject`, `level`, `description`, `allow_remix`, `forked_from` (cours d'origine d'une copie).
 - `documents` : fichier déposé (chemin dans le bucket privé `documents`), rattaché à un cours.
-- `questions` : énoncé, 4 choix, bonne réponse, explication, difficulté, rattachée à un cours. Pas d'état de brouillon par question : l'état du cours seul décide de la visibilité, donc un cours publié montre aussitôt les questions nouvellement générées.
+- `courses.overview` : synthèse du cours entier, rédigée par la première génération puis modifiable par le professeur.
+- `lessons` : notion (fiche de cours) d'un cours : titre, résumé, points clés, exemple, piège fréquent, position.
+- `questions` : énoncé, 4 choix, bonne réponse, explication, explication de chaque choix (`choice_explanations`, vide ou 4 textes), difficulté, notion (`lesson_id`, facultative, toujours du même cours grâce à une clé étrangère composite), rattachée à un cours. Pas d'état de brouillon par question : l'état du cours seul décide de la visibilité, donc un cours publié montre aussitôt les questions nouvellement générées.
 - `players` : pseudo unique dans le cours, empreinte du jeton du joueur.
-- `runs` : une partie d'un joueur à un jeu, avec `question_ids`, la liste des questions tirées au lancement.
+- `runs` : une partie d'un joueur à un jeu, avec `question_ids`, la liste des questions tirées au lancement. `game_id = 'review'` marque une révision des erreurs, hors classement.
 - `answers` : partie, question, juste ou fausse, temps, points.
 - `scores` : meilleure partie (`best_points`) par joueur et par jeu ; le classement global est la somme des meilleurs scores par jeu. Seule table lisible par le navigateur, et seulement pour les cours publiés (`is_course_published`).
-- Fonctions SQL : `record_answer` (enregistrement atomique d'une réponse, voir ADR 0004), `claim_generation_slot` (voir ADR 0005), `list_public_courses` et `fork_course` (bibliothèque, voir ADR 0009).
+- Fonctions SQL : `record_answer` (enregistrement atomique d'une réponse, voir ADR 0004 ; ne touche pas `scores` pour une révision), `claim_generation_slot` (voir ADR 0005), `list_public_courses` et `fork_course` (bibliothèque, voir ADR 0009 ; la copie reprend notions et synthèse), `list_player_mistakes` (questions dont la dernière réponse du joueur est fausse, voir ADR 0010).
 
 ## Flux de données
 
@@ -60,9 +63,9 @@ flowchart LR
 
 1. Le professeur, connecté (le code professeur est demandé à l'inscription si `TEACHER_ACCESS_CODE` est défini), crée un cours ; le serveur l'ouvre sur `/prof/cours/<id>`.
 2. Pour chaque document, le navigateur demande une URL signée à `/api/admin/documents` (POST), dépose le fichier directement dans Supabase Storage, sans passer par une fonction Vercel (limite de taille de requête), puis l'enregistre (PUT).
-3. `/api/admin/generate` vérifie le jeton, réserve une génération (`claim_generation_slot`, refus au-delà du plafond), lit les documents, prépare l'entrée du modèle (PDF et images transmis tels quels, PowerPoint et Word convertis en texte) et appelle l'API Claude avec une sortie structurée.
-4. La sortie est validée par un schéma ; les questions valides sont enregistrées. Si le cours est déjà publié, les élèves les voient aussitôt.
-5. Le professeur relit, corrige, supprime, puis publie.
+3. `/api/admin/generate` vérifie le jeton, réserve une génération (`claim_generation_slot`, refus au-delà du plafond), lit les documents, prépare l'entrée du modèle (PDF et images transmis tels quels, PowerPoint et Word convertis en texte), y ajoute la liste des notions existantes, et appelle l'API Claude avec une sortie structurée : questions, nouvelles notions et synthèse (ADR 0010).
+4. La sortie est validée par un schéma ; les nouvelles notions valides sont enregistrées, puis les questions valides avec l'identifiant de leur notion, puis la synthèse si le cours n'en avait pas. Si le cours est déjà publié, les élèves les voient aussitôt.
+5. Le professeur relit, corrige, supprime les notions et les questions, puis publie.
 
 ### Comptes et sessions
 
@@ -81,14 +84,18 @@ flowchart LR
 
 1. L'élève ouvre le lien du cours et saisit un pseudo ; `/api/play/join` crée le joueur et renvoie son jeton, gardé dans le navigateur.
 2. Le mini-jeu demande une partie à `/api/play/runs` : le serveur tire les questions, les ordonne par difficulté, enregistre leur liste dans `runs.question_ids` et les renvoie sans la bonne réponse.
-3. Chaque réponse part vers `/api/play/answer` : le serveur la note et appelle `record_answer`, qui l'enregistre, cumule les points de la partie et met à jour la meilleure partie dans `scores`. Le serveur renvoie le résultat à l'élève, qui apprend la bonne réponse seulement à ce moment.
+3. Chaque réponse part vers `/api/play/answer` : le serveur la note et appelle `record_answer`, qui l'enregistre, cumule les points de la partie et met à jour la meilleure partie dans `scores`. Le serveur renvoie le résultat à l'élève, qui apprend seulement à ce moment la bonne réponse, l'explication du choix fait et la fiche de la notion, qu'il ouvre sans quitter le jeu.
 4. Supabase Realtime diffuse le changement de score ; les classements ouverts se mettent à jour sans rechargement.
+5. En fin de partie, l'élève voit les notions à revoir. « Réviser mes erreurs » lance une partie `review` (`/api/play/runs` avec `gameId: "review"`) : le serveur tire les questions de `list_player_mistakes`, les points valent 0 et `record_answer` ne touche pas `scores`.
+6. Le menu « Le cours » lit la synthèse et les notions côté serveur, pour un cours publié seulement.
 
 ## Invariants
 
 - La clé de l'API Claude et la clé secrète Supabase ne sont lues que côté serveur ; aucun fichier chargé par le navigateur ne les importe.
 - Le navigateur n'écrit jamais directement en base : toute écriture passe par une route serveur.
-- La bonne réponse d'une question n'est envoyée au navigateur qu'après la réponse de l'élève.
+- La bonne réponse d'une question n'est envoyée au navigateur qu'après la réponse de l'élève, comme l'explication de chaque choix et le lien entre la question et sa notion. Les fiches de notion, elles, ne contiennent pas de réponse et sont lisibles par tous pour un cours publié.
+- Une question ne peut pointer que vers une notion de son propre cours (clé étrangère composite).
+- Une révision des erreurs ne rapporte aucun point et n'apparaît pas au classement.
 - Les points sont calculés côté serveur uniquement.
 - Un mini-jeu ne dépend que du contrat de jeu : ajouter un jeu, c'est ajouter un dossier dans `src/games/` et une entrée au registre.
 - Toute sortie du modèle est validée par un schéma avant d'être enregistrée.

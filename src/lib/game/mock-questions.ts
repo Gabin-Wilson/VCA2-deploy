@@ -9,6 +9,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 1,
     explanation: "Paris est la capitale de la France depuis des siècles.",
     difficulty: 1,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-2",
@@ -17,6 +19,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 2,
     explanation: "Une semaine compte sept jours.",
     difficulty: 1,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-3",
@@ -25,6 +29,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 0,
     explanation: "Le bleu et le jaune donnent du vert.",
     difficulty: 1,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-4",
@@ -33,6 +39,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 0,
     explanation: "On surnomme le lion le roi des animaux.",
     difficulty: 1,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-5",
@@ -41,6 +49,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 1,
     explanation: "Léonard de Vinci l'a peinte au début du XVIe siècle.",
     difficulty: 2,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-6",
@@ -49,6 +59,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 3,
     explanation: "Le Pacifique couvre plus de 30 % de la surface du globe.",
     difficulty: 2,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-7",
@@ -57,6 +69,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 1,
     explanation: "Elle a eu lieu le 14 juillet 1789.",
     difficulty: 2,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-8",
@@ -65,6 +79,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 2,
     explanation: "Elles absorbent le dioxyde de carbone et rejettent de l'oxygène.",
     difficulty: 2,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-9",
@@ -73,6 +89,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 1,
     explanation: "Au vient du latin aurum.",
     difficulty: 3,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-10",
@@ -86,6 +104,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 1,
     explanation: "Les traités de Westphalie ont conclu la guerre de Trente Ans.",
     difficulty: 3,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-11",
@@ -94,6 +114,8 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 0,
     explanation: "Elle vaut environ 299 792 km/s.",
     difficulty: 3,
+    lessonId: null,
+    choiceExplanations: [],
   },
   {
     id: "mock-12",
@@ -102,5 +124,7 @@ export const MOCK_QUESTIONS: Question[] = [
     correctIndex: 2,
     explanation: "Victor Hugo a publié Les Misérables en 1862.",
     difficulty: 3,
+    lessonId: null,
+    choiceExplanations: [],
   },
 ];

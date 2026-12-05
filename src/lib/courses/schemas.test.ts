@@ -47,6 +47,34 @@ describe("questionInputSchema", () => {
     expect(questionInputSchema.safeParse({ ...valid, difficulty: 4 }).success).toBe(false);
   });
 
+  it("defaults to no lesson and no choice explanations", () => {
+    const parsed = questionInputSchema.parse(valid);
+    expect(parsed.lessonId).toBeNull();
+    expect(parsed.choiceExplanations).toEqual([]);
+  });
+
+  it("keeps a lesson id and four choice explanations, and drops all-blank ones", () => {
+    const lessonId = "00000000-0000-4000-8000-000000000001";
+    const parsed = questionInputSchema.parse({
+      ...valid,
+      lessonId,
+      choiceExplanations: [" Oui. ", "Non.", "", "Non."],
+    });
+    expect(parsed.lessonId).toBe(lessonId);
+    expect(parsed.choiceExplanations).toEqual(["Oui.", "Non.", "", "Non."]);
+    expect(
+      questionInputSchema.parse({ ...valid, choiceExplanations: [" ", "", "", ""] })
+        .choiceExplanations,
+    ).toEqual([]);
+  });
+
+  it("rejects a malformed lesson id or a wrong number of choice explanations", () => {
+    expect(questionInputSchema.safeParse({ ...valid, lessonId: "abc" }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, choiceExplanations: ["a"] }).success).toBe(
+      false,
+    );
+  });
+
   it("rejects an empty or too long prompt", () => {
     expect(questionInputSchema.safeParse({ ...valid, prompt: "   " }).success).toBe(false);
     expect(questionInputSchema.safeParse({ ...valid, prompt: "x".repeat(501) }).success).toBe(

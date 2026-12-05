@@ -19,12 +19,15 @@ import {
 
 import type { ModelInputPart } from "./documents";
 import { GenerationError } from "./errors";
-import { buildSystemPrompt, buildUserInstructions } from "./prompt";
+import { buildSystemPrompt, buildUserInstructions, type CourseContext } from "./prompt";
 import {
   modelOutputEnvelopeSchema,
   modelOutputSchema,
+  readGeneratedOverview,
+  validateGeneratedLessons,
   validateGeneratedQuestions,
-  type ValidatedQuestions,
+  type GeneratedLesson,
+  type GeneratedQuestion,
 } from "./schema";
 
 /** Fields of a Claude API response that generation reads. */
@@ -51,6 +54,20 @@ export interface GenerateQuestionsOptions {
   inputs: readonly ModelInputPart[];
   /** Questions requested. */
   count: number;
+  /** Lessons and overview the course already has. */
+  context: CourseContext;
+}
+
+/** What one generation produced, validated. */
+export interface GenerationOutput {
+  /** Valid questions; `lessonKey` names an existing (`E…`) or a new lesson, or is `null`. */
+  questions: GeneratedQuestion[];
+  /** Questions dropped by validation. */
+  rejected: number;
+  /** Valid new lessons, in the model's order. */
+  lessons: GeneratedLesson[];
+  /** Overview of the course; empty when the model gave none or none was asked. */
+  overview: string;
 }
 
 /** Maps a Claude SDK error to a message the teacher can act on. */
@@ -109,6 +126,7 @@ export function buildGenerationRequest(
   model: string,
   inputs: readonly ModelInputPart[],
   count: number,
+  context: CourseContext,
 ): BetaMessageStreamParams {
   const withFallback = CLAUDE_REFUSAL_FALLBACK_MODELS.includes(model);
   return {
@@ -118,7 +136,7 @@ export function buildGenerationRequest(
     messages: [
       {
         role: "user",
-        content: [...inputs, { type: "text", text: buildUserInstructions(count) }],
+        content: [...inputs, { type: "text", text: buildUserInstructions(count, context) }],
       },
     ],
     output_config: {
@@ -134,10 +152,12 @@ export function buildGenerationRequest(
 }
 
 /**
- * Asks the model for `count` multiple-choice questions with a structured
- * output, then keeps only the valid ones (`validateGeneratedQuestions`).
+ * Asks the model for `count` multiple-choice questions, the lessons they
+ * check and the course overview, with a structured output, then keeps only
+ * the valid items (`validateGeneratedQuestions`, `validateGeneratedLessons`).
+ * Questions whose lesson key matches no lesson keep a `null` key.
  *
- * @returns The valid questions and how many items were dropped.
+ * @returns The valid questions and lessons, the overview, and how many questions were dropped.
  * @throws {GenerationError} When the call fails, the answer is truncated,
  *   refused or unreadable, or no valid question remains. Never throws an
  *   SDK error directly.
@@ -147,12 +167,13 @@ export async function generateQuestions({
   model,
   inputs,
   count,
-}: GenerateQuestionsOptions): Promise<ValidatedQuestions> {
+  context,
+}: GenerateQuestionsOptions): Promise<GenerationOutput> {
   let response: ModelResponse;
   try {
     // Streamed so a long generation does not hit HTTP timeouts.
     response = await client.beta.messages
-      .stream(buildGenerationRequest(model, inputs, count))
+      .stream(buildGenerationRequest(model, inputs, count, context))
       .finalMessage();
   } catch (error) {
     throw toGenerationError(error);
@@ -193,5 +214,26 @@ export async function generateQuestions({
       422,
     );
   }
-  return result;
+
+  const existingKeys = context.existingLessons.map((lesson) => lesson.key);
+  const { lessons } = validateGeneratedLessons(envelope.data.lessons ?? [], {
+    reservedKeys: existingKeys,
+    reservedTitles: context.existingLessons.map((lesson) => lesson.title),
+    maxCount: context.maxNewLessons,
+  });
+  // A question may only point to a lesson that will exist once stored.
+  const knownKeys = new Set([...existingKeys, ...lessons.map((lesson) => lesson.key)]);
+  const questions = result.questions.map((question) =>
+    question.lessonKey !== null && knownKeys.has(question.lessonKey)
+      ? question
+      : { ...question, lessonKey: null },
+  );
+
+  return {
+    questions,
+    rejected: result.rejected,
+    // A new lesson no question uses is kept: it still reads in the course menu.
+    lessons,
+    overview: context.needsOverview ? readGeneratedOverview(envelope.data.overview) : "",
+  };
 }

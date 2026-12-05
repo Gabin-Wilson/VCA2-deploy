@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { AnswerFeedback } from "@/components/play/answer-feedback";
 import { Button } from "@/components/ui/button";
 import { DifficultyBadge } from "@/components/ui/badge";
 import { ANSWER_TIME_LIMIT_MS } from "@/lib/config/game";
@@ -144,9 +145,11 @@ export function QuizChrono({ questions, submitAnswer, onFinish }: GameProps) {
           >
             {revealed.result.correct ? `Bravo ! +${revealed.result.points} pts` : "Raté, +0 pt"}
           </p>
-          {revealed.result.explanation ? (
-            <p className="text-muted-foreground">{revealed.result.explanation}</p>
-          ) : null}
+          <AnswerFeedback
+            result={revealed.result}
+            choice={revealed.choice}
+            choices={question.choices}
+          />
           <Button size="lg" fullWidth onClick={next}>
             {isLast ? "Terminer" : "Question suivante"}
           </Button>

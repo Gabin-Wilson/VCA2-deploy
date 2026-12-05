@@ -9,6 +9,13 @@ import {
   MAX_DOCUMENTS_PER_COURSE,
   MAX_GENERATIONS_PER_COURSE,
 } from "@/lib/config/generation";
+import { MAX_LESSONS_PER_COURSE, MAX_LESSONS_PER_GENERATION } from "@/lib/config/lessons";
+import {
+  getCourseOverview,
+  listLessons,
+  nextLessonPosition,
+  updateCourseOverview,
+} from "@/lib/lessons/service";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { DocumentRow } from "@/lib/supabase/types";
 
@@ -21,7 +28,8 @@ import {
 } from "./document-types";
 import { prepareModelInput, type SourceDocument } from "./documents";
 import { GenerationError } from "./errors";
-import { generateQuestions } from "./generate";
+import { generateQuestions, type GenerationOutput } from "./generate";
+import { existingLessonKey, type CourseContext } from "./prompt";
 
 /**
  * Server-side document and generation workflow for one course: signed
@@ -260,10 +268,86 @@ async function claimGenerationSlot(courseId: string): Promise<void> {
 }
 
 /**
- * Generates questions from the course documents and the pasted text, then
- * adds the valid ones to the course. Existing questions and the course status
- * are left untouched, so a failure never loses anything. Each call uses one
- * of the course's `MAX_GENERATIONS_PER_COURSE` generations.
+ * What the model needs to know about the course: its lessons, keyed `E1`,
+ * `E2`… so questions can reuse them, and whether it still lacks an overview.
+ *
+ * @returns The context and the lesson id behind each key.
+ */
+async function loadCourseContext(
+  courseId: string,
+): Promise<{ context: CourseContext; lessonIds: Map<string, string> }> {
+  const [lessons, overview] = await Promise.all([
+    listLessons(courseId),
+    getCourseOverview(courseId),
+  ]);
+  const lessonIds = new Map<string, string>();
+  const existingLessons = lessons.map((lesson, index) => {
+    const key = existingLessonKey(index);
+    lessonIds.set(key, lesson.id);
+    return { key, title: lesson.title };
+  });
+  return {
+    context: {
+      existingLessons,
+      needsOverview: overview.trim().length === 0,
+      maxNewLessons: Math.max(
+        0,
+        Math.min(MAX_LESSONS_PER_GENERATION, MAX_LESSONS_PER_COURSE - lessons.length),
+      ),
+    },
+    lessonIds,
+  };
+}
+
+/**
+ * Stores the new lessons after the existing ones and adds their ids to
+ * `lessonIds`, under the keys the model gave them.
+ *
+ * @returns Ids of the stored lessons, to remove them if the questions fail.
+ */
+async function storeNewLessons(
+  courseId: string,
+  output: GenerationOutput,
+  lessonIds: Map<string, string>,
+): Promise<string[]> {
+  if (output.lessons.length === 0) return [];
+  const firstPosition = await nextLessonPosition(courseId);
+  const { data, error } = await getSupabaseAdmin()
+    .from("lessons")
+    .insert(
+      output.lessons.map((lesson, index) => ({
+        course_id: courseId,
+        title: lesson.title,
+        summary: lesson.summary,
+        key_points: lesson.keyPoints,
+        example: lesson.example,
+        pitfall: lesson.pitfall,
+        position: firstPosition + index,
+      })),
+    )
+    .select("id, position");
+  if (error) {
+    throw new GenerationError(
+      "Les fiches de cours ont été générées mais n'ont pas pu être enregistrées. Réessayer.",
+      500,
+      error,
+    );
+  }
+  // Rows come back in any order: the position tells which lesson each one is.
+  for (const row of data) {
+    const lesson = output.lessons[row.position - firstPosition];
+    if (lesson) lessonIds.set(lesson.key, row.id);
+  }
+  return data.map((row) => row.id);
+}
+
+/**
+ * Generates questions, the lessons they check and the course overview from
+ * the course documents and the pasted text, then adds them to the course.
+ * Existing questions and lessons and the course status are left untouched,
+ * so a failure never loses anything; a teacher-written overview is never
+ * replaced. Each call uses one of the course's `MAX_GENERATIONS_PER_COURSE`
+ * generations.
  *
  * @param courseId - Course checked by the caller.
  * @param options - Questions requested and optional pasted text.
@@ -280,34 +364,62 @@ export async function runGeneration(
   const rows = await listDocuments(courseId);
   const documents = await Promise.all(rows.map(downloadDocument));
   const input = await prepareModelInput({ documents, pastedText: options.pastedText });
+  const { context, lessonIds } = await loadCourseContext(courseId);
   // After the input checks, so an empty request does not spend a slot, and
   // before the only call that costs money.
   await claimGenerationSlot(courseId);
-  const { questions, rejected } = await generateQuestions({
+  const output = await generateQuestions({
     client,
     model,
     inputs: input.parts,
     count: options.count,
+    context,
   });
+
+  const newLessonIds = await storeNewLessons(courseId, output, lessonIds);
 
   const { error } = await getSupabaseAdmin()
     .from("questions")
     .insert(
-      questions.map((question) => ({
+      output.questions.map((question) => ({
         course_id: courseId,
         prompt: question.prompt,
         choices: question.choices,
         correct_index: question.correctIndex,
         explanation: question.explanation,
+        choice_explanations: question.choiceExplanations,
         difficulty: question.difficulty,
+        lesson_id: question.lessonKey === null ? null : (lessonIds.get(question.lessonKey) ?? null),
       })),
     );
   if (error) {
+    // Lessons without their questions would only confuse the teacher.
+    if (newLessonIds.length > 0) {
+      await getSupabaseAdmin().from("lessons").delete().in("id", newLessonIds);
+    }
     throw new GenerationError(
       "Les questions ont été générées mais n'ont pas pu être enregistrées. Réessayer.",
       500,
       error,
     );
   }
-  return { inserted: questions.length, rejected, truncated: input.truncated };
+
+  let overviewSaved = false;
+  if (output.overview) {
+    try {
+      await updateCourseOverview(courseId, output.overview);
+      overviewSaved = true;
+    } catch (overviewError) {
+      // The questions are stored: a missing overview is not worth failing for.
+      console.error("Overview update failed", overviewError);
+    }
+  }
+
+  return {
+    inserted: output.questions.length,
+    rejected: output.rejected,
+    truncated: input.truncated,
+    lessonsInserted: newLessonIds.length,
+    overviewSaved,
+  };
 }

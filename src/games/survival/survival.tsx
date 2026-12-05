@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { AnswerFeedback } from "@/components/play/answer-feedback";
 import { Button } from "@/components/ui/button";
 import { DifficultyBadge } from "@/components/ui/badge";
 import { ANSWER_TIME_LIMIT_MS, SURVIVAL_LIVES } from "@/lib/config/game";
@@ -169,9 +170,11 @@ export function Survival({ questions, submitAnswer, onFinish }: GameProps) {
               ? `Bravo ! +${revealed.result.points} pts`
               : "Raté, tu perds une vie"}
           </p>
-          {revealed.result.explanation ? (
-            <p className="text-muted-foreground">{revealed.result.explanation}</p>
-          ) : null}
+          <AnswerFeedback
+            result={revealed.result}
+            choice={revealed.choice}
+            choices={question.choices}
+          />
           {outOfQuestions ? <p className="font-semibold">Bravo, tu as tout répondu !</p> : null}
           {lives <= 0 ? (
             <p className="font-semibold text-danger">Plus de vies, fin de partie.</p>
