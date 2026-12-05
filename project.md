@@ -63,7 +63,13 @@ Le professeur gagne du temps (plus de quiz à écrire à la main). L'élève ré
 
 ## Mini-jeux
 
-Les mini-jeux ne sont pas encore définis : l'équipe les choisit. Quel que soit le choix, chaque mini-jeu respecte le même contrat, pour pouvoir en ajouter un sans toucher au reste :
+Trois mini-jeux retenus, à construire dans cet ordre (chacun terminé de bout en bout avant le suivant) :
+
+1. Quiz chrono : une question, 4 boutons, un compte à rebours ; répondre vite rapporte plus de points.
+2. Survie : 3 vies, des questions de plus en plus difficiles ; la partie s'arrête à la dernière vie perdue.
+3. Réponses qui tombent : les 4 choix descendent à l'écran, l'élève touche le bon avant qu'il atteigne le bas. Le plus visuel, et le plus long à faire : c'est lui qu'on abandonne en cas de retard.
+
+Chaque mini-jeu respecte le même contrat, pour pouvoir en ajouter un sans toucher au reste :
 
 - il reçoit les questions du moteur commun, déjà ordonnées par difficulté ;
 - il envoie chaque réponse de l'élève au serveur, qui la valide et calcule les points ;
@@ -91,7 +97,7 @@ Critères : vitesse de mise en route à 3 sur 24 h, temps réel pour les classem
 
 Choix retenu : rang 1, Next.js + Supabase + Vercel (`docs/adr/0001-stack-nextjs-supabase.md`).
 
-Communs à toutes les options : SDK officiel OpenAI, validation de schéma avec Zod, Tailwind CSS pour le style. Un moteur de jeu 2D (Phaser par exemple) ne sera ajouté que si un mini-jeu de type arcade est retenu.
+Communs à toutes les options : SDK officiel OpenAI, validation de schéma avec Zod, Tailwind CSS pour le style. Un moteur de jeu 2D (Phaser par exemple) ne sera ajouté que si un mini-jeu de type arcade l'exige ; « Réponses qui tombent » est prévu en animations CSS, sans moteur.
 
 ## Décisions prises (5 décembre 2026)
 
@@ -100,6 +106,9 @@ Communs à toutes les options : SDK officiel OpenAI, validation de schéma avec 
 - IA : API OpenAI, appelée uniquement côté serveur, avec la clé personnelle de Gabin. ADR 0003.
 - Mode de jeu : libre, chacun à son rythme, classements en direct. Le mode synchrone est un bonus.
 - Documents acceptés : PDF, texte collé, `.txt`, `.md`, PowerPoint, Word, images.
+- Mini-jeux : quiz chrono, survie, réponses qui tombent (section « Mini-jeux »).
+- Répartition : Gabin sur la génération IA et l'espace professeur, Léo sur le moteur et les mini-jeux, Arthur sur le parcours élève, les classements et l'interface (section « Organisation sur 24 h »).
+- Git : une branche par tâche, pull requests courtes fusionnées vite (`CONTRIBUTING.md`).
 
 ## Contraintes techniques
 
@@ -128,24 +137,36 @@ Posées pour avancer ; à corriger si l'équipe n'est pas d'accord.
 - Réseau de la salle pendant la démo : cours de démonstration préchargé, vidéo de secours.
 - Trop de mini-jeux, aucun fini : en terminer un de bout en bout avant d'en commencer un autre.
 
-## Organisation suggérée sur 24 h
+## Organisation sur 24 h
 
-Proposition, à adapter.
+Chacun reste dans sa zone de fichiers ; un changement dans la zone d'un autre se discute d'abord (`CONTRIBUTING.md`). Les questions factices permettent à Léo et Arthur d'avancer sans attendre la génération IA.
 
-- H0 à H2, ensemble : fondations (projet, base de données, déploiement), choix des mini-jeux, contrat commun figé.
-- H2 à H18, en parallèle :
-  - membre A : dépôt de documents, génération IA, espace professeur ;
-  - membre B : moteur de jeu et mini-jeux ;
-  - membre C : entrée élève, classements en direct, interface et déploiement.
-- H10 : premier parcours complet (dépôt, génération, un mini-jeu, classement) sur l'URL publique.
-- H18 à H22 : finitions, tests sur téléphones, cours de démonstration.
+### Zones
+
+| Personne | Axes (`docs/roadmap.md`) | Périmètre | Zone de fichiers |
+| --- | --- | --- | --- |
+| Gabin | 2 et 3 | Dépôt des documents, génération IA, relecture et publication, lien élève et QR code | `src/lib/` (IA, documents), routes serveur des cours, pages professeur |
+| Léo | 4 | Contrat de jeu, moteur commun, progression, calcul des points, route de réponse, les 3 mini-jeux | `src/games/`, `src/lib/` (jeu, points) |
+| Arthur | 1 (base, déploiement) et 5 | Schéma de la base, entrée élève par pseudo, classements en direct, vue projetable, composants et thème, cours de démo | `supabase/migrations/`, `src/components/`, pages élève et classements |
+
+Seul Gabin a besoin de la clé OpenAI. Le schéma de la base appartient à Arthur : toute modification passe par une nouvelle migration, annoncée à l'équipe.
+
+### Déroulé
+
+- H0 à H2, fondations en parallèle :
+  - Gabin : projet Next.js outillé (lint, types, tests), `src/lib/config`, `.env.example` ; pousser le squelette au plus tôt pour que les autres s'y branchent ;
+  - Léo : types partagés (question avec et sans bonne réponse, résultat d'une réponse), contrat de jeu, registre, questions factices ;
+  - Arthur : projet Supabase, migration initiale et règles d'accès, déploiement Vercel relié à `main` ;
+  - ensemble, avant de se séparer : relire et figer les types, le contrat de jeu et la liste des routes serveur avec leurs formats.
+- H2 à H18, chacun sur sa zone.
+- H10 : premier parcours complet (dépôt, génération, quiz chrono, classement) sur l'URL publique ; les questions factices sont remplacées par les vraies.
+- H18 à H22 : finitions, tests sur 3 téléphones, cours de démonstration, limite de dépense OpenAI.
 - H22 à H24 : gel du code, préparation du pitch et de la démo.
 
 Les axes détaillés et leurs critères de fin : `docs/roadmap.md`.
 
 ## Questions ouvertes
 
-- Quels mini-jeux, et combien pour la démo ?
 - Nom du produit ?
 - Critères du jury et livrables imposés (pitch, vidéo, durée de la démo) ?
 - Quel modèle OpenAI (il doit lire les PDF et les images et produire une sortie structurée) ?

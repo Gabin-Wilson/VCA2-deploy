@@ -10,10 +10,10 @@ Voir « Démarrage rapide » dans `README.md`. Outils : Node.js 22 ou plus réce
 
 - `main` est toujours déployable : Vercel la met en ligne à chaque push.
 - Branches courtes : `type/resume-court`, par exemple `feat/leaderboard-live`. Une branche vit quelques heures au plus.
-- Commits : Conventional Commits, `type(scope): résumé à l'impératif`, 72 caractères au plus, en anglais.
+- Commits : `[AUTEUR][TÂCHE] type (summary)`, par exemple `[G.WI][#12] feat (add question generation route)`, 72 caractères au plus. `AUTEUR` : initiale du prénom, un point, deux premières lettres du nom ; `TÂCHE` : numéro d'issue, ou `/` sans issue ; résumé en anglais, à l'impératif ; pas de ligne `Co-Authored-By`. Détail dans `AGENTS.md`.
 - Pull requests petites et ciblées, description remplie depuis le modèle. Un coéquipier jette un œil dès que le code partagé est touché : `src/lib/`, schéma de base, contrat des mini-jeux.
 - Récupérer `main` souvent pour éviter les conflits.
-- Chacun reste dans sa zone (voir « Organisation suggérée » dans `project.md`) ; un changement dans la zone d'un autre se discute d'abord.
+- Chacun reste dans sa zone (voir « Organisation sur 24 h » dans `project.md`) ; un changement dans la zone d'un autre se discute d'abord.
 
 ## Vérifications
 

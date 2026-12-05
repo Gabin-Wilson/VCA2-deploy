@@ -51,7 +51,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - chaque réponse est validée et notée par le serveur ;
   - au moins 2 mini-jeux sont jouables ;
   - ajouter un mini-jeu ne demande qu'un dossier dans `src/games/` et une entrée au registre.
-- Depends on : 1. Utilise des questions factices tant que 2 n'est pas terminé. Les mini-jeux eux-mêmes restent à choisir par l'équipe.
+- Depends on : 1. Utilise des questions factices tant que 2 n'est pas terminé. Mini-jeux retenus, dans l'ordre : quiz chrono, survie, réponses qui tombent (`project.md`).
 - Status : planned
 
 ### 5. Classements live

@@ -31,6 +31,12 @@ Structure cible, détaillée dans `docs/architecture.md`.
 
 - Next.js en TypeScript strict, Tailwind CSS, Supabase, Zod, npm (ADR 0001).
 - Code, identifiants et commits en anglais. Interface et documentation en français.
+- Message de commit : `[AUTEUR][TÂCHE] type (summary)`, 72 caractères au plus. Exemples : `[G.WI][#12] feat (add question generation route)`, `[G.WI][/] chore (update eslint config)`.
+  - `AUTEUR` : première lettre du prénom, un point, puis les deux premières lettres du nom, en majuscules (Gabin Wilson donne `G.WI`). Un agent utilise le code de la personne pour qui il travaille.
+  - `TÂCHE` : numéro de l'issue ou de la tâche (`#12`), ou `/` si le commit n'est lié à aucune.
+  - `type` : `feat`, `fix`, `docs`, `chore`, `refactor`, `test` ou `style`.
+  - `summary` : en anglais, à l'impératif, entre parenthèses, séparé du type par une espace.
+  - Aucune ligne `Co-Authored-By` ni autre mention d'attribution dans le message, même quand un agent écrit le commit.
 - Configuration : `src/lib/config`, alimenté par les variables d'environnement. Aucune valeur en dur ; secrets uniquement dans l'environnement ; toute nouvelle clé va dans `.env.example` et `README.md`. Styles par les jetons de thème Tailwind.
 - Réutiliser les helpers et dépendances existants avant d'écrire du code. Une nouvelle dépendance se décide au plan, pas en cours de route.
 - Fonctions et modules exportés documentés en TSDoc ; les commentaires en ligne expliquent le pourquoi.
