@@ -15,6 +15,6 @@ export const PLAYER_TOKEN_MAX_LENGTH = 256;
 
 /**
  * Prefix of the `localStorage` key under which the browser keeps a player's
- * credentials; the course id is appended (`vca2:player:<courseId>`).
+ * credentials; the share code is appended (`vca2:player:<shareCode>`).
  */
 export const PLAYER_STORAGE_KEY_PREFIX = "vca2:player:";
