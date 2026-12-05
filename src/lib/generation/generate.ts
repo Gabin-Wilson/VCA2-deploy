@@ -1,6 +1,21 @@
-import { APIConnectionTimeoutError, APIError, AuthenticationError, RateLimitError } from "openai";
-import { zodTextFormat } from "openai/helpers/zod";
-import type { ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
+import {
+  APIConnectionTimeoutError,
+  AuthenticationError,
+  BadRequestError,
+  RateLimitError,
+} from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type {
+  BetaMessage,
+  BetaMessageStreamParams,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
+
+import {
+  CLAUDE_EFFORT,
+  CLAUDE_MAX_TOKENS,
+  CLAUDE_REFUSAL_FALLBACK_BETA,
+  CLAUDE_REFUSAL_FALLBACK_MODELS,
+} from "@/lib/config/generation";
 
 import type { ModelInputPart } from "./documents";
 import { GenerationError } from "./errors";
@@ -12,43 +27,38 @@ import {
   type ValidatedQuestions,
 } from "./schema";
 
-/** Fields of a Responses API result that generation reads. */
-export interface ModelResponse {
-  status?: string;
-  output_text: string;
-  output?: ReadonlyArray<{ type: string; content?: ReadonlyArray<{ type: string }> }>;
-}
+/** Fields of a Claude API response that generation reads. */
+export type ModelResponse = Pick<BetaMessage, "stop_reason" | "content">;
 
 /**
- * The part of the OpenAI client used by generation. The real `OpenAI`
+ * The part of the Claude API client used by generation. The real `Anthropic`
  * instance satisfies it; tests pass a fake so no paid call is made.
  */
-export interface ResponsesClient {
-  responses: {
-    create(body: ResponseCreateParamsNonStreaming): PromiseLike<ModelResponse>;
+export interface ClaudeMessagesClient {
+  beta: {
+    messages: {
+      stream(body: BetaMessageStreamParams): { finalMessage(): PromiseLike<ModelResponse> };
+    };
   };
 }
 
 /** Arguments of `generateQuestions`. */
 export interface GenerateQuestionsOptions {
-  client: ResponsesClient;
-  /** Model id, from `OPENAI_MODEL`. */
+  client: ClaudeMessagesClient;
+  /** Model id, from `ANTHROPIC_MODEL`. */
   model: string;
-  /** Content parts built by `prepareModelInput`. */
+  /** Content blocks built by `prepareModelInput`. */
   inputs: readonly ModelInputPart[];
   /** Questions requested. */
   count: number;
 }
 
-/** Name of the structured output format, visible to the model. */
-const OUTPUT_FORMAT_NAME = "qcm";
-
-/** Maps an OpenAI SDK error to a message the teacher can act on. */
+/** Maps a Claude SDK error to a message the teacher can act on. */
 function toGenerationError(error: unknown): GenerationError {
   if (error instanceof GenerationError) return error;
   if (error instanceof AuthenticationError) {
     return new GenerationError(
-      "La clé OpenAI du serveur est refusée. Prévenir l'administrateur.",
+      "La clé de l'API Claude du serveur est refusée. Prévenir l'administrateur.",
       503,
       error,
     );
@@ -67,7 +77,7 @@ function toGenerationError(error: unknown): GenerationError {
       error,
     );
   }
-  if (error instanceof APIError && error.status === 400) {
+  if (error instanceof BadRequestError) {
     return new GenerationError(
       "Le modèle a refusé les documents fournis (format ou taille). Essayer avec moins de documents ou des fichiers plus légers.",
       422,
@@ -79,6 +89,48 @@ function toGenerationError(error: unknown): GenerationError {
     502,
     error,
   );
+}
+
+/**
+ * Text of the answer. With a refusal fallback, the blocks before the last
+ * `fallback` block belong to the model that declined, so only the text after
+ * it is the answer.
+ */
+function answerText(content: ModelResponse["content"]): string {
+  const lastFallback = content.findLastIndex((block) => block.type === "fallback");
+  return content
+    .slice(lastFallback + 1)
+    .flatMap((block) => (block.type === "text" ? [block.text] : []))
+    .join("");
+}
+
+/** Builds the request body; exported for tests. */
+export function buildGenerationRequest(
+  model: string,
+  inputs: readonly ModelInputPart[],
+  count: number,
+): BetaMessageStreamParams {
+  const withFallback = CLAUDE_REFUSAL_FALLBACK_MODELS.includes(model);
+  return {
+    model,
+    max_tokens: CLAUDE_MAX_TOKENS,
+    system: buildSystemPrompt(),
+    messages: [
+      {
+        role: "user",
+        content: [...inputs, { type: "text", text: buildUserInstructions(count) }],
+      },
+    ],
+    output_config: {
+      effort: CLAUDE_EFFORT,
+      format: betaZodOutputFormat(modelOutputSchema),
+    },
+    // A declined request is retried on another model in the same call, where
+    // the model supports it; other models reject the parameter.
+    ...(withFallback
+      ? { betas: [CLAUDE_REFUSAL_FALLBACK_BETA], fallbacks: "default" as const }
+      : {}),
+  };
 }
 
 /**
@@ -98,33 +150,21 @@ export async function generateQuestions({
 }: GenerateQuestionsOptions): Promise<ValidatedQuestions> {
   let response: ModelResponse;
   try {
-    response = await client.responses.create({
-      model,
-      instructions: buildSystemPrompt(),
-      input: [
-        {
-          role: "user",
-          content: [...inputs, { type: "input_text", text: buildUserInstructions(count) }],
-        },
-      ],
-      text: { format: zodTextFormat(modelOutputSchema, OUTPUT_FORMAT_NAME) },
-      // Course documents are personal data of the teacher: do not keep them.
-      store: false,
-    });
+    // Streamed so a long generation does not hit HTTP timeouts.
+    response = await client.beta.messages
+      .stream(buildGenerationRequest(model, inputs, count))
+      .finalMessage();
   } catch (error) {
     throw toGenerationError(error);
   }
 
-  if (response.status === "incomplete") {
+  if (response.stop_reason === "max_tokens") {
     throw new GenerationError(
       "La réponse du modèle a été interrompue. Réessayer avec moins de questions ou de documents.",
       502,
     );
   }
-  const refused = response.output?.some((item) =>
-    item.content?.some((part) => part.type === "refusal"),
-  );
-  if (refused) {
+  if (response.stop_reason === "refusal") {
     throw new GenerationError(
       "Le modèle a refusé de générer des questions à partir de ces documents.",
       422,
@@ -133,7 +173,7 @@ export async function generateQuestions({
 
   let raw: unknown;
   try {
-    raw = JSON.parse(response.output_text);
+    raw = JSON.parse(answerText(response.content));
   } catch (error) {
     throw new GenerationError("Le modèle a renvoyé une réponse illisible. Réessayer.", 502, error);
   }

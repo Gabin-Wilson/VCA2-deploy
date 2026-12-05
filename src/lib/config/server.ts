@@ -1,9 +1,9 @@
 import "server-only";
 
-import { openAIEnvSchema, parseEnv, serverEnvSchema, type OpenAIEnv, type ServerEnv } from "./env";
+import { claudeEnvSchema, parseEnv, serverEnvSchema, type ClaudeEnv, type ServerEnv } from "./env";
 
 let cachedServer: ServerEnv | undefined;
-let cachedOpenAI: OpenAIEnv | undefined;
+let cachedClaude: ClaudeEnv | undefined;
 
 /**
  * Returns the full server configuration, secrets included, validated on
@@ -17,12 +17,12 @@ export function getServerConfig(): ServerEnv {
 }
 
 /**
- * Returns the OpenAI key and model. Called by question generation only, so
- * the rest of the app runs without an OpenAI key.
+ * Returns the Claude API key and model. Called by question generation only,
+ * so the rest of the app runs without a Claude API key.
  *
- * @throws {ConfigError} If `OPENAI_API_KEY` or `OPENAI_MODEL` is missing.
+ * @throws {ConfigError} If `ANTHROPIC_API_KEY` or `ANTHROPIC_MODEL` is missing.
  */
-export function getOpenAIConfig(): OpenAIEnv {
-  cachedOpenAI ??= parseEnv(openAIEnvSchema, process.env);
-  return cachedOpenAI;
+export function getClaudeConfig(): ClaudeEnv {
+  cachedClaude ??= parseEnv(claudeEnvSchema, process.env);
+  return cachedClaude;
 }

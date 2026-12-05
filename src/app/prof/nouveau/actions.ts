@@ -14,7 +14,7 @@ const BAD_TEACHER_CODE = "Code professeur incorrect";
  * Creates a course from the title form, then sends the teacher to the admin
  * page whose URL carries the secret admin token. When `TEACHER_ACCESS_CODE`
  * is set, the `teacherCode` field must match it: this keeps strangers from
- * creating courses and spending the OpenAI budget.
+ * creating courses and spending the Claude API budget.
  */
 export async function createCourseAction(
   _previous: ActionState,

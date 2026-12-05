@@ -13,7 +13,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { DocumentRow } from "@/lib/supabase/types";
 
 import type { DocumentSummary, DocumentUpload, GenerationResult } from "./api";
-import { createOpenAIClient, type OpenAIGenerationClient } from "./client";
+import { createClaudeClient, type ClaudeGenerationClient } from "./client";
 import {
   resolveDocumentType,
   toStorageSafeName,
@@ -229,9 +229,9 @@ async function downloadDocument(row: DocumentRow): Promise<SourceDocument> {
   };
 }
 
-function openAIClientOrThrow(): OpenAIGenerationClient {
+function claudeClientOrThrow(): ClaudeGenerationClient {
   try {
-    return createOpenAIClient();
+    return createClaudeClient();
   } catch (error) {
     if (error instanceof ConfigError) {
       throw new GenerationError(
@@ -246,7 +246,7 @@ function openAIClientOrThrow(): OpenAIGenerationClient {
 
 /**
  * Takes one of the course's generation slots, atomically. The slot is spent
- * for good, even if the OpenAI call then fails: the call is what costs money.
+ * for good, even if the Claude API call then fails: the call is what costs money.
  *
  * @throws {GenerationError} 429 when the course reached `MAX_GENERATIONS_PER_COURSE`.
  */
@@ -275,7 +275,7 @@ export async function runGeneration(
   options: { count: number; pastedText?: string },
 ): Promise<GenerationResult> {
   // Fail fast on a missing key, before downloading anything.
-  const { client, model } = openAIClientOrThrow();
+  const { client, model } = claudeClientOrThrow();
 
   const rows = await listDocuments(courseId);
   const documents = await Promise.all(rows.map(downloadDocument));

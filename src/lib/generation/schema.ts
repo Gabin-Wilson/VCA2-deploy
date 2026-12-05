@@ -12,7 +12,9 @@ const maxDifficulty = Math.max(...DIFFICULTY_LEVELS);
 /**
  * Shape of one question as requested from the model. It is turned into the
  * strict JSON Schema of the structured output, so it only uses keywords that
- * OpenAI supports (no refinements, no transforms).
+ * the Claude API supports (no refinements, no transforms); the SDK moves
+ * numeric and length bounds into descriptions, and `validateGeneratedQuestions`
+ * enforces them afterwards.
  */
 export const modelQuestionSchema = z.object({
   prompt: z.string().describe("Énoncé de la question, autonome et sans ambiguïté."),

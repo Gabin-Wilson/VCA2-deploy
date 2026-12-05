@@ -1,31 +1,32 @@
 import "server-only";
 
-import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
-import { getOpenAIConfig } from "@/lib/config/server";
-import { OPENAI_MAX_RETRIES, OPENAI_TIMEOUT_MS } from "@/lib/config/generation";
+import { getClaudeConfig } from "@/lib/config/server";
+import { CLAUDE_MAX_RETRIES, CLAUDE_TIMEOUT_MS } from "@/lib/config/generation";
 
-/** An OpenAI client and the model to call with it. */
-export interface OpenAIGenerationClient {
-  client: OpenAI;
+/** A Claude API client and the model to call with it. */
+export interface ClaudeGenerationClient {
+  client: Anthropic;
   model: string;
 }
 
 /**
- * Builds the OpenAI client from the server environment. Server only: the key
- * never leaves this module, and the `server-only` import makes any browser
+ * Builds the Claude API client from the server environment. Server only: the
+ * key never leaves this module, and the `server-only` import makes any browser
  * import fail the build.
  *
- * @throws {ConfigError} If `OPENAI_API_KEY` or `OPENAI_MODEL` is missing.
+ * @throws {ConfigError} If `ANTHROPIC_API_KEY` or `ANTHROPIC_MODEL` is missing.
  */
-export function createOpenAIClient(): OpenAIGenerationClient {
-  const config = getOpenAIConfig();
+export function createClaudeClient(): ClaudeGenerationClient {
+  const config = getClaudeConfig();
   return {
-    client: new OpenAI({
-      apiKey: config.OPENAI_API_KEY,
-      timeout: OPENAI_TIMEOUT_MS,
-      maxRetries: OPENAI_MAX_RETRIES,
+    client: new Anthropic({
+      // Passed explicitly so only the validated server config is used.
+      apiKey: config.ANTHROPIC_API_KEY,
+      timeout: CLAUDE_TIMEOUT_MS,
+      maxRetries: CLAUDE_MAX_RETRIES,
     }),
-    model: config.OPENAI_MODEL,
+    model: config.ANTHROPIC_MODEL,
   };
 }

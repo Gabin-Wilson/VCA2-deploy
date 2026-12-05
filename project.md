@@ -103,7 +103,7 @@ Communs à toutes les options : SDK officiel OpenAI, validation de schéma avec 
 
 - Stack : Next.js + Supabase + Vercel. ADR 0001.
 - Accès sans compte : lien d'administration secret pour le professeur, pseudo pour l'élève. ADR 0002.
-- IA : API OpenAI, appelée uniquement côté serveur, avec la clé personnelle de Gabin. ADR 0003.
+- IA : API OpenAI, appelée uniquement côté serveur, avec la clé personnelle de Gabin. ADR 0003, remplacé par l'ADR 0007 : l'API Claude (Anthropic) remplace OpenAI.
 - Mode de jeu : libre, chacun à son rythme, classements en direct. Le mode synchrone est un bonus.
 - Documents acceptés : PDF, texte collé, `.txt`, `.md`, PowerPoint, Word, images.
 - Mini-jeux : quiz chrono, survie, réponses qui tombent (section « Mini-jeux »).
@@ -112,7 +112,7 @@ Communs à toutes les options : SDK officiel OpenAI, validation de schéma avec 
 
 ## Contraintes techniques
 
-- Appels IA via l'API OpenAI, avec une clé personnelle : elle reste dans les variables d'environnement du serveur, jamais dans le navigateur ni dans git.
+- Appels IA via l'API Claude (ADR 0007), avec une clé personnelle : elle reste dans les variables d'environnement du serveur, jamais dans le navigateur ni dans git.
 - Budget IA personnel : plafonner la taille des documents et le nombre de questions par génération (valeurs en configuration), poser une limite de dépense sur le compte OpenAI.
 - Les élèves jouent surtout sur téléphone : interface pensée mobile d'abord.
 - Une URL publique est nécessaire pour la démo.
@@ -149,7 +149,7 @@ Chacun reste dans sa zone de fichiers ; un changement dans la zone d'un autre se
 | Léo | 4 | Contrat de jeu, moteur commun, progression, calcul des points, route de réponse, les 3 mini-jeux | `src/games/`, `src/lib/` (jeu, points) |
 | Arthur | 1 (base, déploiement) et 5 | Schéma de la base, entrée élève par pseudo, classements en direct, vue projetable, composants et thème, cours de démo | `supabase/migrations/`, `src/components/`, pages élève et classements |
 
-Seul Gabin a besoin de la clé OpenAI. Le schéma de la base appartient à Arthur : toute modification passe par une nouvelle migration, annoncée à l'équipe.
+Seul Gabin a besoin de la clé de l'API Claude. Le schéma de la base appartient à Arthur : toute modification passe par une nouvelle migration, annoncée à l'équipe.
 
 ### Déroulé
 
@@ -160,7 +160,7 @@ Seul Gabin a besoin de la clé OpenAI. Le schéma de la base appartient à Arthu
   - ensemble, avant de se séparer : relire et figer les types, le contrat de jeu et la liste des routes serveur avec leurs formats.
 - H2 à H18, chacun sur sa zone.
 - H10 : premier parcours complet (dépôt, génération, quiz chrono, classement) sur l'URL publique ; les questions factices sont remplacées par les vraies.
-- H18 à H22 : finitions, tests sur 3 téléphones, cours de démonstration, limite de dépense OpenAI.
+- H18 à H22 : finitions, tests sur 3 téléphones, cours de démonstration, limite de dépense de l'API Claude.
 - H22 à H24 : gel du code, préparation du pitch et de la démo.
 
 Les axes détaillés et leurs critères de fin : `docs/roadmap.md`.
@@ -169,7 +169,7 @@ Les axes détaillés et leurs critères de fin : `docs/roadmap.md`.
 
 - Nom du produit ?
 - Critères du jury et livrables imposés (pitch, vidéo, durée de la démo) ?
-- Quel modèle OpenAI (il doit lire les PDF et les images et produire une sortie structurée) ?
+- Quel modèle Claude (il doit lire les PDF et les images et produire une sortie structurée) ? `claude-opus-5-5` par défaut dans `.env.example`.
 - Combien de questions générées par cours par défaut ?
 - Les documents déposés sont-ils supprimés après la génération ?
 

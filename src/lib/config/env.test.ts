@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ConfigError, openAIEnvSchema, parseEnv, publicEnvSchema, serverEnvSchema } from "./env";
+import { ConfigError, claudeEnvSchema, parseEnv, publicEnvSchema, serverEnvSchema } from "./env";
 
 const validServerEnv = {
   NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
@@ -10,10 +10,10 @@ const validServerEnv = {
 };
 
 describe("parseEnv", () => {
-  it("accepts a complete server environment without OpenAI settings", () => {
+  it("accepts a complete server environment without Claude settings", () => {
     const env = parseEnv(serverEnvSchema, validServerEnv);
     expect(env.SUPABASE_SECRET_KEY).toBe("secret");
-    expect(env.OPENAI_API_KEY).toBeUndefined();
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 
   it("reads the optional teacher access code, empty meaning unset", () => {
@@ -28,8 +28,8 @@ describe("parseEnv", () => {
   });
 
   it("treats empty values as missing", () => {
-    const env = parseEnv(serverEnvSchema, { ...validServerEnv, OPENAI_API_KEY: "" });
-    expect(env.OPENAI_API_KEY).toBeUndefined();
+    const env = parseEnv(serverEnvSchema, { ...validServerEnv, ANTHROPIC_API_KEY: "" });
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 
   it("names every missing or invalid variable without leaking values", () => {
@@ -51,11 +51,13 @@ describe("parseEnv", () => {
     expect(env).not.toHaveProperty("SUPABASE_SECRET_KEY");
   });
 
-  it("requires both OpenAI settings for generation", () => {
-    expect(() => parseEnv(openAIEnvSchema, { OPENAI_API_KEY: "key" })).toThrow(ConfigError);
-    expect(parseEnv(openAIEnvSchema, { OPENAI_API_KEY: "key", OPENAI_MODEL: "model" })).toEqual({
-      OPENAI_API_KEY: "key",
-      OPENAI_MODEL: "model",
+  it("requires both Claude settings for generation", () => {
+    expect(() => parseEnv(claudeEnvSchema, { ANTHROPIC_API_KEY: "key" })).toThrow(ConfigError);
+    expect(
+      parseEnv(claudeEnvSchema, { ANTHROPIC_API_KEY: "key", ANTHROPIC_MODEL: "model" }),
+    ).toEqual({
+      ANTHROPIC_API_KEY: "key",
+      ANTHROPIC_MODEL: "model",
     });
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Business settings for question generation. They cap the cost of each
- * generation on the personal OpenAI key; adjust them here, not in the code
+ * generation on the personal Claude API key; adjust them here, not in the code
  * that uses them.
  */
 
@@ -12,7 +12,7 @@ export const MAX_DOCUMENTS_PER_COURSE = 5;
 
 /**
  * Most AI generations one course may run, failed ones included: each call
- * costs money on the personal OpenAI key. Enforced by `claim_generation_slot`.
+ * costs money on the personal Claude API key. Enforced by `claim_generation_slot`.
  */
 export const MAX_GENERATIONS_PER_COURSE = 5;
 
@@ -88,17 +88,44 @@ export const MAX_STORED_FILE_NAME_CHARS = 100;
 export const GENERATION_MAX_DURATION_S = 300;
 
 /**
- * Time allowed to one OpenAI call, in milliseconds. Kept below
+ * Time allowed to one Claude API call, in milliseconds. Kept below
  * `GENERATION_MAX_DURATION_S` so the route can still answer with a readable
  * error when the model is too slow.
  */
-export const OPENAI_TIMEOUT_MS = 240_000;
+export const CLAUDE_TIMEOUT_MS = 240_000;
 
-/** Automatic retries of a failed OpenAI call. Each retry can take up to `OPENAI_TIMEOUT_MS`. */
-export const OPENAI_MAX_RETRIES = 0;
+/** Automatic retries of a failed Claude API call. Each retry can take up to `CLAUDE_TIMEOUT_MS`. */
+export const CLAUDE_MAX_RETRIES = 0;
 
-/** Detail level of the images sent to the model: `low` is cheaper, `high` reads small text better. */
-export const IMAGE_INPUT_DETAIL = "auto" as const;
+/**
+ * Output token ceiling of one generation, thinking included. Large enough for
+ * `MAX_QUESTIONS_PER_GENERATION` questions; the call streams so a high value
+ * does not hit HTTP timeouts.
+ */
+export const CLAUDE_MAX_TOKENS = 32_000;
+
+/**
+ * Reasoning effort of the model (`low` to `max`). `medium` is enough to write
+ * questions from a course; raise it if the questions lack depth, at a higher
+ * cost.
+ */
+export const CLAUDE_EFFORT = "medium" as const;
+
+/**
+ * Models that accept the server-side refusal fallback: when the model
+ * declines a request, the API retries it on another model in the same call.
+ * Other models run without it, since they reject the parameter.
+ */
+export const CLAUDE_REFUSAL_FALLBACK_MODELS: readonly string[] = [
+  "claude-opus-5-5",
+  "claude-opus-5",
+  "claude-sonnet-5-5",
+  "claude-fable-5-2",
+  "claude-fable-5-1",
+];
+
+/** Beta flag of the server-side refusal fallback. */
+export const CLAUDE_REFUSAL_FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** HTTP header carrying the teacher's admin token to the admin API routes. */
 export const ADMIN_TOKEN_HEADER = "x-admin-token";

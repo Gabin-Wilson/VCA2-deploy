@@ -59,18 +59,18 @@ describe("prepareModelInput", () => {
     expect(truncated).toEqual([]);
     expect(parts).toEqual([
       {
-        type: "input_text",
+        type: "text",
         text: '<document nom="notes.txt">\nPhotosynthèse : la plante produit du glucose.\n</document>',
       },
       {
-        type: "input_text",
+        type: "text",
         text: '<document nom="cours.md">\n# Chapitre 1\nLa cellule.\n</document>',
       },
     ]);
     expect(noExtractor).not.toHaveBeenCalled();
   });
 
-  it("sends PDFs as files and images as data URLs, each with a label", async () => {
+  it("sends PDFs as documents and images as base64 images, each with a label", async () => {
     const bytes = new Uint8Array([1, 2, 3]);
     const { parts } = await prepareModelInput(
       {
@@ -83,16 +83,16 @@ describe("prepareModelInput", () => {
     );
     expect(parts).toHaveLength(4);
     expect(parts[1]).toEqual({
-      type: "input_file",
-      filename: "cours.pdf",
-      file_data: "data:application/pdf;base64,AQID",
+      type: "document",
+      title: "cours.pdf",
+      source: { type: "base64", media_type: "application/pdf", data: "AQID" },
     });
-    expect(parts[3]).toMatchObject({
-      type: "input_image",
-      image_url: "data:image/png;base64,AQID",
+    expect(parts[3]).toEqual({
+      type: "image",
+      source: { type: "base64", media_type: "image/png", data: "AQID" },
     });
-    expect(parts[0]).toMatchObject({ type: "input_text" });
-    expect(parts[2]).toMatchObject({ type: "input_text" });
+    expect(parts[0]).toMatchObject({ type: "text" });
+    expect(parts[2]).toMatchObject({ type: "text" });
   });
 
   it("converts Word and PowerPoint files to text with the extractor", async () => {
@@ -108,8 +108,8 @@ describe("prepareModelInput", () => {
     );
     expect(extractor.mock.calls.map((call) => call[1])).toEqual(["docx", "pptx"]);
     expect(parts).toEqual([
-      { type: "input_text", text: '<document nom="cours.docx">\ntexte docx\n</document>' },
-      { type: "input_text", text: '<document nom="slides.pptx">\ntexte pptx\n</document>' },
+      { type: "text", text: '<document nom="cours.docx">\ntexte docx\n</document>' },
+      { type: "text", text: '<document nom="slides.pptx">\ntexte pptx\n</document>' },
     ]);
   });
 
@@ -128,7 +128,7 @@ describe("prepareModelInput", () => {
       noExtractor,
     );
     expect(parts.at(-1)).toEqual({
-      type: "input_text",
+      type: "text",
       text: `<document nom="${PASTED_TEXT_NAME}">\nTexte du prof\n</document>`,
     });
   });

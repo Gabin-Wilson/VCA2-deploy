@@ -1,11 +1,10 @@
 import type {
-  ResponseInputFile,
-  ResponseInputImage,
-  ResponseInputText,
-} from "openai/resources/responses/responses";
+  BetaImageBlockParam,
+  BetaRequestDocumentBlock,
+  BetaTextBlockParam,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
 
 import {
-  IMAGE_INPUT_DETAIL,
   MAX_DOCUMENT_SIZE_BYTES,
   MAX_DOCUMENTS_PER_COURSE,
   MAX_EXTRACTED_TEXT_CHARS,
@@ -31,8 +30,22 @@ export interface ModelInputSource {
   pastedText?: string;
 }
 
-/** One content part of the user message sent to the Responses API. */
-export type ModelInputPart = ResponseInputText | ResponseInputImage | ResponseInputFile;
+/** One content block of the user message sent to the Claude API. */
+export type ModelInputPart = BetaTextBlockParam | BetaImageBlockParam | BetaRequestDocumentBlock;
+
+/** Image formats the Claude API reads. */
+type ClaudeImageMediaType = BetaImageBlockParam extends { source: infer S }
+  ? S extends { type: "base64"; media_type: infer M }
+    ? M
+    : never
+  : never;
+
+const CLAUDE_IMAGE_MEDIA_TYPES: readonly string[] = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+] satisfies ClaudeImageMediaType[];
 
 /** Extracts plain text from a Word or PowerPoint file. */
 export type OfficeTextExtractor = (data: Uint8Array, kind: "docx" | "pptx") => Promise<string>;
@@ -86,8 +99,8 @@ function capText(text: string): { text: string; truncated: boolean } {
   return { text: text.slice(0, MAX_EXTRACTED_TEXT_CHARS) + TRUNCATION_NOTICE, truncated: true };
 }
 
-function toBase64DataUrl(mimeType: string, data: Uint8Array): string {
-  return `data:${mimeType};base64,${Buffer.from(data).toString("base64")}`;
+function toBase64(data: Uint8Array): string {
+  return Buffer.from(data).toString("base64");
 }
 
 /**
@@ -127,7 +140,7 @@ export async function prepareModelInput(
     if (!trimmed) return;
     const capped = capText(trimmed);
     if (capped.truncated) truncated.push(name);
-    parts.push({ type: "input_text", text: wrapDocumentText(name, capped.text) });
+    parts.push({ type: "text", text: wrapDocumentText(name, capped.text) });
   };
 
   for (const document of documents) {
@@ -141,19 +154,27 @@ export async function prepareModelInput(
     const label = cleanLabel(document.fileName);
     switch (type.kind) {
       case "pdf":
-        parts.push({ type: "input_text", text: `Document joint (PDF) : « ${label} »` });
+        parts.push({ type: "text", text: `Document joint (PDF) : « ${label} »` });
         parts.push({
-          type: "input_file",
-          filename: label,
-          file_data: toBase64DataUrl(type.mimeType, document.data),
+          type: "document",
+          title: label,
+          source: { type: "base64", media_type: "application/pdf", data: toBase64(document.data) },
         });
         break;
       case "image":
-        parts.push({ type: "input_text", text: `Image jointe : « ${label} »` });
+        if (!CLAUDE_IMAGE_MEDIA_TYPES.includes(type.mimeType)) {
+          throw new GenerationError(
+            `Le format de l'image « ${document.fileName} » n'est pas accepté.`,
+          );
+        }
+        parts.push({ type: "text", text: `Image jointe : « ${label} »` });
         parts.push({
-          type: "input_image",
-          detail: IMAGE_INPUT_DETAIL,
-          image_url: toBase64DataUrl(type.mimeType, document.data),
+          type: "image",
+          source: {
+            type: "base64",
+            media_type: type.mimeType as ClaudeImageMediaType,
+            data: toBase64(document.data),
+          },
         });
         break;
       case "docx":

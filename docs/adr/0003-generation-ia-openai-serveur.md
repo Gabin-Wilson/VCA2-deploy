@@ -1,6 +1,6 @@
 # 0003. Génération des questions par l'API OpenAI, côté serveur
 
-- Status: accepted
+- Status: superseded by 0007
 - Date: 2026-12-05
 
 ## Context
