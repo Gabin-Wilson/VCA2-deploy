@@ -8,12 +8,12 @@ Plateforme web de révision par mini-jeux, construite en 24 heures par 3 personn
 
 ## Commandes
 
-Les scripts sont créés par l'axe 1 de la roadmap. Tant que `package.json` n'existe pas, aucune de ces commandes ne fonctionne ; ensuite, `package.json` fait foi.
+`package.json` fait foi.
 
 - Installer : `npm install`
 - Lancer : `npm run dev`
 - Tester : `npm run test`
-- Lint et format : `npm run lint`
+- Lint et vérification du format : `npm run lint` ; formater : `npm run format`
 - Types et build : `npm run typecheck` puis `npm run build`
 
 ## Structure
@@ -37,7 +37,7 @@ Structure cible, détaillée dans `docs/architecture.md`.
   - `type` : `feat`, `fix`, `docs`, `chore`, `refactor`, `test` ou `style`.
   - `summary` : en anglais, à l'impératif, entre parenthèses, séparé du type par une espace.
   - Aucune ligne `Co-Authored-By` ni autre mention d'attribution dans le message, même quand un agent écrit le commit.
-- Configuration : `src/lib/config`, alimenté par les variables d'environnement. Aucune valeur en dur ; secrets uniquement dans l'environnement ; toute nouvelle clé va dans `.env.example` et `README.md`. Styles par les jetons de thème Tailwind.
+- Configuration : `src/lib/config`, alimenté par les variables d'environnement. Les secrets se lisent par `src/lib/config/server.ts`, jamais par `process.env` ailleurs. Aucune valeur en dur ; secrets uniquement dans l'environnement ; toute nouvelle clé va dans `.env.example` et `README.md`. Styles par les jetons de thème Tailwind.
 - Réutiliser les helpers et dépendances existants avant d'écrire du code. Une nouvelle dépendance se décide au plan, pas en cours de route.
 - Fonctions et modules exportés documentés en TSDoc ; les commentaires en ligne expliquent le pourquoi.
 - La documentation change dans la même pull request que le code (`CONTRIBUTING.md`). Une décision structurante donne un ADR dans `docs/adr/`.
@@ -52,3 +52,21 @@ Structure cible, détaillée dans `docs/architecture.md`.
 - Ne pas changer le contrat des mini-jeux ni le schéma de la base sans prévenir l'équipe.
 - Ne pas committer le contenu de `.lbdev/`.
 - Ne pas lancer d'appel réel à l'API OpenAI dans les tests automatiques : la clé est personnelle et payante.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

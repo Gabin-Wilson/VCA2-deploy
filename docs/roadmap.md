@@ -17,7 +17,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
   - le schéma initial de la base est une migration dans `supabase/migrations/` ;
   - un push sur `main` met à jour l'URL publique Vercel.
 - Depends on : aucun.
-- Status : planned
+- Status : in progress (projet outillé et configuration faits ; reste la migration initiale et le déploiement Vercel)
 
 ### 2. Génération IA des questions
 

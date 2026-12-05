@@ -23,6 +23,8 @@ flowchart LR
 - `src/app/` : pages et routes serveur (`src/app/api/`). Dépend de tout le reste ; rien ne dépend de lui.
 - `src/components/` : composants d'interface partagés. Ne dépend ni de la base ni de l'IA.
 - `src/games/` : un dossier par mini-jeu, plus le registre des jeux. Dépend seulement de `src/components/` et du contrat de jeu défini dans `src/lib/`.
+- `src/instrumentation.ts` : exécuté au démarrage du serveur, valide la configuration.
+- `src/lib/config/` : `env.ts` (schémas des variables d'environnement), `server.ts` (secrets, serveur uniquement grâce à `server-only`), `public.ts` (variables `NEXT_PUBLIC_`, utilisables dans le navigateur), et un fichier de constantes métier par domaine (`generation.ts` pour les plafonds de génération).
 - `src/lib/` : configuration, clients Supabase (navigateur et serveur), client OpenAI, génération des questions, progression de difficulté, calcul des points. Ne dépend jamais de `src/app/` ni de `src/games/`.
 - `supabase/migrations/` : schéma de la base en SQL.
 
@@ -64,7 +66,7 @@ flowchart LR
 
 ## Sujets transverses
 
-- Configuration : variables d'environnement, lues et validées une seule fois dans `src/lib/config`. Les réglages métier (points par difficulté, règle de progression, plafonds de taille de document et de nombre de questions) sont des constantes nommées dans ce module.
+- Configuration : variables d'environnement, lues et validées une seule fois dans `src/lib/config`. Le serveur valide au démarrage (`src/instrumentation.ts`) les variables Supabase et l'URL publique, et s'arrête en nommant celles qui manquent, sans afficher leur valeur. Les variables OpenAI ne sont exigées qu'à l'appel de `getOpenAIConfig`, pour que l'équipe lance l'application sans la clé personnelle. Les réglages métier (points par difficulté, règle de progression, plafonds de taille de document et de nombre de questions) sont des constantes nommées dans ce module, un fichier par domaine pour éviter les conflits entre zones.
 - Erreurs et journalisation : les routes serveur renvoient une erreur lisible sans détail interne ; le détail est journalisé côté serveur. Un échec de génération n'efface pas les questions déjà enregistrées.
 - Sécurité : pas de compte (ADR 0002). Le jeton d'administration est long et aléatoire. La base est en lecture seule pour le navigateur grâce aux règles d'accès Supabase ; les écritures utilisent la clé secrète côté serveur. Les documents sont dans un espace de stockage privé. Le contenu des documents est une donnée : il ne modifie jamais les consignes données au modèle.
 - Tests : tests unitaires sur la logique pure de `src/lib/` (points, progression, validation de la sortie du modèle). Le reste est vérifié à la main sur le parcours complet.
