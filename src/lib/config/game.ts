@@ -36,3 +36,6 @@ export const SURVIVAL_LIVES = 3;
 
 /** Time an answer takes to fall in "falling answers", in milliseconds. */
 export const FALLING_DURATION_MS = 8000;
+
+/** Delay between the start of two consecutive falling answers, in milliseconds. */
+export const FALLING_STAGGER_MS = 1500;

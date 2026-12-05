@@ -50,3 +50,36 @@
     --danger-foreground: #0a0a0a;
   }
 }
+
+/* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component. */
+@keyframes falling-fall {
+  from {
+    top: -4rem;
+  }
+  to {
+    top: calc(100% - 3.5rem);
+  }
+}
+
+@keyframes falling-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.falling-item {
+  animation: falling-fall var(--falling-duration) linear var(--falling-delay) both;
+}
+
+.falling-bar {
+  animation: falling-countdown var(--falling-total) linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .falling-item {
+    animation: none;
+  }
+}
