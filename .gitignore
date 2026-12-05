@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Next.js and build outputs
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Deployment
+.vercel/
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Tests
+coverage/
+
+# Logs
+*.log
+
+# lbdev working files
+.lbdev/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

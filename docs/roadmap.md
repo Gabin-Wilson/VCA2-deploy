@@ -1,0 +1,77 @@
+# Roadmap
+
+## Vision
+
+Une plateforme en ligne où un professeur transforme ses documents de cours en QCM générés par l'IA, que ses élèves révisent à travers des mini-jeux à difficulté progressive, avec des classements en direct.
+Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant. Contexte et périmètre : `project.md`.
+
+## Axes
+
+### 1. Fondations
+
+- Goal : un projet Next.js TypeScript outillé, relié à Supabase, déployé sur Vercel.
+- Done when :
+  - `npm run dev` affiche la page d'accueil ;
+  - `npm run lint`, `npm run typecheck`, `npm run test` et `npm run build` passent ;
+  - le module `src/lib/config` lit et valide les variables de `.env.example` au démarrage ;
+  - le schéma initial de la base est une migration dans `supabase/migrations/` ;
+  - un push sur `main` met à jour l'URL publique Vercel.
+- Depends on : aucun.
+- Status : planned
+
+### 2. Génération IA des questions
+
+- Goal : à partir des documents déposés, produire des QCM classés par difficulté et les enregistrer.
+- Done when :
+  - chaque format accepté (PDF, texte collé, `.txt`, `.md`, PowerPoint, Word, image) produit des questions à partir d'un fichier d'exemple ;
+  - chaque question enregistrée a 4 choix, une bonne réponse, une explication et une difficulté ;
+  - une sortie invalide du modèle est rejetée avec un message clair, sans planter ;
+  - la clé OpenAI n'apparaît dans aucun fichier envoyé au navigateur ;
+  - les plafonds de taille de document et de nombre de questions sont appliqués.
+- Depends on : 1.
+- Status : planned
+
+### 3. Espace professeur et lien d'accès
+
+- Goal : le professeur crée un cours, contrôle les questions et partage un lien aux élèves.
+- Done when :
+  - créer un cours renvoie un lien d'administration secret ;
+  - le professeur peut modifier, supprimer et reclasser une question ;
+  - publier le cours affiche le lien élève et son QR code ;
+  - sans le jeton d'administration, les pages du professeur sont refusées.
+- Depends on : 1. Le parcours complet demande aussi 2 ; l'interface peut avancer avec des questions factices.
+- Status : planned
+
+### 4. Moteur de jeu et mini-jeux
+
+- Goal : l'élève rejoint un cours par pseudo et joue aux mini-jeux, qui partagent un moteur commun.
+- Done when :
+  - un élève rejoint via le lien et termine une partie de chaque mini-jeu sur téléphone ;
+  - les questions arrivent des plus faciles aux plus difficiles ;
+  - chaque réponse est validée et notée par le serveur ;
+  - au moins 2 mini-jeux sont jouables ;
+  - ajouter un mini-jeu ne demande qu'un dossier dans `src/games/` et une entrée au registre.
+- Depends on : 1. Utilise des questions factices tant que 2 n'est pas terminé. Les mini-jeux eux-mêmes restent à choisir par l'équipe.
+- Status : planned
+
+### 5. Classements live
+
+- Goal : un classement par mini-jeu et un classement global, mis à jour en direct.
+- Done when :
+  - une réponse donnée dans un navigateur met à jour le classement ouvert dans un autre en moins de 2 secondes, sans rechargement ;
+  - le classement global est la somme des points de tous les mini-jeux ;
+  - le professeur dispose d'une vue de classement projetable.
+- Depends on : 1, 4.
+- Status : planned
+
+### 6. Release et démo
+
+- Goal : une version publique stable et une démo prête pour le jury.
+- Done when :
+  - l'URL publique sert le parcours complet, du dépôt d'un document au classement ;
+  - un cours de démonstration est préchargé ;
+  - le parcours est testé sur 3 téléphones en même temps ;
+  - une limite de dépense est posée sur le compte OpenAI ;
+  - le pitch et un plan de secours (vidéo ou captures) sont prêts.
+- Depends on : 2, 3, 4, 5.
+- Status : planned
