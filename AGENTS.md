@@ -22,7 +22,7 @@ Structure cible, détaillée dans `docs/architecture.md`.
 
 - `src/app/` : pages et routes serveur Next.js.
 - `src/components/` : composants d'interface partagés.
-- `src/games/` : un dossier par mini-jeu et le registre des jeux.
+- `src/games/` : un dossier par mini-jeu et le registre des jeux. Chaque jeu déclare ses besoins dans `GAME_META` (`src/lib/config/game.ts`) : `answerFormats`, `minQuestions`, `input`.
 - `src/lib/` : configuration, clients Supabase et Claude (API Anthropic), génération, progression, points.
 - `supabase/migrations/` : schéma de la base.
 - `docs/` : architecture, roadmap, ADR.
