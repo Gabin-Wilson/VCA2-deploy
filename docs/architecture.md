@@ -63,10 +63,12 @@ flowchart LR
 - Un mini-jeu ne dépend que du contrat de jeu : ajouter un jeu, c'est ajouter un dossier dans `src/games/` et une entrée au registre.
 - Toute sortie du modèle est validée par un schéma avant d'être enregistrée.
 - Les pages du professeur exigent le jeton d'administration du cours.
+- Une partie ne peut enregistrer que les questions tirées au lancement (`runs.question_ids`), et une partie de survie s'arrête à la dernière vie : `record_answer` le vérifie en base, sous verrou.
+- Chaque cours est limité à `MAX_GENERATIONS_PER_COURSE` générations IA (`claim_generation_slot`), et, si `TEACHER_ACCESS_CODE` est défini, la création d'un cours exige ce code.
 
 ## Sujets transverses
 
 - Configuration : variables d'environnement, lues et validées une seule fois dans `src/lib/config`. Le serveur valide au démarrage (`src/instrumentation.ts`) les variables Supabase et l'URL publique, et s'arrête en nommant celles qui manquent, sans afficher leur valeur. Les variables OpenAI ne sont exigées qu'à l'appel de `getOpenAIConfig`, pour que l'équipe lance l'application sans la clé personnelle. Les réglages métier (points par difficulté, règle de progression, plafonds de taille de document et de nombre de questions) sont des constantes nommées dans ce module, un fichier par domaine pour éviter les conflits entre zones.
 - Erreurs et journalisation : les routes serveur renvoient une erreur lisible sans détail interne ; le détail est journalisé côté serveur. Un échec de génération n'efface pas les questions déjà enregistrées.
-- Sécurité : pas de compte (ADR 0002). Le jeton d'administration est long et aléatoire. La base est en lecture seule pour le navigateur grâce aux règles d'accès Supabase ; les écritures utilisent la clé secrète côté serveur. Les documents sont dans un espace de stockage privé. Le contenu des documents est une donnée : il ne modifie jamais les consignes données au modèle.
+- Sécurité : pas de compte (ADR 0002). Le jeton d'administration est long et aléatoire. La base est en lecture seule pour le navigateur grâce aux règles d'accès Supabase (seuls les scores des cours publiés sont lisibles) ; les écritures utilisent la clé secrète côté serveur. Les documents sont dans un espace de stockage privé. Le contenu des documents est une donnée : il ne modifie jamais les consignes données au modèle.
 - Tests : tests unitaires sur la logique pure de `src/lib/` (points, progression, validation de la sortie du modèle). Le reste est vérifié à la main sur le parcours complet.

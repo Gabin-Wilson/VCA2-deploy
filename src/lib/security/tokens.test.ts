@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { SECRET_TOKEN_BYTES, SHARE_CODE_ALPHABET, SHARE_CODE_LENGTH } from "@/lib/config/access";
 
-import { generateSecretToken, generateShareCode, hashToken, normalizeShareCode } from "./tokens";
+import {
+  generateSecretToken,
+  generateShareCode,
+  hashToken,
+  normalizeShareCode,
+  secretsMatch,
+} from "./tokens";
 
 describe("generateSecretToken", () => {
   it("returns a base64url string encoding the configured number of bytes", () => {
@@ -49,5 +55,14 @@ describe("generateShareCode", () => {
 describe("normalizeShareCode", () => {
   it("trims and uppercases", () => {
     expect(normalizeShareCode("  ab3d9xkm \n")).toBe("AB3D9XKM");
+  });
+});
+
+describe("secretsMatch", () => {
+  it("accepts the same secret only", () => {
+    expect(secretsMatch("open-sesame", "open-sesame")).toBe(true);
+    expect(secretsMatch("open-sesame", "open-sesamE")).toBe(false);
+    expect(secretsMatch("open", "open-sesame")).toBe(false);
+    expect(secretsMatch("", "open-sesame")).toBe(false);
   });
 });

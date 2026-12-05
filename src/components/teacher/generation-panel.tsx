@@ -25,6 +25,7 @@ import {
 } from "@/lib/generation/api";
 import { DOCUMENT_ACCEPT_ATTRIBUTE, resolveDocumentType } from "@/lib/generation/document-types";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import type { CourseRow } from "@/lib/supabase/types";
 
 /** Props of `GenerationPanel`. */
 export interface GenerationPanelProps {
@@ -32,6 +33,8 @@ export interface GenerationPanelProps {
   adminToken: string;
   /** Documents already attached to the course (`listDocumentsForPanel`). */
   initialDocuments: DocumentSummary[];
+  /** Whether the course is published: generated questions are then live for students at once. */
+  courseStatus: CourseRow["status"];
 }
 
 type Status =
@@ -56,7 +59,11 @@ function formatSize(bytes: number): string {
  * upload URLs created by the server; every database write goes through the
  * admin API routes.
  */
-export function GenerationPanel({ adminToken, initialDocuments }: GenerationPanelProps) {
+export function GenerationPanel({
+  adminToken,
+  initialDocuments,
+  courseStatus,
+}: GenerationPanelProps) {
   const router = useRouter();
   const fieldId = useId();
   const [documents, setDocuments] = useState<DocumentSummary[]>(initialDocuments);
@@ -147,8 +154,12 @@ export function GenerationPanel({ adminToken, initialDocuments }: GenerationPane
         count,
         ...(text ? { pastedText: text } : {}),
       });
+      // Questions have no draft flag: they are live as soon as the course is published.
+      const added = `${result.inserted} question${result.inserted > 1 ? "s" : ""} ajoutée${result.inserted > 1 ? "s" : ""}.`;
       const parts = [
-        `${result.inserted} question${result.inserted > 1 ? "s" : ""} ajoutée${result.inserted > 1 ? "s" : ""} en brouillon.`,
+        courseStatus === "published"
+          ? `${added} Le cours est publié : elles sont déjà visibles par les élèves, relis-les vite.`
+          : added,
       ];
       if (result.rejected > 0) parts.push(`${result.rejected} écartée(s) car invalides.`);
       if (result.truncated.length > 0) {

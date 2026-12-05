@@ -24,11 +24,14 @@ export const publicEnvSchema = z.object({
  * Variables read on the server. The OpenAI ones are optional at startup
  * because only the teammate working on generation holds the key; the
  * generation code requires them through `getOpenAIConfig`.
+ * `TEACHER_ACCESS_CODE` is optional: when set, creating a course requires it
+ * (public deployments); when unset, creation is open (local development).
  */
 export const serverEnvSchema = publicEnvSchema.extend({
   SUPABASE_SECRET_KEY: requiredString,
   OPENAI_API_KEY: optionalString,
   OPENAI_MODEL: optionalString,
+  TEACHER_ACCESS_CODE: optionalString,
 });
 
 /** OpenAI settings, required when generating questions. */

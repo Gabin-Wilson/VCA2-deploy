@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
 import { SECRET_TOKEN_BYTES, SHARE_CODE_ALPHABET, SHARE_CODE_LENGTH } from "@/lib/config/access";
 
@@ -41,4 +41,14 @@ export function generateShareCode(): string {
 /** Normalizes user input before looking up a share code: trims and uppercases. */
 export function normalizeShareCode(input: string): string {
   return input.trim().toUpperCase();
+}
+
+/**
+ * Compares two secrets in constant time. Both are hashed first, so the
+ * comparison works on equal-length digests and neither the length nor the
+ * leading characters of the expected secret leak through response timing.
+ */
+export function secretsMatch(input: string, expected: string): boolean {
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(input), digest(expected));
 }

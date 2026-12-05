@@ -16,6 +16,17 @@ describe("parseEnv", () => {
     expect(env.OPENAI_API_KEY).toBeUndefined();
   });
 
+  it("reads the optional teacher access code, empty meaning unset", () => {
+    expect(parseEnv(serverEnvSchema, validServerEnv).TEACHER_ACCESS_CODE).toBeUndefined();
+    expect(
+      parseEnv(serverEnvSchema, { ...validServerEnv, TEACHER_ACCESS_CODE: "" }).TEACHER_ACCESS_CODE,
+    ).toBeUndefined();
+    expect(
+      parseEnv(serverEnvSchema, { ...validServerEnv, TEACHER_ACCESS_CODE: "prof-2026" })
+        .TEACHER_ACCESS_CODE,
+    ).toBe("prof-2026");
+  });
+
   it("treats empty values as missing", () => {
     const env = parseEnv(serverEnvSchema, { ...validServerEnv, OPENAI_API_KEY: "" });
     expect(env.OPENAI_API_KEY).toBeUndefined();

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { Card } from "@/components/ui/card";
+import { isTeacherCodeRequired } from "@/lib/courses/teacher-access";
 
 import { NewCourseForm } from "./new-course-form";
 
@@ -22,8 +25,19 @@ export default function NewCoursePage() {
           Tu n&apos;as pas besoin de compte. Après la création, tu reçois un lien secret qui te
           permet de gérer le cours : garde-le précieusement.
         </p>
-        <NewCourseForm />
+        <Suspense fallback={<p className="text-muted-foreground">Chargement…</p>}>
+          <CourseForm />
+        </Suspense>
       </Card>
     </main>
   );
+}
+
+/**
+ * Reads the teacher code setting at request time (`connection()`): otherwise
+ * the page would be prerendered at build time with the build's environment.
+ */
+async function CourseForm() {
+  await connection();
+  return <NewCourseForm requireTeacherCode={isTeacherCodeRequired()} />;
 }

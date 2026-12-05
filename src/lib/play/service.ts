@@ -1,6 +1,6 @@
 import "server-only";
 
-import { type GameId, QUESTIONS_PER_RUN } from "@/lib/config/game";
+import { type GameId, SURVIVAL_LIVES } from "@/lib/config/game";
 import { rowToQuestion } from "@/lib/courses/mappers";
 import { questionsForGame, toPublicQuestion } from "@/lib/game/progression";
 import { generateSecretToken, hashToken, normalizeShareCode } from "@/lib/security/tokens";
@@ -18,6 +18,9 @@ const UNIQUE_VIOLATION = "23505";
 
 const COURSE_NOT_FOUND = "Cours introuvable";
 const RUN_FINISHED = "Cette partie est terminée, lance-en une nouvelle";
+/** Error messages raised by `record_answer` (see the migration). */
+const DB_QUESTION_NOT_IN_RUN = "question_not_in_run";
+const DB_RUN_OVER = "run_over";
 const NICKNAME_TAKEN = "Ce pseudo est déjà pris dans ce cours";
 const BAD_PLAYER = "Joueur non reconnu, rejoins le cours à nouveau";
 const NO_QUESTIONS = "Ce cours ne contient pas encore de questions";
@@ -129,7 +132,13 @@ export async function startRun(
 
   const { data: run, error: runError } = await db
     .from("runs")
-    .insert({ player_id: player.id, course_id: player.courseId, game_id: gameId })
+    .insert({
+      player_id: player.id,
+      course_id: player.courseId,
+      game_id: gameId,
+      // The run's question list: record_answer refuses any other question.
+      question_ids: selected.map((question) => question.id),
+    })
     .select("id")
     .single();
   if (runError) throw new Error(`Run creation failed: ${runError.message}`);
@@ -143,8 +152,8 @@ export async function startRun(
  * decided here: correctness from the stored answer, points from the clamped
  * elapsed time, the run total and the leaderboard through `record_answer`.
  *
- * @throws {PlayError} 404 when the run is not the player's or the question is not in its course,
- *   409 when the question was already answered in this run.
+ * @throws {PlayError} 404 when the run is not the player's or the question is not in its course or
+ *   in the run's question list, 409 when the question was already answered or the run is over.
  */
 export async function submitAnswer(
   player: AuthenticatedPlayer,
@@ -160,18 +169,6 @@ export async function submitAnswer(
   if (runError) throw new Error(`Run lookup failed: ${runError.message}`);
   // A run of another player looks like an unknown run.
   if (!run || run.player_id !== player.id) throw new PlayError(404, RUN_NOT_FOUND);
-
-  // Runs do not store their question list, so cap the answers instead: a
-  // client cannot farm points by answering every course question in one run.
-  // Survival plays the whole course, so the course size is its natural cap.
-  if (run.game_id !== "survival") {
-    const { count, error: countError } = await db
-      .from("answers")
-      .select("id", { count: "exact", head: true })
-      .eq("run_id", run.id);
-    if (countError) throw new Error(`Answer count failed: ${countError.message}`);
-    if ((count ?? 0) >= QUESTIONS_PER_RUN) throw new PlayError(409, RUN_FINISHED);
-  }
 
   const { data: question, error: questionError } = await db
     .from("questions")
@@ -191,9 +188,15 @@ export async function submitAnswer(
     p_is_correct: grade.correct,
     p_elapsed_ms: grade.elapsedMs,
     p_points: grade.points,
+    // Survival ends after its last life; the other games are capped by the run's question list.
+    p_max_wrong: run.game_id === "survival" ? SURVIVAL_LIVES : null,
   });
   if (recordError) {
     if (recordError.code === UNIQUE_VIOLATION) throw new PlayError(409, ALREADY_ANSWERED);
+    if (recordError.message === DB_QUESTION_NOT_IN_RUN) {
+      throw new PlayError(404, QUESTION_NOT_FOUND);
+    }
+    if (recordError.message === DB_RUN_OVER) throw new PlayError(409, RUN_FINISHED);
     throw new Error(`Answer recording failed: ${recordError.message}`);
   }
 

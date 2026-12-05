@@ -16,8 +16,12 @@ import { answerSubmissionSchema } from "@/lib/game/types";
  */
 export const USER_FACING_FIELDS: readonly string[] = ["shareCode", "nickname"];
 
-/** Control characters (tabs and newlines included) have no place in a nickname. */
-const CONTROL_CHARS = /\p{Cc}/u;
+/**
+ * Control characters (tabs and newlines included) and invisible format
+ * characters (zero-width, bidi overrides) have no place in a nickname: they
+ * allow look-alike names or text that reads reversed on the leaderboard.
+ */
+const FORBIDDEN_CHARS = /[\p{Cc}\p{Cf}]/u;
 
 const uuidField = z.uuid({ error: "Identifiant invalide" });
 
@@ -27,13 +31,13 @@ const playerTokenField = z
   .max(PLAYER_TOKEN_MAX_LENGTH, "Jeton invalide");
 
 /**
- * A nickname as typed by a student: control characters rejected, outer
+ * A nickname as typed by a student: control and format characters rejected, outer
  * whitespace trimmed, inner whitespace runs collapsed to one space, then the
  * length checked in characters (code points, like the database check).
  */
 export const nicknameSchema = z
   .string({ error: "Pseudo invalide" })
-  .refine((value) => !CONTROL_CHARS.test(value), "Le pseudo contient des caractères interdits")
+  .refine((value) => !FORBIDDEN_CHARS.test(value), "Le pseudo contient des caractères interdits")
   .transform((value) => value.replace(/\s+/g, " ").trim())
   .refine(
     (value) => Array.from(value).length >= NICKNAME_MIN_LENGTH,

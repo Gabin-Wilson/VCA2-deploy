@@ -41,6 +41,7 @@ Tout passe par des variables d'environnement, listées dans `.env.example`.
 
 - `OPENAI_API_KEY` : clé API OpenAI, serveur uniquement. Pas de valeur par défaut. Facultative au démarrage : seule la génération des questions l'exige.
 - `OPENAI_MODEL` : identifiant du modèle utilisé pour générer les questions. Pas de valeur par défaut. Facultatif au démarrage, comme la clé.
+- `TEACHER_ACCESS_CODE` : code d'accès professeur, serveur uniquement. Facultatif, sans valeur par défaut. S'il est défini, la création d'un cours exige ce code (champ « Code professeur » sur `/prof/nouveau`) ; s'il est vide ou absent, la création reste ouverte à tous. À définir sur le déploiement public : sans lui, n'importe qui peut créer des cours et consommer le budget OpenAI (déjà plafonné à 5 générations par cours).
 - `NEXT_PUBLIC_SUPABASE_URL` : URL du projet Supabase.
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` : clé publique Supabase, utilisée par le navigateur (lecture seule).
 - `SUPABASE_SECRET_KEY` : clé secrète Supabase, serveur uniquement (écritures).

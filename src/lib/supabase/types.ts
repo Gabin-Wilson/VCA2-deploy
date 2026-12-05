@@ -13,6 +13,7 @@ export type Database = {
           share_code: string;
           admin_token_hash: string;
           status: "draft" | "published";
+          generation_count: number;
           created_at: string;
         };
         Insert: {
@@ -21,6 +22,7 @@ export type Database = {
           share_code: string;
           admin_token_hash: string;
           status?: "draft" | "published";
+          generation_count?: number;
           created_at?: string;
         };
         Update: {
@@ -29,6 +31,7 @@ export type Database = {
           share_code?: string;
           admin_token_hash?: string;
           status?: "draft" | "published";
+          generation_count?: number;
           created_at?: string;
         };
         Relationships: [];
@@ -127,6 +130,7 @@ export type Database = {
           course_id: string;
           game_id: string;
           points: number;
+          question_ids: string[];
           started_at: string;
         };
         Insert: {
@@ -135,6 +139,7 @@ export type Database = {
           course_id: string;
           game_id: string;
           points?: number;
+          question_ids?: string[];
           started_at?: string;
         };
         Update: {
@@ -143,6 +148,7 @@ export type Database = {
           course_id?: string;
           game_id?: string;
           points?: number;
+          question_ids?: string[];
           started_at?: string;
         };
         Relationships: [];
@@ -218,8 +224,18 @@ export type Database = {
           p_is_correct: boolean;
           p_elapsed_ms: number;
           p_points: number;
+          /** Wrong answers after which the run is over; `null` when the game has no limit. */
+          p_max_wrong: number | null;
         };
         Returns: number;
+      };
+      claim_generation_slot: {
+        Args: { p_course_id: string; p_max: number };
+        Returns: boolean;
+      };
+      is_course_published: {
+        Args: { p_course_id: string };
+        Returns: boolean;
       };
     };
     Enums: Record<string, never>;

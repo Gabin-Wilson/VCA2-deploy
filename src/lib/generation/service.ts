@@ -4,7 +4,11 @@ import { randomUUID } from "node:crypto";
 
 import { DOCUMENTS_BUCKET } from "@/lib/config/storage";
 import { ConfigError } from "@/lib/config/env";
-import { MAX_DOCUMENT_SIZE_BYTES, MAX_DOCUMENTS_PER_COURSE } from "@/lib/config/generation";
+import {
+  MAX_DOCUMENT_SIZE_BYTES,
+  MAX_DOCUMENTS_PER_COURSE,
+  MAX_GENERATIONS_PER_COURSE,
+} from "@/lib/config/generation";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { DocumentRow } from "@/lib/supabase/types";
 
@@ -241,13 +245,30 @@ function openAIClientOrThrow(): OpenAIGenerationClient {
 }
 
 /**
+ * Takes one of the course's generation slots, atomically. The slot is spent
+ * for good, even if the OpenAI call then fails: the call is what costs money.
+ *
+ * @throws {GenerationError} 429 when the course reached `MAX_GENERATIONS_PER_COURSE`.
+ */
+async function claimGenerationSlot(courseId: string): Promise<void> {
+  const { data, error } = await getSupabaseAdmin().rpc("claim_generation_slot", {
+    p_course_id: courseId,
+    p_max: MAX_GENERATIONS_PER_COURSE,
+  });
+  if (error) throw new Error(`Generation slot claim failed: ${error.message}`);
+  if (!data) throw new GenerationError("Limite de générations atteinte pour ce cours", 429);
+}
+
+/**
  * Generates questions from the course documents and the pasted text, then
  * adds the valid ones to the course. Existing questions and the course status
- * are left untouched, so a failure never loses anything.
+ * are left untouched, so a failure never loses anything. Each call uses one
+ * of the course's `MAX_GENERATIONS_PER_COURSE` generations.
  *
  * @param courseId - Course checked by the caller.
  * @param options - Questions requested and optional pasted text.
- * @throws {GenerationError} With a French message for the teacher.
+ * @throws {GenerationError} With a French message for the teacher, 429 when the
+ *   course has no generation left.
  */
 export async function runGeneration(
   courseId: string,
@@ -259,6 +280,9 @@ export async function runGeneration(
   const rows = await listDocuments(courseId);
   const documents = await Promise.all(rows.map(downloadDocument));
   const input = await prepareModelInput({ documents, pastedText: options.pastedText });
+  // After the input checks, so an empty request does not spend a slot, and
+  // before the only call that costs money.
+  await claimGenerationSlot(courseId);
   const { questions, rejected } = await generateQuestions({
     client,
     model,

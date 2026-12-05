@@ -10,6 +10,12 @@ export const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 /** Most documents attached to one course. */
 export const MAX_DOCUMENTS_PER_COURSE = 5;
 
+/**
+ * Most AI generations one course may run, failed ones included: each call
+ * costs money on the personal OpenAI key. Enforced by `claim_generation_slot`.
+ */
+export const MAX_GENERATIONS_PER_COURSE = 5;
+
 /** Questions requested from the model when the teacher does not choose. */
 export const DEFAULT_QUESTIONS_PER_GENERATION = 15;
 
@@ -56,6 +62,20 @@ export const MAX_PASTED_TEXT_CHARS = 50_000;
  * characters. Longer text is truncated to cap the cost of a generation.
  */
 export const MAX_EXTRACTED_TEXT_CHARS = 60_000;
+
+/**
+ * Limits given to officeparser when it reads a Word or PowerPoint file, to
+ * stop zip bombs. Its defaults (512 MB, 2 million XML elements) are far above
+ * what a 10 MB course document needs.
+ */
+export const OFFICE_DECOMPRESSION_LIMITS = {
+  /** Total size of the unzipped files, in bytes (50 MB). */
+  maxUncompressedBytes: 50 * 1024 * 1024,
+  /** XML elements read from the document. */
+  maxXmlElements: 200_000,
+  /** Characters of raw markup kept on nodes (2 million). */
+  maxRawContentLength: 2_000_000,
+} as const;
 
 /** Longest file name kept in a storage path, in characters (extension included). */
 export const MAX_STORED_FILE_NAME_CHARS = 100;

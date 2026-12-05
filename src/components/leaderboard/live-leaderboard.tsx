@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { GAME_IDS, type GameId } from "@/lib/config/game";
@@ -30,6 +30,14 @@ export interface LiveLeaderboardProps {
 type Tab = "global" | GameId;
 type Status = "loading" | "ready" | "error";
 
+/**
+ * Source of channel topic suffixes. realtime-js hands back the existing
+ * channel for a reused topic, and `on()` after `subscribe()` throws: several
+ * boards on one page, or a remount while the previous channel is still
+ * leaving (Strict Mode), must each get a topic of their own.
+ */
+let channelSequence = 0;
+
 const SELECT = "course_id, player_id, nickname, game_id, best_points, updated_at";
 
 /**
@@ -49,6 +57,8 @@ export function LiveLeaderboard({
   const [status, setStatus] = useState<Status>("loading");
   const [live, setLive] = useState(false);
   const [tab, setTab] = useState<Tab>("global");
+  // useId returns colons (":r1:"): keep to characters safe in a topic name.
+  const instanceId = useId().replace(/[^A-Za-z0-9_-]/g, "");
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +87,7 @@ export function LiveLeaderboard({
     };
 
     const channel = supabase
-      .channel(`scores:${courseId}`)
+      .channel(`scores:${courseId}:${instanceId}:${(channelSequence += 1)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "scores", filter: `course_id=eq.${courseId}` },
@@ -98,7 +108,7 @@ export function LiveLeaderboard({
       cancelled = true;
       void supabase.removeChannel(channel);
     };
-  }, [courseId]);
+  }, [courseId, instanceId]);
 
   const activeGame: GameId | undefined = gameId ?? (tab === "global" ? undefined : tab);
   const ranked = useMemo(() => rankScores(rows, { gameId: activeGame }), [rows, activeGame]);

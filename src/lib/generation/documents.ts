@@ -10,6 +10,7 @@ import {
   MAX_DOCUMENTS_PER_COURSE,
   MAX_EXTRACTED_TEXT_CHARS,
   MAX_PASTED_TEXT_CHARS,
+  OFFICE_DECOMPRESSION_LIMITS,
 } from "@/lib/config/generation";
 
 import { resolveDocumentType } from "./document-types";
@@ -58,6 +59,8 @@ export const extractOfficeText: OfficeTextExtractor = async (data, kind) => {
     fileType: kind,
     // Never fetch helper assets from a CDN while reading a course document.
     allowRemoteAssets: false,
+    // Tighter than the defaults: the file is untrusted and small.
+    decompressionLimits: OFFICE_DECOMPRESSION_LIMITS,
   });
   return (await ast.to("text")).value;
 };

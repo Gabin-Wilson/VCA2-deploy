@@ -76,6 +76,7 @@ async function AdminContent({ params }: Pick<PageProps<"/admin/[token]">, "param
           <GenerationPanel
             adminToken={token}
             initialDocuments={await listDocumentsForPanel(course.id)}
+            courseStatus={course.status}
           />
         }
       />

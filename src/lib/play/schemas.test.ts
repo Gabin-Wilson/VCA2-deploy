@@ -45,6 +45,12 @@ describe("joinRequestSchema", () => {
     }
   });
 
+  it("rejects invisible format characters (zero-width, bidi overrides)", () => {
+    for (const nickname of ["a\u200Bb", "a\u200Fb", "\u202Eabc", "a\u2066b", "\uFEFFa"]) {
+      expect(joinRequestSchema.safeParse({ shareCode: "ABCD2345", nickname }).success).toBe(false);
+    }
+  });
+
   it("rejects a missing or oversized share code", () => {
     expect(joinRequestSchema.safeParse({ nickname: "Léa" }).success).toBe(false);
     expect(joinRequestSchema.safeParse({ shareCode: "  ", nickname: "Léa" }).success).toBe(false);
