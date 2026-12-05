@@ -1,6 +1,7 @@
 import type { GameDefinition } from "@/lib/game/contract";
 
 import { quizChrono } from "./quiz-chrono";
+import { survival } from "./survival";
 
 /**
  * Registry of the mini-games. To add a game: create `src/games/<id>/` with a
@@ -8,7 +9,7 @@ import { quizChrono } from "./quiz-chrono";
  * `src/lib/config/game.ts`, then add a `GameDefinition` entry to this array.
  * Nothing else needs to change.
  */
-export const GAMES: GameDefinition[] = [quizChrono];
+export const GAMES: GameDefinition[] = [quizChrono, survival];
 
 /** Finds a registered game by id, or `undefined` when unknown. */
 export function getGame(id: string): GameDefinition | undefined {
