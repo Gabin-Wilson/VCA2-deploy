@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { GAME_IDS } from "@/lib/config/game";
 
-import { availableGameIds, countByFormat } from "./availability";
+import { availableGameIds, compatibleQuestionCount, countByFormat } from "./availability";
 
 const NONE = { number: 0, word: 0, phrase: 0 };
 
@@ -32,5 +32,15 @@ describe("availableGameIds", () => {
       "quiz-chrono",
       "falling-answers",
     ]);
+  });
+});
+
+describe("compatibleQuestionCount", () => {
+  it("sums the questions of every format a game plays", () => {
+    expect(compatibleQuestionCount("quiz-chrono", { number: 2, word: 3, phrase: 4 })).toBe(9);
+  });
+
+  it("is zero for a course without questions", () => {
+    expect(compatibleQuestionCount("survival", NONE)).toBe(0);
   });
 });

@@ -13,6 +13,14 @@ export function countByFormat(
   return counts;
 }
 
+/** Number of questions of a course a mini-game can play, whatever the teacher chose. */
+export function compatibleQuestionCount(
+  gameId: GameId,
+  formatCounts: Record<AnswerFormat, number>,
+): number {
+  return GAME_META[gameId].answerFormats.reduce((sum, format) => sum + formatCounts[format], 0);
+}
+
 /**
  * Whether a course can offer a mini-game: the teacher did not disable it and
  * the course has at least `minQuestions` questions of the game's formats.
@@ -23,9 +31,7 @@ export function isGameAvailable(
   disabledGames: readonly string[],
 ): boolean {
   if (disabledGames.includes(gameId)) return false;
-  const { answerFormats, minQuestions } = GAME_META[gameId];
-  const compatible = answerFormats.reduce((sum, format) => sum + formatCounts[format], 0);
-  return compatible >= minQuestions;
+  return compatibleQuestionCount(gameId, formatCounts) >= GAME_META[gameId].minQuestions;
 }
 
 /**

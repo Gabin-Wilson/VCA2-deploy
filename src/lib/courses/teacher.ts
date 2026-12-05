@@ -173,3 +173,17 @@ export async function setCourseStatus(
   if (error) throw new Error(`Course status update failed: ${error.message}`);
   return "ok";
 }
+
+/**
+ * Replaces the mini-games hidden from the students of a course.
+ *
+ * @param disabledGames - Validated game ids (see `disabledGamesSchema`).
+ * @throws If the update fails.
+ */
+export async function setDisabledGames(courseId: string, disabledGames: string[]): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("courses")
+    .update({ disabled_games: disabledGames })
+    .eq("id", courseId);
+  if (error) throw new Error(`Disabled games update failed: ${error.message}`);
+}

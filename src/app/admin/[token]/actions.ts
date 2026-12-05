@@ -6,7 +6,8 @@ import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
 import { resolveAdminCourse } from "@/lib/courses/admin";
 import { ADMIN_ACCESS_FIELDS } from "@/lib/courses/admin-access";
 import type { ActionState, LessonFormValues, QuestionFormValues } from "@/lib/courses/action-state";
-import { questionInputSchema } from "@/lib/courses/schemas";
+import { GAME_IDS } from "@/lib/config/game";
+import { disabledGamesSchema, questionInputSchema } from "@/lib/courses/schemas";
 import {
   lessonIdSchema,
   lessonInputSchema,
@@ -24,6 +25,7 @@ import {
   addQuestion,
   deleteQuestion,
   setCourseStatus,
+  setDisabledGames,
   updateQuestion,
 } from "@/lib/courses/teacher";
 import type { CourseRow } from "@/lib/supabase/types";
@@ -291,5 +293,28 @@ export async function updateOverviewAction(
   } catch (error) {
     console.error("updateOverviewAction failed", error);
     return { error: GENERIC_ERROR, values: text(formData, "overview") };
+  }
+}
+
+/**
+ * Saves which mini-games students are offered. The form lists the games left
+ * checked (`offeredGame`); the others are stored as hidden.
+ */
+export async function updateDisabledGamesAction(
+  _previous: ActionState<string[]>,
+  formData: FormData,
+): Promise<ActionState<string[]>> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    const offered = formData.getAll("offeredGame");
+    const parsed = disabledGamesSchema.safeParse(GAME_IDS.filter((id) => !offered.includes(id)));
+    if (!parsed.success) return { error: parsed.error.issues[0].message };
+    await setDisabledGames(course.id, parsed.data);
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("updateDisabledGamesAction failed", error);
+    return { error: GENERIC_ERROR };
   }
 }

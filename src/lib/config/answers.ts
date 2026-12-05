@@ -43,3 +43,14 @@ export const ANSWER_FORMAT_TARGET_LABELS: Record<AnswerFormatTarget, string> = {
   number: "Surtout des réponses numériques",
   word: "Surtout des réponses en un mot",
 };
+
+/**
+ * Label of each answer format on a question of the teacher list. `null`
+ * means no badge: a phrase is the common case, so only the typeable formats
+ * are flagged.
+ */
+export const ANSWER_FORMAT_BADGE_LABELS: Record<AnswerFormat, string | null> = {
+  number: "Nombre",
+  word: "Mot",
+  phrase: null,
+};

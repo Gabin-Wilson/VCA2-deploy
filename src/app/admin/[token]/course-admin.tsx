@@ -10,6 +10,7 @@ import { DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { getPublicConfig } from "@/lib/config/public";
 import type { AdminAccess } from "@/lib/courses/admin-access";
 import { rowToQuestion } from "@/lib/courses/mappers";
+import { countByFormat } from "@/lib/game/availability";
 import { listQuestions } from "@/lib/courses/teacher";
 import { listDocumentsForPanel } from "@/lib/generation/service";
 import { listLessons } from "@/lib/lessons/service";
@@ -20,6 +21,7 @@ import type { CourseRow } from "@/lib/supabase/types";
 import { AddQuestionForm } from "./add-question-form";
 import { CopyField } from "./copy-field";
 import { DocumentsSection } from "./documents-section";
+import { GamesSection } from "./games-section";
 import { LessonsSection } from "./lessons-section";
 import { PublishControl } from "./publish-control";
 import { QuestionCard } from "./question-card";
@@ -89,6 +91,12 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
         <PublishControl access={access} status={course.status} questionCount={questions.length} />
         {published ? <SharePanel appUrl={appUrl} shareCode={course.share_code} /> : null}
       </section>
+
+      <GamesSection
+        access={access}
+        formatCounts={countByFormat(questions)}
+        disabledGames={course.disabled_games}
+      />
 
       {librarySlot}
 
