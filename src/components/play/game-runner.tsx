@@ -306,7 +306,7 @@ function GameShell({
 }: GameShellProps) {
   const board = isGameId(gameId);
   return (
-    <div data-fullscreen className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col">
       <div className="border-b border-border bg-card">
         <div
           className={`mx-auto flex h-16 w-full items-center gap-3 px-4 sm:px-6 lg:px-8 ${board ? "max-w-6xl" : "max-w-3xl"}`}

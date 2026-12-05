@@ -9,13 +9,7 @@ import { getPublishedCourseByShareCode } from "@/lib/play/service";
 export default function ReviewPage({ params }: PageProps<"/c/[shareCode]/reviser">) {
   return (
     // The runner brings its own frame (top bar, main area).
-    <Suspense
-      fallback={
-        <p data-fullscreen className="p-6 text-muted-foreground">
-          Chargement…
-        </p>
-      }
-    >
+    <Suspense fallback={<p className="p-6 text-muted-foreground">Chargement…</p>}>
       <ReviewContent params={params} />
     </Suspense>
   );

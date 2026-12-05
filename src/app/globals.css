@@ -51,7 +51,7 @@
   --on-danger: light-dark(#ffffff, #15171d);
   --danger-soft: light-dark(#fce2e1, #3b1a19);
 
-  /* Answers A to D: fill, letter chip, and the vivid colour of the correct answer once revealed */
+  /* Answers A to D: fill and letter chip. Once revealed, right = success, wrong = danger. */
   --answer-a: light-dark(#6492f3, #719fe6);
   --answer-b: light-dark(#9c7cf4, #b58ce9);
   --answer-c: light-dark(#f7b866, #c29733);
@@ -62,11 +62,6 @@
   --answer-c-key: light-dark(#ca782f, #f7e1ac);
   --answer-d-key: light-dark(#903b20, #f8d1b8);
   --on-answer-key: light-dark(#ffffff, #15171d);
-  --answer-a-vivid: light-dark(#2563eb, #60a5fa);
-  --answer-b-vivid: light-dark(#7c3aed, #c084fc);
-  --answer-c-vivid: light-dark(#f59e0b, #fbbf24);
-  --answer-d-vivid: light-dark(#9a3412, #fdba74);
-  --on-answer-vivid: light-dark(#ffffff, #15171d);
 
   /* Podium */
   --podium-silver: #cfd6e0;
@@ -79,12 +74,6 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-}
-
-/* A game and the projected leaderboard take the whole screen: they mark their root with
-   data-fullscreen and the site header steps aside (no client code has to read the URL). */
-body:has([data-fullscreen]) [data-site-header] {
-  display: none;
 }
 
 @theme inline {
@@ -121,11 +110,6 @@ body:has([data-fullscreen]) [data-site-header] {
   --color-answer-c-key: var(--answer-c-key);
   --color-answer-d-key: var(--answer-d-key);
   --color-on-answer-key: var(--on-answer-key);
-  --color-answer-a-vivid: var(--answer-a-vivid);
-  --color-answer-b-vivid: var(--answer-b-vivid);
-  --color-answer-c-vivid: var(--answer-c-vivid);
-  --color-answer-d-vivid: var(--answer-d-vivid);
-  --color-on-answer-vivid: var(--on-answer-vivid);
   --color-podium-silver: var(--podium-silver);
   --color-podium-bronze: var(--podium-bronze);
   --font-sans: var(--font-nunito);

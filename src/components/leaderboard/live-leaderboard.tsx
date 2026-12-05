@@ -130,11 +130,7 @@ export function LiveLeaderboard({
             {title}
           </h2>
         ) : (
-          <div
-            role="tablist"
-            aria-label="Classements"
-            className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 pb-1"
-          >
+          <div role="tablist" aria-label="Classements" className="grid w-full grid-cols-2 gap-2">
             {(["global", ...GAME_IDS] as Tab[]).map((id) => (
               <button
                 key={id}
@@ -142,7 +138,7 @@ export function LiveLeaderboard({
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`min-h-11 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                className={`min-h-11 rounded-md px-2 py-1 text-sm leading-tight font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   tab === id
                     ? "bg-primary text-on-primary"
                     : "bg-muted text-muted-foreground hover:text-foreground"

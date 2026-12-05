@@ -17,11 +17,7 @@ import { getPublishedCourseByShareCode } from "@/lib/play/service";
 export default function LeaderboardPage({ params }: PageProps<"/c/[shareCode]/classement">) {
   return (
     // Projected on a classroom screen: always the dark theme, whatever the device prefers.
-    <div
-      data-theme="dark"
-      data-fullscreen
-      className="flex min-h-dvh flex-1 flex-col bg-background text-foreground"
-    >
+    <div data-theme="dark" className="flex min-h-dvh flex-1 flex-col bg-background text-foreground">
       <Suspense fallback={<p className="p-8 text-xl text-muted-foreground">Chargement…</p>}>
         <LeaderboardContent params={params} />
       </Suspense>

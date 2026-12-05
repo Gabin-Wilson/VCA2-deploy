@@ -147,11 +147,12 @@ export function QuizChrono({ questions, submitAnswer, onFinish }: GameProps) {
 
       {revealed ? (
         <div className="flex flex-col gap-3">
-          <p
-            className={`rounded-md px-4 py-3 text-lg font-bold ${revealed.result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}
-          >
-            {revealed.result.correct ? `Bravo ! +${revealed.result.points} pts` : "Raté, +0 pt"}
-          </p>
+          {/* A miss shows no verdict box: the red answer and its cross already say it. */}
+          {revealed.result.correct ? (
+            <p className="rounded-md bg-success-soft px-4 py-3 text-lg font-bold text-success">
+              Bravo ! +{revealed.result.points} pts
+            </p>
+          ) : null}
           <AnswerFeedback
             result={revealed.result}
             choice={revealed.choice}

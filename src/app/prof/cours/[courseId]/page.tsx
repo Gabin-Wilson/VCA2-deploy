@@ -25,7 +25,7 @@ export const metadata: Metadata = {
  */
 export default function OwnerCoursePage({ params }: PageProps<"/prof/cours/[courseId]">) {
   return (
-    <Page>
+    <Page width="wide">
       <Link
         href={TEACHER_HOME_PATH}
         className="self-start text-sm font-bold text-muted-foreground underline underline-offset-4 hover:text-foreground"

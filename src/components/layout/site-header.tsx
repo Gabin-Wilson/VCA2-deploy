@@ -5,15 +5,15 @@ import { NavLinks } from "./nav-links";
 import { ThemeToggle } from "./theme-toggle";
 
 /**
- * Header of every page: logo back to the home page, and the two places anyone
- * can go from anywhere. A screen that needs the whole viewport (a game, the
- * projected leaderboard) sets `data-fullscreen` on its root and the header
- * hides itself through CSS (`globals.css`), so no client code reads the URL here.
+ * Header of every standard page (rendered by `Page`): logo back to the home
+ * page, the two places anyone can go from anywhere, and the theme switch.
  */
-export function SiteHeader() {
+export function SiteHeader({ wide = false }: { wide?: boolean }) {
   return (
-    <header data-site-header className="border-b border-border bg-card">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="border-b border-border bg-card">
+      <div
+        className={`mx-auto flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 ${wide ? "max-w-[96rem]" : "max-w-6xl"}`}
+      >
         <Link
           href="/"
           className="flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
