@@ -1,0 +1,27 @@
+# Copies main from the team repository (Leo-Batilliot/VCA2) into this mirror
+# so Vercel, connected to this repository, redeploys on every team push.
+# This file lives on the default branch `sync` because `main` is overwritten
+# on each copy.
+name: Mirror upstream main
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: mirror
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy upstream main into this repository
+        run: |
+          git init -q
+          git fetch -q https://github.com/Leo-Batilliot/VCA2.git main
+          git push --force \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
+            FETCH_HEAD:refs/heads/main
