@@ -5,7 +5,13 @@ import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Textarea } from "@/components/ui/input";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import {
+  ANSWER_FORMAT_TARGET_LABELS,
+  ANSWER_FORMAT_TARGETS,
+  DEFAULT_ANSWER_FORMAT_TARGET,
+  type AnswerFormatTarget,
+} from "@/lib/config/answers";
 import {
   DEFAULT_QUESTIONS_PER_GENERATION,
   MAX_DOCUMENT_SIZE_BYTES,
@@ -65,6 +71,9 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
   const [documents, setDocuments] = useState<DocumentSummary[]>(initialDocuments);
   const [pastedText, setPastedText] = useState("");
   const [count, setCount] = useState(DEFAULT_QUESTIONS_PER_GENERATION);
+  const [answerFormatTarget, setAnswerFormatTarget] = useState<AnswerFormatTarget>(
+    DEFAULT_ANSWER_FORMAT_TARGET,
+  );
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [fileErrors, setFileErrors] = useState<string[]>([]);
 
@@ -148,6 +157,7 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
       const text = pastedText.trim();
       const result = await callApi<GenerationResult>(GENERATE_API_PATH, "POST", {
         count,
+        answerFormatTarget,
         ...(text ? { pastedText: text } : {}),
       });
       // Questions have no draft flag: they are live as soon as the course is published.
@@ -269,6 +279,25 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
             }}
             className="max-w-28"
           />
+        </Field>
+
+        <Field
+          label="Type de réponses visé"
+          htmlFor={`${fieldId}-format`}
+          hint="Les mini-jeux à réponse tapée n'utilisent que les questions numériques ou en un mot."
+        >
+          <Select
+            id={`${fieldId}-format`}
+            value={answerFormatTarget}
+            disabled={busy}
+            onChange={(event) => setAnswerFormatTarget(event.target.value as AnswerFormatTarget)}
+          >
+            {ANSWER_FORMAT_TARGETS.map((target) => (
+              <option key={target} value={target}>
+                {ANSWER_FORMAT_TARGET_LABELS[target]}
+              </option>
+            ))}
+          </Select>
         </Field>
 
         <Button type="submit" size="lg" fullWidth disabled={!canGenerate}>

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { MAX_TYPED_DECIMALS, MAX_WORD_LENGTH, MIN_WORD_LENGTH } from "@/lib/config/answers";
+import { CHOICES_PER_QUESTION } from "@/lib/config/generation";
+
 import {
   buildSystemPrompt,
   buildUserInstructions,
@@ -52,5 +55,32 @@ describe("buildUserInstructions", () => {
     expect(text).toContain("<notions_existantes>\nE1 : Les planètes\n</notions_existantes>");
     expect(text).toContain("laisse lessons vide");
     expect(text).toContain("laisse overview vide");
+  });
+
+  it("asks for bare answers when the target is mixed or omitted", () => {
+    for (const context of [fresh, { ...fresh, answerFormatTarget: "mixed" as const }]) {
+      const text = buildUserInstructions(10, context);
+      expect(text).toContain("naturellement un nombre ou un seul mot");
+      expect(text).toContain(`au plus ${MAX_TYPED_DECIMALS} chiffres après la virgule`);
+      expect(text).not.toContain("la grande majorité");
+    }
+  });
+
+  it("asks for mostly numeric answers when the target is number", () => {
+    const text = buildUserInstructions(10, { ...fresh, answerFormatTarget: "number" });
+    expect(text).toContain("la grande majorité des questions ont pour bonne réponse un nombre nu");
+    expect(text).toContain("sans unité ni séparateur de milliers");
+    expect(text).toContain(`au plus ${MAX_TYPED_DECIMALS} chiffres après la virgule`);
+    expect(text).toContain(`Les ${CHOICES_PER_QUESTION - 1} mauvaises réponses`);
+    expect(text).not.toContain("seul mot (lettres");
+  });
+
+  it("asks for mostly one-word answers when the target is word", () => {
+    const text = buildUserInstructions(10, { ...fresh, answerFormatTarget: "word" });
+    expect(text).toContain("la grande majorité des questions ont pour bonne réponse un seul mot");
+    expect(text).toContain(`de ${MIN_WORD_LENGTH} à ${MAX_WORD_LENGTH} lettres`);
+    expect(text).toContain("accents autorisés");
+    expect(text).toContain(`Les ${CHOICES_PER_QUESTION - 1} mauvaises réponses`);
+    expect(text).not.toContain("un nombre nu");
   });
 });
