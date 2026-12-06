@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Page } from "@/components/layout/page";
 import { getPublicConfig } from "@/lib/config/public";
 import { findCourseByAdminToken } from "@/lib/courses/admin";
+import { trimTrailingChars } from "@/lib/text";
 
 import { CopyField } from "./copy-field";
 import { CourseAdmin } from "./course-admin";
@@ -28,7 +29,7 @@ async function AdminContent({ params }: Pick<PageProps<"/admin/[token]">, "param
   const course = await findCourseByAdminToken(token);
   if (!course) notFound();
 
-  const appUrl = getPublicConfig().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  const appUrl = trimTrailingChars(getPublicConfig().NEXT_PUBLIC_APP_URL, "/");
 
   return (
     <CourseAdmin

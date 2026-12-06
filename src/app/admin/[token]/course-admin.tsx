@@ -20,6 +20,7 @@ import { countByFormat } from "@/lib/game/availability";
 import { parseGameSpeed } from "@/lib/game/timing";
 import type { Question } from "@/lib/game/types";
 import type { CourseRow } from "@/lib/supabase/types";
+import { trimTrailingChars } from "@/lib/text";
 
 import { AddQuestionForm } from "./add-question-form";
 import { CopyField } from "./copy-field";
@@ -61,7 +62,7 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
       questionCounts[question.lessonId] = (questionCounts[question.lessonId] ?? 0) + 1;
     }
   }
-  const appUrl = getPublicConfig().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  const appUrl = trimTrailingChars(getPublicConfig().NEXT_PUBLIC_APP_URL, "/");
   const published = course.status === "published";
 
   return (

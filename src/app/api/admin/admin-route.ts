@@ -49,11 +49,11 @@ export async function handleAdminRequest<Schema extends z.ZodType>(
   } catch (error) {
     if (error instanceof GenerationError) {
       if (error.status >= 500 || error.cause) {
-        console.error(`${label} failed:`, error.message, error.cause);
+        console.error("%s failed:", label, error.message, error.cause);
       }
       return jsonError(error.message, error.status);
     }
-    console.error(`${label} failed:`, error);
+    console.error("%s failed:", label, error);
     return jsonError("Une erreur inattendue est survenue. Réessayer.", 500);
   }
 }

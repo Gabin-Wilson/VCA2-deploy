@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { COVER_MIME_TYPES, COVERS_BUCKET, MAX_COVER_SIZE_BYTES } from "@/lib/config/storage";
+import { trimTrailingChars } from "@/lib/text";
 
 /** An accepted cover image MIME type. */
 export type CoverMimeType = keyof typeof COVER_MIME_TYPES;
@@ -52,7 +53,7 @@ export function coverPublicUrl(
   path: string | null | undefined,
 ): string | null {
   if (!path) return null;
-  const base = supabaseUrl.replace(/\/+$/, "");
+  const base = trimTrailingChars(supabaseUrl, "/");
   const encoded = path.split("/").map(encodeURIComponent).join("/");
   return `${base}/storage/v1/object/public/${COVERS_BUCKET}/${encoded}`;
 }

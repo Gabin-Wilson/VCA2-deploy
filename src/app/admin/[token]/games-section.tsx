@@ -63,20 +63,19 @@ export function GamesSection({
               const tooFew = count < GAME_META[id].minQuestions;
               return (
                 <li key={id}>
-                  <label className="flex min-h-11 items-start gap-3">
+                  {/* Text sits directly in the label so its accessible name is found. */}
+                  <label className="grid min-h-11 grid-cols-[auto_1fr] content-start items-start gap-x-3">
                     <input
                       type="checkbox"
                       name="offeredGame"
                       value={id}
                       defaultChecked={!disabledGames.includes(id)}
-                      className="mt-1 size-5 shrink-0 accent-primary"
+                      className="row-span-2 mt-1 size-5 shrink-0 accent-primary"
                     />
-                    <span className="flex flex-col">
-                      <span className="font-medium">{GAME_LABELS[id]}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {count} question{count > 1 ? "s" : ""} compatible{count > 1 ? "s" : ""}
-                        {tooFew ? " · Pas assez de questions compatibles" : null}
-                      </span>
+                    <span className="font-medium">{GAME_LABELS[id]}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {count} question{count > 1 ? "s" : ""} compatible{count > 1 ? "s" : ""}
+                      {tooFew ? " · Pas assez de questions compatibles" : null}
                     </span>
                   </label>
                 </li>
@@ -124,18 +123,19 @@ function SpeedForm({ access, gameSpeed }: { access: AdminAccess; gameSpeed: Game
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-bold">Vitesse des jeux</legend>
           {GAME_SPEEDS.map((speed) => (
-            <label key={speed} className="flex min-h-11 items-start gap-3">
+            <label
+              key={speed}
+              className="grid min-h-11 grid-cols-[auto_1fr] content-start items-start gap-x-3"
+            >
               <input
                 type="radio"
                 name="gameSpeed"
                 value={speed}
                 defaultChecked={speed === gameSpeed}
-                className="mt-1 size-5 shrink-0 accent-primary"
+                className="row-span-2 mt-1 size-5 shrink-0 accent-primary"
               />
-              <span className="flex flex-col">
-                <span className="font-medium">{GAME_SPEED_LABELS[speed]}</span>
-                <span className="text-sm text-muted-foreground">{speedHint(speed)}</span>
-              </span>
+              <span className="font-medium">{GAME_SPEED_LABELS[speed]}</span>
+              <span className="text-sm text-muted-foreground">{speedHint(speed)}</span>
             </label>
           ))}
         </fieldset>

@@ -1,4 +1,5 @@
 import { ACCEPTED_DOCUMENT_TYPES, MAX_STORED_FILE_NAME_CHARS } from "@/lib/config/generation";
+import { trimTrailingChars } from "@/lib/text";
 
 /**
  * Document type helpers shared by the browser (upload form) and the server
@@ -61,15 +62,17 @@ export function toStorageSafeName(fileName: string): string {
   const rawExtension = extensionOf(fileName);
   // Only a short alphanumeric suffix counts as an extension ("../x" has none).
   const extension = /^\.[a-z0-9]{1,10}$/.test(rawExtension) ? rawExtension : "";
-  const base = fileName
+  const cleaned = fileName
     .slice(0, fileName.length - extension.length)
     .normalize("NFD")
     .replace(COMBINING_MARKS, "")
     .replace(/[^A-Za-z0-9._-]+/g, "-")
     .replace(/-{2,}/g, "-")
     // Leading dots would make hidden or relative-looking names.
-    .replace(/^[.-]+/, "")
-    .replace(/[.-]+$/, "")
-    .slice(0, MAX_STORED_FILE_NAME_CHARS - extension.length);
+    .replace(/^[.-]+/, "");
+  const base = trimTrailingChars(cleaned, ".-").slice(
+    0,
+    MAX_STORED_FILE_NAME_CHARS - extension.length,
+  );
   return `${base || "document"}${extension}`;
 }
