@@ -46,7 +46,7 @@ export async function createCourse(title: string, ownerId: string): Promise<Cour
 /** A course in the owner's list. */
 export type OwnedCourse = Pick<
   CourseRow,
-  "id" | "title" | "status" | "visibility" | "forked_from" | "created_at"
+  "id" | "title" | "subject" | "status" | "visibility" | "forked_from" | "created_at"
 >;
 
 /**
@@ -57,7 +57,7 @@ export type OwnedCourse = Pick<
 export async function listOwnedCourses(accountId: string): Promise<OwnedCourse[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("courses")
-    .select("id, title, status, visibility, forked_from, created_at")
+    .select("id, title, subject, status, visibility, forked_from, created_at")
     .eq("owner_id", accountId)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Course listing failed: ${error.message}`);

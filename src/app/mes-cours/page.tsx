@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { FavoriteButton } from "@/components/favorites/favorite-button";
+import { SubjectIllustration } from "@/components/illustrations/subject-illustration";
 import { Page, PageHeader } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -14,6 +16,8 @@ import {
   TEACHER_HOME_PATH,
 } from "@/lib/config/accounts";
 import { LIBRARY_PATH } from "@/lib/config/library";
+import { canCreateCourses } from "@/lib/courses/teacher-access";
+import { listFavoriteCourses } from "@/lib/favorites/service";
 import { listOwnedCourses, type OwnedCourse } from "@/lib/courses/teacher";
 
 export const metadata: Metadata = {
@@ -34,7 +38,12 @@ export default function TeacherHomePage({ searchParams }: PageProps<"/mes-cours"
 
 async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "searchParams">) {
   const account = await requireAccount(TEACHER_HOME_PATH);
-  const [courses, params] = await Promise.all([listOwnedCourses(account.id), searchParams]);
+  const [courses, favorites, params] = await Promise.all([
+    listOwnedCourses(account.id),
+    listFavoriteCourses(account.id),
+    searchParams,
+  ]);
+  const canCreate = canCreateCourses(account);
   // Set by the delete action when it brings the user back here.
   const deleted = params[COURSE_DELETED_PARAM] !== undefined;
 
@@ -43,9 +52,11 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "sear
       <PageHeader
         title="Mes cours"
         actions={
-          <Link href={NEW_COURSE_PATH} className={buttonClasses({ size: "lg" })}>
-            Créer un cours
-          </Link>
+          canCreate ? (
+            <Link href={NEW_COURSE_PATH} className={buttonClasses({ size: "lg" })}>
+              Créer un cours
+            </Link>
+          ) : undefined
         }
       />
 
@@ -62,13 +73,24 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "sear
           </h2>
           {courses.length === 0 ? (
             <Card className="flex flex-col items-start gap-4">
-              <p className="text-muted-foreground">
-                Aucun cours pour l&apos;instant. Crée ton premier cours à partir de tes documents,
-                ou duplique un cours de la bibliothèque pour l&apos;adapter à ta classe.
-              </p>
-              <Link href={NEW_COURSE_PATH} className={buttonClasses()}>
-                Créer un cours
-              </Link>
+              {canCreate ? (
+                <>
+                  <p className="text-muted-foreground">
+                    Aucun cours pour l&apos;instant. Crée ton premier cours à partir de tes
+                    documents, ou duplique un cours de la bibliothèque pour l&apos;adapter à ta
+                    classe.
+                  </p>
+                  <Link href={NEW_COURSE_PATH} className={buttonClasses()}>
+                    Créer un cours
+                  </Link>
+                </>
+              ) : (
+                <p className="text-muted-foreground">
+                  Aucun cours pour l&apos;instant. Explore la bibliothèque ou retrouve tes favoris
+                  ci-dessous. Un code d&apos;accès débloque la création de cours depuis la page «
+                  Créer un cours ».
+                </p>
+              )}
             </Card>
           ) : (
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -96,6 +118,44 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "sear
             </Link>
           </Card>
         </aside>
+
+        <section
+          id="favoris"
+          aria-labelledby="favorites-title"
+          className="flex min-w-0 scroll-mt-20 flex-col gap-4 lg:col-span-2"
+        >
+          <h2 id="favorites-title" className="font-display text-2xl font-semibold">
+            Favoris
+          </h2>
+          {favorites.length === 0 ? (
+            <p className="text-muted-foreground">
+              Aucun favori. Étoile un cours pour le retrouver ici.
+            </p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {favorites.map((course) => (
+                <li
+                  key={course.id}
+                  className="relative flex flex-col gap-3 rounded-md border border-border bg-card p-5"
+                >
+                  <SubjectIllustration subject={course.subject} className="w-full" />
+                  <Link
+                    href={`/c/${course.shareCode}`}
+                    className="pr-12 font-display text-xl font-semibold after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {course.title}
+                  </Link>
+                  <FavoriteButton
+                    shareCode={course.shareCode}
+                    courseTitle={course.title}
+                    initialFavorite
+                    className="absolute right-3 bottom-3 z-10"
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </>
   );
@@ -108,6 +168,7 @@ function CourseRowCard({ course }: { course: OwnedCourse }) {
       href={ownedCoursePath(course.id)}
       className="flex w-full flex-col gap-3 rounded-md border border-border bg-card p-5 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
+      <SubjectIllustration subject={course.subject} className="w-full" />
       <span className="font-display text-xl font-semibold">{course.title}</span>
       <span className="flex flex-wrap gap-2">
         <Badge tone={published ? "success" : "neutral"}>{published ? "Publié" : "Brouillon"}</Badge>

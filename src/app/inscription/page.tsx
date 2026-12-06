@@ -8,24 +8,21 @@ import { Card } from "@/components/ui/card";
 import { safeNextPath } from "@/lib/accounts/schemas";
 import { getCurrentAccount } from "@/lib/accounts/session";
 import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
-import { isTeacherCodeRequired } from "@/lib/courses/teacher-access";
 
 import { SignUpForm } from "./sign-up-form";
 
 export const metadata: Metadata = {
-  title: "Créer un compte professeur",
+  title: "Créer un compte",
 };
 
-/** Teacher sign-up. Students never need an account: they join with a nickname. */
+/** Sign-up. Playing never needs an account: a nickname is enough. */
 export default function SignUpPage({ searchParams }: PageProps<"/inscription">) {
   return (
     <Page width="narrow" className="justify-center">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">
-        Créer un compte professeur
-      </h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Créer un compte</h1>
       <p className="text-muted-foreground">
-        Le compte garde tous tes cours au même endroit et te permet de partager et de dupliquer des
-        cours dans la bibliothèque. Les élèves, eux, n&apos;ont pas besoin de compte.
+        Le compte garde tes cours et tes favoris au même endroit et te permet de partager et de
+        dupliquer des cours dans la bibliothèque. Pour jouer, un pseudo suffit.
       </p>
       <Suspense fallback={<p className="text-muted-foreground">Chargement…</p>}>
         <SignUpContent searchParams={searchParams} />
@@ -34,7 +31,7 @@ export default function SignUpPage({ searchParams }: PageProps<"/inscription">) 
   );
 }
 
-/** Reads the request (session, `suite`, teacher code setting) at request time. */
+/** Reads the request (session, `suite`) at request time. */
 async function SignUpContent({ searchParams }: Pick<PageProps<"/inscription">, "searchParams">) {
   const { suite } = await searchParams;
   const next = safeNextPath(suite, TEACHER_HOME_PATH);
@@ -43,7 +40,7 @@ async function SignUpContent({ searchParams }: Pick<PageProps<"/inscription">, "
   return (
     <>
       <Card className="flex flex-col gap-4">
-        <SignUpForm next={next} requireTeacherCode={isTeacherCodeRequired()} />
+        <SignUpForm next={next} />
       </Card>
       <p className="text-muted-foreground">
         Déjà un compte ?{" "}
