@@ -109,18 +109,9 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
                   />
                 ),
               },
-              {
-                id: "notions",
-                label: <TabLabel text="Notions" count={lessons.length} />,
-                content: (
-                  <LessonsSection
-                    access={access}
-                    overview={course.overview}
-                    lessons={lessons}
-                    questionCounts={questionCounts}
-                  />
-                ),
-              },
+              ...(librarySlot
+                ? [{ id: "bibliotheque", label: "Bibliothèque", content: librarySlot }]
+                : []),
               {
                 id: "questions",
                 label: <TabLabel text="Questions" count={questions.length} />,
@@ -161,9 +152,18 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
                   </section>
                 ),
               },
-              ...(librarySlot
-                ? [{ id: "bibliotheque", label: "Bibliothèque", content: librarySlot }]
-                : []),
+              {
+                id: "notions",
+                label: <TabLabel text="Notions" count={lessons.length} />,
+                content: (
+                  <LessonsSection
+                    access={access}
+                    overview={course.overview}
+                    lessons={lessons}
+                    questionCounts={questionCounts}
+                  />
+                ),
+              },
             ]}
           />
         </div>
@@ -176,7 +176,9 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
             <PublishControl
               access={access}
               status={course.status}
+              visibility={course.visibility}
               questionCount={questions.length}
+              canBePublic={course.owner_id !== null}
             />
             {published ? <SharePanel appUrl={appUrl} shareCode={course.share_code} /> : null}
           </section>

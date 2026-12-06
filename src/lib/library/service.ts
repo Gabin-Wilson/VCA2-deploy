@@ -97,6 +97,24 @@ export async function forkCourse(
 }
 
 /**
+ * Shows the course in the public library, or hides it. The caller has checked
+ * the rights and, for "public", that the course has an owner, a subject and a
+ * level (the database refuses a public course without them).
+ *
+ * @throws If the update fails.
+ */
+export async function setCourseVisibility(
+  courseId: string,
+  visibility: ListingSettings["visibility"],
+): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("courses")
+    .update({ visibility })
+    .eq("id", courseId);
+  if (error) throw new Error(`Course visibility update failed: ${error.message}`);
+}
+
+/**
  * Saves the library settings of a course. The caller has checked that the
  * signed-in account owns it.
  *

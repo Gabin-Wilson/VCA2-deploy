@@ -103,7 +103,8 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "sear
           )}
         </section>
 
-        <aside className="flex flex-col gap-6">
+        {/* lg:mt-12 = height of the "N cours" heading (text-2xl) + its gap, so the card lines up with the course cards. */}
+        <aside className="flex flex-col gap-6 lg:mt-12">
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-xl font-semibold">Bibliothèque</h2>
             <p className="text-muted-foreground">
