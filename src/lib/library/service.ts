@@ -28,9 +28,14 @@ export interface LibraryPage {
  * Lists the published public courses matching the filters, one page at a
  * time. Asks for one extra row to know whether a next page exists.
  *
+ * @param accountId - Signed-in account, to mark its favorites and apply the
+ *   favorites filter; `null` or absent for a visitor, who gets no favorites.
  * @throws If the query fails.
  */
-export async function listPublicCourses(filters: LibraryFilters): Promise<LibraryPage> {
+export async function listPublicCourses(
+  filters: LibraryFilters,
+  accountId?: string | null,
+): Promise<LibraryPage> {
   const { data, error } = await getSupabaseAdmin().rpc("list_public_courses", {
     p_search: filters.q ? escapeLikePattern(filters.q) : null,
     p_subject: filters.matiere ?? null,
@@ -38,6 +43,8 @@ export async function listPublicCourses(filters: LibraryFilters): Promise<Librar
     p_sort: filters.tri,
     p_limit: LIBRARY_PAGE_SIZE + 1,
     p_offset: (filters.page - 1) * LIBRARY_PAGE_SIZE,
+    p_account_id: accountId ?? null,
+    p_favorites_only: Boolean(accountId) && filters.favoris,
   });
   if (error) throw new Error(`Library listing failed: ${error.message}`);
   return {

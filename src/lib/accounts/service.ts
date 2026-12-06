@@ -19,6 +19,8 @@ export interface CurrentAccount {
   id: string;
   email: string;
   displayName: string;
+  /** Whether the account may create and duplicate courses (`accounts.can_create_courses`). */
+  canCreateCourses: boolean;
 }
 
 /**
@@ -41,13 +43,18 @@ export async function createAccount(input: SignUpInput): Promise<CurrentAccount 
       display_name: input.displayName,
       password_hash: await hashPassword(input.password),
     })
-    .select("id, email, display_name")
+    .select("id, email, display_name, can_create_courses")
     .single();
   if (error) {
     if (error.code === UNIQUE_VIOLATION) return "email-taken";
     throw new Error(`Account creation failed: ${error.message}`);
   }
-  return { id: data.id, email: data.email, displayName: data.display_name };
+  return {
+    id: data.id,
+    email: data.email,
+    displayName: data.display_name,
+    canCreateCourses: data.can_create_courses,
+  };
 }
 
 /**
@@ -59,7 +66,7 @@ export async function createAccount(input: SignUpInput): Promise<CurrentAccount 
 export async function verifyCredentials(input: SignInInput): Promise<CurrentAccount | null> {
   const { data, error } = await getSupabaseAdmin()
     .from("accounts")
-    .select("id, email, display_name, password_hash")
+    .select("id, email, display_name, can_create_courses, password_hash")
     .eq("email", input.email)
     .maybeSingle();
   if (error) throw new Error(`Account lookup failed: ${error.message}`);
@@ -69,7 +76,12 @@ export async function verifyCredentials(input: SignInInput): Promise<CurrentAcco
     return null;
   }
   if (!(await verifyPassword(input.password, data.password_hash))) return null;
-  return { id: data.id, email: data.email, displayName: data.display_name };
+  return {
+    id: data.id,
+    email: data.email,
+    displayName: data.display_name,
+    canCreateCourses: data.can_create_courses,
+  };
 }
 
 /**
@@ -125,12 +137,17 @@ export async function findAccountBySessionToken(token: string): Promise<CurrentA
 
   const { data: account, error: accountError } = await db
     .from("accounts")
-    .select("id, email, display_name")
+    .select("id, email, display_name, can_create_courses")
     .eq("id", session.account_id)
     .maybeSingle();
   if (accountError) throw new Error(`Account lookup failed: ${accountError.message}`);
   if (!account) return null;
-  return { id: account.id, email: account.email, displayName: account.display_name };
+  return {
+    id: account.id,
+    email: account.email,
+    displayName: account.display_name,
+    canCreateCourses: account.can_create_courses,
+  };
 }
 
 /**
@@ -145,4 +162,18 @@ export async function deleteSession(token: string): Promise<void> {
     .delete()
     .eq("token_hash", hashToken(token));
   if (error) throw new Error(`Session deletion failed: ${error.message}`);
+}
+
+/**
+ * Unlocks course creation for an account, once (typically after it typed the
+ * right access code).
+ *
+ * @throws If the update fails.
+ */
+export async function enableCourseCreation(accountId: string): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("accounts")
+    .update({ can_create_courses: true })
+    .eq("id", accountId);
+  if (error) throw new Error(`Course creation unlock failed: ${error.message}`);
 }

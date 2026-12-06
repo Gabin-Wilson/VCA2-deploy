@@ -19,6 +19,7 @@ describe("libraryFiltersSchema", () => {
       niveau: undefined,
       tri: "popular",
       page: 1,
+      favoris: false,
     });
   });
 
@@ -31,7 +32,14 @@ describe("libraryFiltersSchema", () => {
         tri: "recent",
         page: "3",
       }),
-    ).toEqual({ q: "volcans", matiere: "svt", niveau: "college", tri: "recent", page: 3 });
+    ).toEqual({
+      q: "volcans",
+      matiere: "svt",
+      niveau: "college",
+      tri: "recent",
+      page: 3,
+      favoris: false,
+    });
   });
 
   it("falls back on invalid values instead of failing", () => {
@@ -49,7 +57,14 @@ describe("libraryFiltersSchema", () => {
       niveau: undefined,
       tri: "popular",
       page: 1,
+      favoris: false,
     });
+  });
+
+  it("reads the favorites filter", () => {
+    expect(libraryFiltersSchema.parse({ favoris: "1" }).favoris).toBe(true);
+    expect(libraryFiltersSchema.parse({}).favoris).toBe(false);
+    expect(libraryFiltersSchema.parse({ favoris: "0" }).favoris).toBe(false);
   });
 });
 
@@ -108,6 +123,12 @@ describe("labels", () => {
 describe("libraryHref", () => {
   it("leaves out default values", () => {
     expect(libraryHref("/bibliotheque", libraryFiltersSchema.parse({}))).toBe("/bibliotheque");
+  });
+
+  it("keeps the favorites filter", () => {
+    expect(libraryHref("/bibliotheque", libraryFiltersSchema.parse({ favoris: "1" }))).toBe(
+      "/bibliotheque?favoris=1",
+    );
   });
 
   it("keeps the filters and the page", () => {
