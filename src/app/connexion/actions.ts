@@ -17,7 +17,7 @@ function text(formData: FormData, name: string): string {
 }
 
 /**
- * Signs a teacher in, then sends them to the `next` field (a path of this
+ * Signs an account in, then sends them to the `next` field (a path of this
  * site) or to their courses.
  */
 export async function signInAction(

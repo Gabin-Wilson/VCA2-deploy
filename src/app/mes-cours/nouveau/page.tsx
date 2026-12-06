@@ -5,8 +5,7 @@ import { Suspense } from "react";
 import { Page } from "@/components/layout/page";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
-import { NEW_COURSE_PATH } from "@/lib/config/accounts";
-import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { NEW_COURSE_PATH, TEACHER_HOME_PATH } from "@/lib/config/accounts";
 
 import { NewCourseForm } from "./new-course-form";
 
@@ -14,7 +13,7 @@ export const metadata: Metadata = {
   title: "Créer un cours",
 };
 
-/** Names a new course, then opens its page. Needs a teacher account. */
+/** Names a new course, then opens its page. Needs an account. */
 export default function NewCoursePage() {
   return (
     <Page width="narrow" className="justify-center">

@@ -62,7 +62,7 @@ export function DeleteCourseSection({ access, title }: DeleteCourseSectionProps)
         ) : (
           <>
             <p className="text-muted-foreground">
-              Efface le cours et tout son contenu. Les copies faites par d&apos;autres professeurs
+              Efface le cours et tout son contenu. Les copies faites par d&apos;autres comptes
               restent.
             </p>
             <Button variant="secondary" className="self-start" onClick={() => setConfirming(true)}>

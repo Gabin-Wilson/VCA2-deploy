@@ -20,19 +20,3 @@ export function adminAccessHeaders(access: AdminAccess): Record<string, string> 
     ? { [ADMIN_TOKEN_HEADER]: access.token }
     : { [ADMIN_COURSE_ID_HEADER]: access.courseId };
 }
-
-/**
- * Extracts the admin token from what a teacher pastes: a full admin link
- * (`https://…/admin/<token>`) or the bare token.
- */
-export function adminTokenFromInput(input: string): string {
-  const trimmed = input.trim();
-  const match = /\/admin\/([^/?#\s]+)/.exec(trimmed);
-  if (!match) return trimmed;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    // A malformed escape cannot be a token we issued (they are base64url).
-    return "";
-  }
-}

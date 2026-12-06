@@ -3,14 +3,14 @@
 import { redirect } from "next/navigation";
 
 import { getCurrentAccount } from "@/lib/accounts/session";
+import { ownedCoursePath } from "@/lib/config/accounts";
 import type { ActionState } from "@/lib/courses/action-state";
 import { courseTitleSchema } from "@/lib/courses/schemas";
 import { createCourse } from "@/lib/courses/teacher";
 
 /**
- * Creates a course owned by the signed-in teacher from the title form, then
- * opens its owner page. The teacher access code is checked at sign-up, so an
- * account is enough here.
+ * Creates a course owned by the signed-in account from the title form, then
+ * opens its owner page. An account is enough here.
  */
 export async function createCourseAction(
   _previous: ActionState,
@@ -29,5 +29,5 @@ export async function createCourseAction(
     return { error: "Impossible de créer le cours pour le moment. Réessaie dans un instant." };
   }
   // Outside the try block: redirect() works by throwing.
-  redirect(`/prof/cours/${courseId}`);
+  redirect(ownedCoursePath(courseId));
 }

@@ -36,13 +36,13 @@ describe("signInSchema", () => {
 
 describe("safeNextPath", () => {
   it("keeps a path of this site", () => {
-    expect(safeNextPath("/bibliotheque?q=a", "/prof")).toBe("/bibliotheque?q=a");
+    expect(safeNextPath("/bibliotheque?q=a", "/mes-cours")).toBe("/bibliotheque?q=a");
   });
 
   it("falls back for other sites and non-strings", () => {
-    expect(safeNextPath("https://evil.example", "/prof")).toBe("/prof");
-    expect(safeNextPath("//evil.example", "/prof")).toBe("/prof");
-    expect(safeNextPath("/\\evil.example", "/prof")).toBe("/prof");
-    expect(safeNextPath(null, "/prof")).toBe("/prof");
+    expect(safeNextPath("https://evil.example", "/mes-cours")).toBe("/mes-cours");
+    expect(safeNextPath("//evil.example", "/mes-cours")).toBe("/mes-cours");
+    expect(safeNextPath("/\\evil.example", "/mes-cours")).toBe("/mes-cours");
+    expect(safeNextPath(null, "/mes-cours")).toBe("/mes-cours");
   });
 });

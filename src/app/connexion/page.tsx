@@ -16,13 +16,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * Teacher sign-in. The `suite` parameter names the page to return to; it is
+ * Sign-in. The `suite` parameter names the page to return to; it is
  * read inside Suspense, like the session.
  */
 export default function SignInPage({ searchParams }: PageProps<"/connexion">) {
   return (
     <Page width="narrow" className="justify-center">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">Connexion professeur</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Connexion</h1>
       <Suspense fallback={<p className="text-muted-foreground">Chargement…</p>}>
         <SignInContent searchParams={searchParams} />
       </Suspense>
@@ -46,7 +46,7 @@ async function SignInContent({ searchParams }: Pick<PageProps<"/connexion">, "se
           href={`/inscription?suite=${encodeURIComponent(next)}`}
           className="font-medium text-foreground underline"
         >
-          Créer un compte professeur
+          Créer un compte
         </Link>
       </p>
     </>

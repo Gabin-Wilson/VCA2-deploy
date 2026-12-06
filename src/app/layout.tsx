@@ -19,7 +19,7 @@ const fredoka = Fredoka({
 
 export const metadata: Metadata = {
   title: "VCA2",
-  description: "Révise ton cours avec des mini-jeux générés à partir des documents du professeur.",
+  description: "Révise ton cours avec des mini-jeux générés à partir des documents de cours.",
 };
 
 // Students play on phones: render at device width.

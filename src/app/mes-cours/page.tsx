@@ -4,23 +4,25 @@ import { Suspense } from "react";
 
 import { Page, PageHeader } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
-import { COURSE_DELETED_PARAM, NEW_COURSE_PATH, TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import {
+  COURSE_DELETED_PARAM,
+  NEW_COURSE_PATH,
+  ownedCoursePath,
+  TEACHER_HOME_PATH,
+} from "@/lib/config/accounts";
 import { LIBRARY_PATH } from "@/lib/config/library";
 import { listOwnedCourses, type OwnedCourse } from "@/lib/courses/teacher";
-
-import { signOutAction } from "./actions";
-import { ClaimCourseForm } from "./claim-course-form";
 
 export const metadata: Metadata = {
   title: "Mes cours",
   robots: { index: false, follow: false },
 };
 
-/** Teacher dashboard: the account's courses, course creation, library, old admin links. */
-export default function TeacherHomePage({ searchParams }: PageProps<"/prof">) {
+/** Course list: the account's courses, course creation and the library. */
+export default function TeacherHomePage({ searchParams }: PageProps<"/mes-cours">) {
   return (
     <Page>
       <Suspense fallback={<p className="text-muted-foreground">Chargement de tes cours…</p>}>
@@ -30,28 +32,20 @@ export default function TeacherHomePage({ searchParams }: PageProps<"/prof">) {
   );
 }
 
-async function TeacherHome({ searchParams }: Pick<PageProps<"/prof">, "searchParams">) {
+async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "searchParams">) {
   const account = await requireAccount(TEACHER_HOME_PATH);
   const [courses, params] = await Promise.all([listOwnedCourses(account.id), searchParams]);
-  // Set by the delete action when it brings the teacher back here.
+  // Set by the delete action when it brings the user back here.
   const deleted = params[COURSE_DELETED_PARAM] !== undefined;
 
   return (
     <>
       <PageHeader
         title="Mes cours"
-        description={`Connecté en tant que ${account.displayName}`}
         actions={
-          <>
-            <Link href={NEW_COURSE_PATH} className={buttonClasses({ size: "lg" })}>
-              Créer un cours
-            </Link>
-            <form action={signOutAction}>
-              <Button type="submit" variant="ghost" size="lg">
-                Se déconnecter
-              </Button>
-            </form>
-          </>
+          <Link href={NEW_COURSE_PATH} className={buttonClasses({ size: "lg" })}>
+            Créer un cours
+          </Link>
         }
       />
 
@@ -91,7 +85,7 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/prof">, "searchPar
           <Card className="flex flex-col gap-3">
             <h2 className="font-display text-xl font-semibold">Bibliothèque</h2>
             <p className="text-muted-foreground">
-              Des cours partagés par d&apos;autres professeurs, à dupliquer pour ta classe sans rien
+              Des cours partagés par d&apos;autres comptes, à dupliquer pour ta classe sans rien
               régénérer.
             </p>
             <Link
@@ -101,18 +95,6 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/prof">, "searchPar
               Explorer la bibliothèque
             </Link>
           </Card>
-          <section aria-labelledby="claim-title">
-            <Card className="flex flex-col gap-3">
-              <h2 id="claim-title" className="font-display text-xl font-semibold">
-                Rattacher un ancien cours
-              </h2>
-              <p className="text-muted-foreground">
-                Tu as créé un cours avec un lien d&apos;administration, avant les comptes ? Colle ce
-                lien pour retrouver le cours ici. L&apos;ancien lien cesse alors de fonctionner.
-              </p>
-              <ClaimCourseForm />
-            </Card>
-          </section>
         </aside>
       </div>
     </>
@@ -123,7 +105,7 @@ function CourseRowCard({ course }: { course: OwnedCourse }) {
   const published = course.status === "published";
   return (
     <Link
-      href={`/prof/cours/${course.id}`}
+      href={ownedCoursePath(course.id)}
       className="flex w-full flex-col gap-3 rounded-md border border-border bg-card p-5 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <span className="font-display text-xl font-semibold">{course.title}</span>

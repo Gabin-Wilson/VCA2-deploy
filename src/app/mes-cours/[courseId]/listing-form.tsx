@@ -24,7 +24,7 @@ const VISIBILITY_OPTIONS = [
   {
     value: "public",
     label: "Public",
-    hint: "Le cours apparaît dans la bibliothèque : tout le monde peut y jouer, et les professeurs peuvent le dupliquer si tu l'autorises.",
+    hint: "Le cours apparaît dans la bibliothèque : tout le monde peut y jouer, et les autres comptes peuvent le dupliquer si tu l'autorises.",
   },
 ] as const;
 
@@ -111,8 +111,8 @@ export function ListingForm({ courseId, saved }: ListingFormProps) {
         <span className="flex flex-col">
           <span className="font-medium">Autoriser la duplication</span>
           <span className="text-sm text-muted-foreground">
-            Les professeurs connectés peuvent copier le cours et ses questions, réponses comprises,
-            pour l&apos;adapter à leur classe.
+            Les comptes connectés peuvent copier le cours et ses questions, réponses comprises, pour
+            l&apos;adapter à leur classe.
           </span>
         </span>
       </label>
