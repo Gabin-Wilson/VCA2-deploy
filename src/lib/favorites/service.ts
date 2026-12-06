@@ -1,6 +1,7 @@
 import "server-only";
 
 import { MAX_FAVORITES_LISTED } from "@/lib/config/library";
+import { isMissingTableError } from "@/lib/supabase/missing-schema";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { canFavorite } from "./rules";
@@ -42,6 +43,8 @@ export async function setFavorite(
       .delete()
       .eq("account_id", accountId)
       .eq("course_id", course.id);
+    // Table not migrated yet: nothing can be favorited, so nothing to remove.
+    if (isMissingTableError(deleteError)) return "ok";
     if (deleteError) throw new Error(`Favorite removal failed: ${deleteError.message}`);
     return "ok";
   }
@@ -53,6 +56,8 @@ export async function setFavorite(
       { account_id: accountId, course_id: course.id },
       { onConflict: "account_id,course_id", ignoreDuplicates: true },
     );
+  // No table yet: fail loudly so the action shows its generic message. Remove
+  // these fallbacks once the favorites migration is applied everywhere.
   if (insertError) throw new Error(`Favorite insert failed: ${insertError.message}`);
   return "ok";
 }
@@ -69,6 +74,8 @@ export async function isFavoriteCourse(accountId: string, courseId: string): Pro
     .eq("account_id", accountId)
     .eq("course_id", courseId)
     .maybeSingle();
+  // Table not migrated yet: no favorites. Remove once the migration is everywhere.
+  if (isMissingTableError(error)) return false;
   if (error) throw new Error(`Favorite lookup failed: ${error.message}`);
   return data !== null;
 }
@@ -89,6 +96,8 @@ export async function listFavoriteCourses(accountId: string): Promise<FavoriteCo
     .select("course_id")
     .eq("account_id", accountId)
     .order("created_at", { ascending: false });
+  // Table not migrated yet: no favorites. Remove once the migration is everywhere.
+  if (isMissingTableError(error)) return [];
   if (error) throw new Error(`Favorites listing failed: ${error.message}`);
   if (rows.length === 0) return [];
 

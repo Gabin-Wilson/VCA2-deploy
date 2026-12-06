@@ -6,6 +6,7 @@ import { LIBRARY_PAGE_SIZE } from "@/lib/config/library";
 import { SHARE_CODE_MAX_ATTEMPTS } from "@/lib/config/courses";
 import { generateSecretToken, generateShareCode, hashToken } from "@/lib/security/tokens";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { isMissingFunctionError } from "@/lib/supabase/missing-schema";
 import type { PublicCourseRow } from "@/lib/supabase/types";
 
 import { escapeLikePattern, type LibraryFilters, type ListingSettings } from "./schemas";
@@ -36,17 +37,31 @@ export async function listPublicCourses(
   filters: LibraryFilters,
   accountId?: string | null,
 ): Promise<LibraryPage> {
-  const { data, error } = await getSupabaseAdmin().rpc("list_public_courses", {
+  const db = getSupabaseAdmin();
+  const legacyArgs = {
     p_search: filters.q ? escapeLikePattern(filters.q) : null,
     p_subject: filters.matiere ?? null,
     p_level: filters.niveau ?? null,
     p_sort: filters.tri,
     p_limit: LIBRARY_PAGE_SIZE + 1,
     p_offset: (filters.page - 1) * LIBRARY_PAGE_SIZE,
+  };
+  const favoritesOnly = Boolean(accountId) && filters.favoris;
+  let { data, error } = await db.rpc("list_public_courses", {
+    ...legacyArgs,
     p_account_id: accountId ?? null,
-    p_favorites_only: Boolean(accountId) && filters.favoris,
+    p_favorites_only: favoritesOnly,
   });
+  if (isMissingFunctionError(error)) {
+    // The database predates the favorites migration: its function takes the six
+    // legacy arguments only. Retry without favorites; remove once the migration
+    // is applied everywhere.
+    if (favoritesOnly) return { courses: [], hasMore: false };
+    ({ data, error } = await db.rpc("list_public_courses", legacyArgs));
+    if (data) data = data.map((course) => ({ ...course, is_favorite: false }));
+  }
   if (error) throw new Error(`Library listing failed: ${error.message}`);
+  if (!data) throw new Error("Library listing failed: no data returned");
   return {
     courses: data.slice(0, LIBRARY_PAGE_SIZE),
     hasMore: data.length > LIBRARY_PAGE_SIZE,

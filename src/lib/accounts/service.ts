@@ -5,12 +5,22 @@ import { io } from "next/cache";
 import { SESSION_DURATION_DAYS } from "@/lib/config/accounts";
 import { hashPassword, verifyPassword } from "@/lib/security/passwords";
 import { generateSecretToken, hashToken } from "@/lib/security/tokens";
+import { isMissingColumnError } from "@/lib/supabase/missing-schema";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import type { SignInInput, SignUpInput } from "./schemas";
 
 /** Postgres error code for a unique constraint violation. */
 const UNIQUE_VIOLATION = "23505";
+
+/**
+ * Value of `canCreateCourses` while the database lacks the
+ * `accounts.can_create_courses` column (migration
+ * `20261208090000_favorites_and_course_creation` not applied yet): before it,
+ * every account could create courses. The column-less fallbacks below can be
+ * removed once the migration is applied everywhere.
+ */
+const LEGACY_CAN_CREATE_COURSES = true;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -36,19 +46,29 @@ let dummyHash: Promise<string> | undefined;
  * @throws If the insert fails for another reason.
  */
 export async function createAccount(input: SignUpInput): Promise<CurrentAccount | "email-taken"> {
-  const { data, error } = await getSupabaseAdmin()
+  const db = getSupabaseAdmin();
+  const row = {
+    email: input.email,
+    display_name: input.displayName,
+    password_hash: await hashPassword(input.password),
+  };
+  let { data, error } = await db
     .from("accounts")
-    .insert({
-      email: input.email,
-      display_name: input.displayName,
-      password_hash: await hashPassword(input.password),
-    })
+    .insert(row)
     .select("id, email, display_name, can_create_courses")
     .single();
+  if (isMissingColumnError(error)) {
+    // Legacy schema: the statement failed as a whole, so nothing was inserted.
+    // Insert again without the missing column in RETURNING.
+    const legacy = await db.from("accounts").insert(row).select("id, email, display_name").single();
+    error = legacy.error;
+    data = legacy.data && { ...legacy.data, can_create_courses: LEGACY_CAN_CREATE_COURSES };
+  }
   if (error) {
     if (error.code === UNIQUE_VIOLATION) return "email-taken";
     throw new Error(`Account creation failed: ${error.message}`);
   }
+  if (!data) throw new Error("Account creation failed: no row returned");
   return {
     id: data.id,
     email: data.email,
@@ -64,11 +84,21 @@ export async function createAccount(input: SignUpInput): Promise<CurrentAccount 
  * @throws If the query fails.
  */
 export async function verifyCredentials(input: SignInInput): Promise<CurrentAccount | null> {
-  const { data, error } = await getSupabaseAdmin()
+  const db = getSupabaseAdmin();
+  let { data, error } = await db
     .from("accounts")
     .select("id, email, display_name, can_create_courses, password_hash")
     .eq("email", input.email)
     .maybeSingle();
+  if (isMissingColumnError(error)) {
+    const legacy = await db
+      .from("accounts")
+      .select("id, email, display_name, password_hash")
+      .eq("email", input.email)
+      .maybeSingle();
+    error = legacy.error;
+    data = legacy.data && { ...legacy.data, can_create_courses: LEGACY_CAN_CREATE_COURSES };
+  }
   if (error) throw new Error(`Account lookup failed: ${error.message}`);
   if (!data) {
     dummyHash ??= hashPassword("unused-password-for-constant-time");
@@ -135,11 +165,20 @@ export async function findAccountBySessionToken(token: string): Promise<CurrentA
   if (error) throw new Error(`Session lookup failed: ${error.message}`);
   if (!session) return null;
 
-  const { data: account, error: accountError } = await db
+  let { data: account, error: accountError } = await db
     .from("accounts")
     .select("id, email, display_name, can_create_courses")
     .eq("id", session.account_id)
     .maybeSingle();
+  if (isMissingColumnError(accountError)) {
+    const legacy = await db
+      .from("accounts")
+      .select("id, email, display_name")
+      .eq("id", session.account_id)
+      .maybeSingle();
+    accountError = legacy.error;
+    account = legacy.data && { ...legacy.data, can_create_courses: LEGACY_CAN_CREATE_COURSES };
+  }
   if (accountError) throw new Error(`Account lookup failed: ${accountError.message}`);
   if (!account) return null;
   return {
@@ -175,5 +214,7 @@ export async function enableCourseCreation(accountId: string): Promise<void> {
     .from("accounts")
     .update({ can_create_courses: true })
     .eq("id", accountId);
+  // Column missing: creation is already open (legacy fallback), nothing to unlock.
+  if (isMissingColumnError(error)) return;
   if (error) throw new Error(`Course creation unlock failed: ${error.message}`);
 }
