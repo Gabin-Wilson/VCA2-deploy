@@ -75,7 +75,7 @@ flowchart LR
 ### Comptes et sessions
 
 1. L'inscription ou la connexion passe par une action serveur : le mot de passe est haché ou vérifié par scrypt, puis le serveur crée une ligne `sessions` (empreinte du jeton) et pose le jeton brut dans un cookie `httpOnly`, `SameSite=Lax`.
-2. Les pages lisent la session par `getCurrentAccount`, derrière une frontière `<Suspense>` (Cache Components) ; les pages réservées appellent `requireAccount`, qui renvoie vers `/connexion?suite=<page>`.
+2. Les pages lisent la session par `getCurrentAccount`, derrière une frontière `<Suspense>` (Cache Components), en une requête : la session et son compte, joint par la clé étrangère `sessions.account_id`, jamais mis en cache ; les pages réservées appellent `requireAccount`, qui renvoie vers `/connexion?suite=<page>`.
 3. Chaque action ou route d'administration résout l'accès par `resolveAdminCourse` : jeton d'administration d'un cours sans propriétaire, ou identifiant de cours dont le compte de la session est propriétaire.
 4. La déconnexion supprime la ligne `sessions` et le cookie.
 5. Il n'y a qu'un type de compte. Le droit de créer et dupliquer des cours est `accounts.can_create_courses`, lu par `canCreateCourses` (vrai si la colonne l'est, ou si aucun code d'accès n'est configuré) ; saisir le code à `/mes-cours` le positionne. Un futur abonnement n'aura qu'à positionner cette colonne.
@@ -90,7 +90,7 @@ flowchart LR
 ### Favoris
 
 1. L'étoile (`FavoriteButton`) appelle `toggleFavoriteAction(shareCode, favorite)`, qui exige un compte, normalise le code et vérifie que le cours est publié ou à soi, puis écrit dans `course_favorites`.
-2. Les favoris sont listés dans « Mes cours » (`listFavoriteCourses`) et filtrent la bibliothèque (`?favoris=1`, ignoré sans compte).
+2. Les favoris sont listés dans « Mes cours » (`listFavoriteCourses`, une requête : les favoris et leurs cours joints par la clé étrangère) et filtrent la bibliothèque (`?favoris=1`, ignoré sans compte).
 
 ### Partie d'un élève
 
