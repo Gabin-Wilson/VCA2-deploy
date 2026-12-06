@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import { invalidateCourse } from "@/lib/cache/invalidate";
 import { COVER_MIME_TYPES, COVERS_BUCKET, MAX_COVER_SIZE_BYTES } from "@/lib/config/storage";
 import { GenerationError } from "@/lib/generation/errors";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -71,6 +72,7 @@ export async function registerCover(course: CourseRow, path: string): Promise<{ 
     }
     throw new Error(`Cover update failed: ${error.message}`);
   }
+  invalidateCourse(course.id);
   if (course.cover_path && course.cover_path !== path) {
     await removeCoverObjects([course.cover_path]);
   }
@@ -90,6 +92,7 @@ export async function deleteCover(course: CourseRow): Promise<void> {
     .update({ cover_path: null })
     .eq("id", course.id);
   if (error) throw new Error(`Cover removal failed: ${error.message}`);
+  invalidateCourse(course.id);
   await removeCoverObjects([course.cover_path]);
 }
 

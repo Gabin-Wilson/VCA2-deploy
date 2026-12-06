@@ -6,7 +6,7 @@ import { LogoMark } from "@/components/layout/site-header";
 import { Card } from "@/components/ui/card";
 import { getPublicConfig } from "@/lib/config/public";
 import { qrCodeDataUri } from "@/lib/courses/qr";
-import { getPublishedCourseByShareCode, listAvailableGameIds } from "@/lib/play/service";
+import { getPublishedCourseByShareCode, listAvailableGameIds } from "@/lib/courses/public";
 import { trimTrailingChars } from "@/lib/text";
 
 /**

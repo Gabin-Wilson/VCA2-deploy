@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import type { AnswerFormatTarget } from "@/lib/config/answers";
 import { DOCUMENTS_BUCKET } from "@/lib/config/storage";
+import { invalidateCourse } from "@/lib/cache/invalidate";
 import { ConfigError } from "@/lib/config/env";
 import {
   MAX_DOCUMENT_SIZE_BYTES,
@@ -203,6 +204,7 @@ export async function deleteCourseWithFiles(
   if (listError) throw new Error(`Documents lookup failed: ${listError.message}`);
   const { error } = await db.from("courses").delete().eq("id", courseId);
   if (error) throw new Error(`Course delete failed: ${error.message}`);
+  invalidateCourse(courseId);
   if (documents.length > 0) await removeObjects(documents.map((row) => row.storage_path));
   await removeCourseCoverFile(coverPath);
 }
@@ -453,6 +455,7 @@ export async function runGeneration(
     // Lessons without their questions would only confuse the teacher.
     if (newLessonIds.length > 0) {
       await getSupabaseAdmin().from("lessons").delete().in("id", newLessonIds);
+      invalidateCourse(courseId);
     }
     throw new GenerationError(
       "Les questions ont été générées mais n'ont pas pu être enregistrées. Réessayer.",
@@ -460,6 +463,9 @@ export async function runGeneration(
       error,
     );
   }
+
+  // New questions and lessons: students must get them on their next run.
+  invalidateCourse(courseId);
 
   let overviewSaved = false;
   if (output.overview) {

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { GameRunner } from "@/components/play/game-runner";
 import { isGameId } from "@/lib/config/game";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
+import { getPublishedCourseByShareCode } from "@/lib/courses/public";
 
 /** Game runner page: validates the course and the game, then hands over to the client runner. */
 export default function PlayPage({ params }: PageProps<"/c/[shareCode]/jouer/[gameId]">) {

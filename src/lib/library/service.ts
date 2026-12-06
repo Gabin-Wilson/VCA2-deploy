@@ -1,7 +1,10 @@
 import "server-only";
 
+import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
+import { invalidateCourse, invalidateShareCode } from "@/lib/cache/invalidate";
+import { LIBRARY_CACHE_TAG } from "@/lib/config/cache";
 import { LIBRARY_PAGE_SIZE } from "@/lib/config/library";
 import { SHARE_CODE_MAX_ATTEMPTS } from "@/lib/config/courses";
 import { generateSecretToken, generateShareCode, hashToken } from "@/lib/security/tokens";
@@ -29,6 +32,10 @@ export interface LibraryPage {
  * Lists the published public courses matching the filters, one page at a
  * time. Asks for one extra row to know whether a next page exists.
  *
+ * A visitor's page is the same for everyone with the same filters: it comes
+ * from the server cache (ADR 0021). A signed-in account's page marks its
+ * favorites, so it is read fresh.
+ *
  * @param accountId - Signed-in account, to mark its favorites and apply the
  *   favorites filter; `null` or absent for a visitor, who gets no favorites.
  * @throws If the query fails.
@@ -36,6 +43,22 @@ export interface LibraryPage {
 export async function listPublicCourses(
   filters: LibraryFilters,
   accountId?: string | null,
+): Promise<LibraryPage> {
+  if (!accountId) return listPublicCoursesForVisitors(filters);
+  return queryPublicCourses(filters, accountId);
+}
+
+/** Cached library page of a visitor, keyed by the filters. */
+async function listPublicCoursesForVisitors(filters: LibraryFilters): Promise<LibraryPage> {
+  "use cache";
+  cacheLife("library");
+  cacheTag(LIBRARY_CACHE_TAG);
+  return queryPublicCourses(filters, null);
+}
+
+async function queryPublicCourses(
+  filters: LibraryFilters,
+  accountId: string | null,
 ): Promise<LibraryPage> {
   const db = getSupabaseAdmin();
   const legacyArgs = {
@@ -85,13 +108,17 @@ export async function forkCourse(
 ): Promise<string | "not-remixable"> {
   if (!uuidSchema.safeParse(sourceId).success) return "not-remixable";
   for (let attempt = 0; attempt < SHARE_CODE_MAX_ATTEMPTS; attempt += 1) {
+    const shareCode = generateShareCode();
     const { data, error } = await getSupabaseAdmin().rpc("fork_course", {
       p_source_id: sourceId,
       p_owner_id: ownerId,
-      p_share_code: generateShareCode(),
+      p_share_code: shareCode,
       p_admin_token_hash: hashToken(generateSecretToken()),
     });
-    if (!error) return data;
+    if (!error) {
+      invalidateShareCode(shareCode);
+      return data;
+    }
     if (error.message === DB_NOT_REMIXABLE) return "not-remixable";
     // A taken share code is the only collision worth retrying with a new one.
     if (error.code !== UNIQUE_VIOLATION) throw new Error(`Course fork failed: ${error.message}`);
@@ -115,6 +142,7 @@ export async function setCourseVisibility(
     .update({ visibility })
     .eq("id", courseId);
   if (error) throw new Error(`Course visibility update failed: ${error.message}`);
+  invalidateCourse(courseId);
 }
 
 /**
@@ -138,4 +166,5 @@ export async function updateCourseListing(
     })
     .eq("id", courseId);
   if (error) throw new Error(`Course listing update failed: ${error.message}`);
+  invalidateCourse(courseId);
 }

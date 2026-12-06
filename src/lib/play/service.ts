@@ -11,18 +11,24 @@ import {
 } from "@/lib/config/game";
 import { MISSING_FUNCTION_RETRY_MS } from "@/lib/config/play";
 import { rowToQuestion } from "@/lib/courses/mappers";
-import { availableGameIds, countByFormat, isGameAvailable } from "@/lib/game/availability";
+import {
+  getCourseLesson,
+  getPublishedCourseById,
+  getPublishedCourseByShareCode,
+  getQuestion,
+  listCourseQuestions,
+} from "@/lib/courses/public";
+import { countByFormat, isGameAvailable } from "@/lib/game/availability";
 import { orderByDifficulty, questionsForGame, toPublicQuestion } from "@/lib/game/progression";
 import { buildCrossword, type CrosswordLayout } from "@/lib/game/crossword";
 import { parseGameSpeed } from "@/lib/game/timing";
 import { rowToLesson } from "@/lib/lessons/mappers";
-import { getLesson } from "@/lib/lessons/service";
 import type { Difficulty } from "@/lib/game/types";
 import type { Lesson } from "@/lib/lessons/types";
-import { generateSecretToken, hashToken, normalizeShareCode } from "@/lib/security/tokens";
+import { generateSecretToken, hashToken } from "@/lib/security/tokens";
 import { isMissingFunctionError } from "@/lib/supabase/missing-schema";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import type { CourseRow, SubmitChoiceAnswerOutcome } from "@/lib/supabase/types";
+import type { SubmitChoiceAnswerOutcome } from "@/lib/supabase/types";
 
 import { isPlayerTokenValid } from "./auth";
 import type { AnswerResult, JoinResponse, StartRunResponse } from "./client-types";
@@ -65,48 +71,11 @@ const TYPED_FORMAT_REFUSED = "Cette question ne peut pas être répondue en tapa
 const ALREADY_ANSWERED = "Question déjà répondue";
 const RETRY_NOT_ALLOWED = "Ce jeu n'accepte qu'une réponse par question";
 
-/** The public part of a published course: never the admin token hash. */
-export type PublishedCourse = Pick<CourseRow, "id" | "title" | "share_code" | "disabled_games">;
-
 /** A player whose token has been checked. */
 export interface AuthenticatedPlayer {
   id: string;
   courseId: string;
   nickname: string;
-}
-
-/**
- * Finds a published course by its share code (normalised first). Drafts are
- * treated as unknown so a code cannot be probed before publication.
- *
- * @returns The course, or `null` when none matches.
- * @throws If the database query fails.
- */
-export async function getPublishedCourseByShareCode(code: string): Promise<PublishedCourse | null> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("courses")
-    .select("id, title, share_code, disabled_games")
-    .eq("share_code", normalizeShareCode(code))
-    .eq("status", "published")
-    .maybeSingle();
-  if (error) throw new Error(`Course lookup failed: ${error.message}`);
-  return data;
-}
-
-/**
- * Ids of the mini-games a published course offers: not disabled by the
- * teacher and fed by enough questions of the right answer formats.
- *
- * @throws If the database query fails.
- */
-export async function listAvailableGameIds(course: PublishedCourse): Promise<GameId[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("questions")
-    .select("answer_format")
-    .eq("course_id", course.id);
-  if (error) throw new Error(`Questions lookup failed: ${error.message}`);
-  const counts = countByFormat(data.map((row) => ({ answerFormat: row.answer_format })));
-  return availableGameIds(counts, course.disabled_games);
 }
 
 /**
@@ -183,30 +152,20 @@ export async function startRun(
   gameId: RunGameId,
   difficulties?: readonly Difficulty[],
 ): Promise<StartRunResponse> {
-  const db = getSupabaseAdmin();
-
-  // Every column: game_speed is missing until migration 20261207110000, and naming it would fail.
-  const { data: course, error: courseError } = await db
-    .from("courses")
-    .select("*")
-    .eq("id", player.courseId)
-    .eq("status", "published")
-    .maybeSingle();
-  if (courseError) throw new Error(`Course lookup failed: ${courseError.message}`);
+  // The course and its questions come from the server cache; the mistakes are
+  // the player's own, read fresh, in the same round trip.
+  const [course, rows, mistakes] = await Promise.all([
+    getPublishedCourseById(player.courseId),
+    listCourseQuestions(player.courseId),
+    gameId === REVIEW_GAME_ID ? listMistakeIds(player.id) : null,
+  ]);
   if (!course) throw new PlayError(404, COURSE_NOT_FOUND);
-
-  const { data: rows, error: questionsError } = await db
-    .from("questions")
-    .select("*")
-    .eq("course_id", player.courseId);
-  if (questionsError) throw new Error(`Questions lookup failed: ${questionsError.message}`);
 
   const questions = rows.map(rowToQuestion);
   let selected;
   let crossword: CrosswordLayout | undefined;
   if (gameId === REVIEW_GAME_ID) {
-    const mistakes = await listMistakeIds(player.id);
-    const toReview = questions.filter((question) => mistakes.has(question.id));
+    const toReview = questions.filter((question) => mistakes?.has(question.id));
     selected = orderByDifficulty(toReview).slice(0, QUESTIONS_PER_RUN);
     if (selected.length === 0) throw new PlayError(409, NO_MISTAKES);
   } else {
@@ -236,7 +195,7 @@ export async function startRun(
     if (selected.length === 0) throw new PlayError(409, NO_QUESTIONS);
   }
 
-  const { data: run, error: runError } = await db
+  const { data: run, error: runError } = await getSupabaseAdmin()
     .from("runs")
     .insert({
       player_id: player.id,
@@ -253,7 +212,7 @@ export async function startRun(
   return {
     runId: run.id,
     questions: selected.map(toPublicQuestion),
-    speed: parseGameSpeed(course.game_speed),
+    speed: parseGameSpeed(course.gameSpeed),
     ...(crossword ? { crossword } : {}),
   };
 }
@@ -277,15 +236,16 @@ async function submitAnswerInSteps(
 ): Promise<AnswerResult | null> {
   const db = getSupabaseAdmin();
 
-  // One round trip for the three lookups: none needs another's result.
-  const [player, runLookup, questionLookup] = await Promise.all([
+  // One round trip for the lookups: none needs another's result, and the
+  // question usually comes from the server cache (ADR 0021).
+  const [player, runLookup, question] = await Promise.all([
     authenticatePlayer(input.playerId, input.playerToken),
     db
       .from("runs")
       .select("id, player_id, course_id, game_id, question_ids")
       .eq("id", input.runId)
       .maybeSingle(),
-    db.from("questions").select("*").eq("id", input.questionId).maybeSingle(),
+    getQuestion(input.questionId),
   ]);
 
   const { data: run, error: runError } = runLookup;
@@ -293,8 +253,6 @@ async function submitAnswerInSteps(
   // A run of another player looks like an unknown run.
   if (!run || run.player_id !== player.id) throw new PlayError(404, RUN_NOT_FOUND);
 
-  const { data: question, error: questionError } = questionLookup;
-  if (questionError) throw new Error(`Question lookup failed: ${questionError.message}`);
   // A question of another course looks like an unknown question.
   if (!question || question.course_id !== run.course_id) {
     throw new PlayError(404, QUESTION_NOT_FOUND);
@@ -344,7 +302,7 @@ async function submitAnswerInSteps(
   // A wrong attempt is dropped here: no recording, no answer in the response.
   if (onlyIfRight && !grade.correct) return null;
 
-  // The lesson does not depend on the recording: both requests go out together.
+  // The lesson does not depend on the recording: both go out together, the lesson from the cache.
   const [{ data: runPoints, error: recordError }, lesson] = await Promise.all([
     db.rpc("record_answer", {
       p_run_id: run.id,
@@ -381,7 +339,7 @@ async function submitAnswerInSteps(
 async function lessonOf(courseId: string, lessonId: string | null): Promise<Lesson | null> {
   if (!lessonId) return null;
   try {
-    return await getLesson(courseId, lessonId);
+    return await getCourseLesson(courseId, lessonId);
   } catch (error) {
     console.error("Lesson lookup failed", error);
     return null;

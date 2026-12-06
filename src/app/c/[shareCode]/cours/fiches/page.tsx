@@ -4,9 +4,8 @@ import { Suspense } from "react";
 
 import { CourseCoverSheet, LessonSheet } from "@/components/lessons/printable-sheet";
 import { PrintToolbar } from "@/components/lessons/print-toolbar";
-import { getCourseOverview, listLessons } from "@/lib/lessons/service";
+import { getPublishedCourseByShareCode, listCourseLessons } from "@/lib/courses/public";
 import { sheetFooter } from "@/lib/lessons/sheet-footer";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
 
 type Props = PageProps<"/c/[shareCode]/cours/fiches">;
 
@@ -38,9 +37,8 @@ async function CourseSheetsContent({ params }: Pick<Props, "params">) {
   const { shareCode } = await params;
   const course = await getPublishedCourseByShareCode(shareCode);
   if (!course) notFound();
-  const [lessons, overview, footer] = await Promise.all([
-    listLessons(course.id),
-    getCourseOverview(course.id),
+  const [lessons, footer] = await Promise.all([
+    listCourseLessons(course.id),
     sheetFooter(course.share_code),
   ]);
   if (lessons.length === 0) notFound();
@@ -50,7 +48,7 @@ async function CourseSheetsContent({ params }: Pick<Props, "params">) {
       <PrintToolbar backHref={`/c/${course.share_code}/cours`} backLabel="Retour au cours" />
       <CourseCoverSheet
         courseTitle={course.title}
-        overview={overview}
+        overview={course.overview}
         lessonTitles={lessons.map((lesson) => lesson.title)}
         footer={footer}
       />

@@ -181,7 +181,12 @@ function CourseCard({
       </p>
       <div className="mt-auto flex flex-col gap-2 pt-2">
         <div className="flex items-start gap-2">
-          <Link href={`/c/${course.share_code}`} className={buttonClasses({ fullWidth: true })}>
+          <Link
+            href={`/c/${course.share_code}`}
+            // The course page is cached: the prefetch carries it, so the click is instant.
+            prefetch
+            className={buttonClasses({ fullWidth: true })}
+          >
             Jouer
           </Link>
           {signedIn ? (
