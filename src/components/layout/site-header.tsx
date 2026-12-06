@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { NavLinks } from "./nav-links";
-import { ThemeToggle } from "./theme-toggle";
+import { AccountMenu } from "./account-menu";
 
 /**
  * Header of every standard page (rendered by `Page`): logo back to the home
- * page, the two places anyone can go from anywhere, and the theme switch.
+ * page, the library, and the account menu (which also holds the theme choice).
  */
 export function SiteHeader({ wide = false }: { wide?: boolean }) {
   return (
@@ -26,7 +26,17 @@ export function SiteHeader({ wide = false }: { wide?: boolean }) {
           <Suspense fallback={<NavLinks />}>
             <NavLinks highlightCurrent />
           </Suspense>
-          <ThemeToggle />
+          {/* Same-size placeholder: no layout shift, and no signed-out flash while the session streams in. */}
+          <Suspense
+            fallback={
+              <span
+                aria-hidden="true"
+                className="size-11 shrink-0 rounded-full border border-border bg-muted"
+              />
+            }
+          >
+            <AccountMenu />
+          </Suspense>
         </nav>
       </div>
     </header>

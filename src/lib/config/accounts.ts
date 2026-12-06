@@ -68,3 +68,6 @@ export const COURSE_DELETED_PARAM = "supprime";
 
 /** Sign-in page, where pages that need an account send signed-out visitors. */
 export const SIGN_IN_PATH = "/connexion";
+
+/** Sign-up page, offered next to sign-in to signed-out visitors. */
+export const SIGN_UP_PATH = "/inscription";

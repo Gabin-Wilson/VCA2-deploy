@@ -1,6 +1,6 @@
 "use client";
 
-import { THEME_STORAGE_KEY } from "./theme";
+import { applyThemePreference } from "./theme";
 
 /**
  * Button that switches between the light and the dark theme and remembers the
@@ -9,14 +9,8 @@ import { THEME_STORAGE_KEY } from "./theme";
  */
 export function ThemeToggle() {
   function toggle() {
-    const root = document.documentElement;
-    const next = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = next;
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // Storage refused (private mode): the theme still changes for this page.
-    }
+    const dark = document.documentElement.dataset.theme === "dark";
+    applyThemePreference(dark ? "light" : "dark");
   }
 
   return (

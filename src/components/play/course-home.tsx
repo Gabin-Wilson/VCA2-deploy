@@ -9,7 +9,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DifficultyPicker } from "@/components/ui/difficulty-picker";
 import { Field, Input } from "@/components/ui/input";
-import { PageHeader } from "@/components/layout/page";
+import { PageHeader } from "@/components/layout/page-header";
 import { GAMES } from "@/games/registry";
 import type { GameId } from "@/lib/config/game";
 import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
