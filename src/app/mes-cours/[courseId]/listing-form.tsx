@@ -84,19 +84,18 @@ export function ListingForm({ courseId, saved }: ListingFormProps) {
         />
       </Field>
 
-      <label className="flex items-start gap-3">
+      {/* Text sits directly in the label so its accessible name is found. */}
+      <label className="grid grid-cols-[auto_1fr] items-start gap-x-3">
         <input
           type="checkbox"
           name="allowRemix"
           defaultChecked={values.allowRemix}
-          className="mt-1 size-5 shrink-0 accent-primary"
+          className="row-span-2 mt-1 size-5 shrink-0 accent-primary"
         />
-        <span className="flex flex-col">
-          <span className="font-medium">Autoriser la duplication</span>
-          <span className="text-sm text-muted-foreground">
-            Les comptes connectés peuvent copier le cours et ses questions, réponses comprises, pour
-            l&apos;adapter à leur classe.
-          </span>
+        <span className="font-medium">Autoriser la duplication</span>
+        <span className="text-sm text-muted-foreground">
+          Les comptes connectés peuvent copier le cours et ses questions, réponses comprises, pour
+          l&apos;adapter à leur classe.
         </span>
       </label>
 

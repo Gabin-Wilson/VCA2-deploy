@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { getPublicConfig } from "@/lib/config/public";
 import { qrCodeDataUri } from "@/lib/courses/qr";
 import { getPublishedCourseByShareCode, listAvailableGameIds } from "@/lib/play/service";
+import { trimTrailingChars } from "@/lib/text";
 
 /**
  * Projectable leaderboard of a published course: the global board large, one
@@ -31,7 +32,7 @@ async function LeaderboardContent({
   const course = await getPublishedCourseByShareCode(shareCode);
   if (!course) notFound();
 
-  const appUrl = getPublicConfig().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  const appUrl = trimTrailingChars(getPublicConfig().NEXT_PUBLIC_APP_URL, "/");
   const host = new URL(appUrl).host;
   const studentUrl = `${appUrl}/c/${course.share_code}`;
   const [qrSrc, gameIds] = await Promise.all([

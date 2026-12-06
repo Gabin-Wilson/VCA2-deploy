@@ -48,4 +48,19 @@ describe("toStorageSafeName", () => {
     expect(name).toHaveLength(MAX_STORED_FILE_NAME_CHARS);
     expect(name.endsWith(".docx")).toBe(true);
   });
+
+  it("strips leading and trailing dots and dashes", () => {
+    expect(toStorageSafeName(".-cours-.-.pdf")).toBe("cours.pdf");
+    expect(toStorageSafeName("notes...")).toBe("notes");
+    expect(toStorageSafeName("a.b-c.txt")).toBe("a.b-c.txt");
+    expect(toStorageSafeName("...")).toBe("document");
+  });
+
+  it("stays fast on a long run of dots and dashes not at the end", () => {
+    const start = performance.now();
+    const name = toStorageSafeName(`${".-".repeat(50_000)}x.pdf`);
+    expect(name).toBe("x.pdf");
+    expect(toStorageSafeName(`a${"-.".repeat(50_000)}`)).toBe("a");
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
