@@ -6,6 +6,7 @@ import {
   isGameId,
   REVIEW_GAME_ID,
 } from "@/lib/config/game";
+import { DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { matchesTypedAnswer } from "@/lib/game/answer-format";
 import { computePoints } from "@/lib/game/points";
 import type { Difficulty } from "@/lib/game/types";
@@ -67,15 +68,16 @@ export const CHOICE_RUN_GAMES: readonly string[] = [
 ];
 
 /**
- * Points a right answer is worth for difficulty 1, 2 and 3, after `elapsedMs`
- * (clamped). Lets the database pick the one of the question without knowing
- * the scoring rules (`submit_choice_answer`).
+ * Points a right answer is worth at each difficulty level, after `elapsedMs`
+ * (clamped), in the order of the levels: index 0 is level 0. Lets the database
+ * pick the one of the question without knowing the scoring rules
+ * (`submit_choice_answer`).
  */
-export function rightAnswerPointsByDifficulty(elapsedMs: number): [number, number, number] {
+export function rightAnswerPointsByDifficulty(elapsedMs: number): number[] {
   const elapsed = clampElapsed(elapsedMs);
-  const points = (difficulty: Difficulty) =>
-    computePoints({ correct: true, difficulty, elapsedMs: elapsed });
-  return [points(1), points(2), points(3)];
+  return DIFFICULTY_LEVELS.map((difficulty) =>
+    computePoints({ correct: true, difficulty, elapsedMs: elapsed }),
+  );
 }
 
 /** Outcome of grading a typed answer. */

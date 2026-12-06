@@ -7,23 +7,24 @@ import { Page } from "@/components/layout/page";
 import { CourseAdmin } from "@/app/admin/[token]/course-admin";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
-import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { ownedCoursePath, TEACHER_HOME_PATH } from "@/lib/config/accounts";
 import { LIBRARY_PATH } from "@/lib/config/library";
 import { findOwnedCourse } from "@/lib/courses/admin";
 import type { CourseRow } from "@/lib/supabase/types";
 
+import { CoverField } from "./cover-field";
 import { ListingForm } from "./listing-form";
 
 export const metadata: Metadata = {
-  title: "Espace professeur",
+  title: "Gérer le cours",
   robots: { index: false, follow: false },
 };
 
 /**
- * Teacher space of a course owned by the signed-in account. Same content as
+ * Owner page of a course owned by the signed-in account. Same content as
  * the admin link page, plus the library settings, which need an owner.
  */
-export default function OwnerCoursePage({ params }: PageProps<"/prof/cours/[courseId]">) {
+export default function OwnerCoursePage({ params }: PageProps<"/mes-cours/[courseId]">) {
   return (
     <Page width="wide">
       <Link
@@ -39,9 +40,9 @@ export default function OwnerCoursePage({ params }: PageProps<"/prof/cours/[cour
   );
 }
 
-async function OwnerCourseContent({ params }: Pick<PageProps<"/prof/cours/[courseId]">, "params">) {
+async function OwnerCourseContent({ params }: Pick<PageProps<"/mes-cours/[courseId]">, "params">) {
   const { courseId } = await params;
-  const account = await requireAccount(`/prof/cours/${courseId}`);
+  const account = await requireAccount(ownedCoursePath(courseId));
   // Someone else's course answers 404 rather than 403: it does not confirm the id exists.
   const course = await findOwnedCourse(courseId, account.id);
   if (!course) notFound();
@@ -80,6 +81,15 @@ function LibrarySection({ course }: { course: CourseRow }) {
           )}
         </p>
       ) : null}
+      <Card>
+        <CoverField
+          access={{ kind: "owner", courseId: course.id }}
+          title={course.title}
+          subject={course.subject}
+          level={course.level}
+          coverPath={course.cover_path ?? null}
+        />
+      </Card>
       <Card>
         <ListingForm
           courseId={course.id}

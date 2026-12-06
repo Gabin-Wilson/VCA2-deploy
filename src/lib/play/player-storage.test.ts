@@ -46,16 +46,16 @@ describe("player storage", () => {
 describe("levels storage", () => {
   it("round-trips the chosen levels per course", () => {
     const storage = fakeStorage();
-    saveLevels("ABC", [3, 1], storage);
-    expect(loadLevels("ABC", storage)).toEqual([1, 3]);
+    saveLevels("ABC", [10, 0], storage);
+    expect(loadLevels("ABC", storage)).toEqual([0, 10]);
     expect(loadLevels("OTHER", storage)).toBeNull();
   });
 
   it("ignores a malformed or empty value", () => {
     const storage = fakeStorage();
-    storage.setItem("vca2:levels:ABC", "[]");
+    storage.setItem("vca2:levels-v2:ABC", "[]");
     expect(loadLevels("ABC", storage)).toBeNull();
-    storage.setItem("vca2:levels:ABC", "oops");
+    storage.setItem("vca2:levels-v2:ABC", "oops");
     expect(loadLevels("ABC", storage)).toBeNull();
   });
 });

@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { CHOICES_PER_QUESTION, DIFFICULTY_LEVELS } from "@/lib/config/generation";
+import {
+  CHOICES_PER_QUESTION,
+  DIFFICULTY_LEVELS,
+  DIFFICULTY_MAX,
+  DIFFICULTY_MIN,
+} from "@/lib/config/generation";
 import {
   MAX_CHOICE_EXPLANATION_LENGTH,
   MAX_COURSE_OVERVIEW_LENGTH,
@@ -30,9 +35,6 @@ export type GeneratedLesson = Omit<Lesson, "id" | "position"> & {
   key: string;
 };
 
-const minDifficulty = Math.min(...DIFFICULTY_LEVELS);
-const maxDifficulty = Math.max(...DIFFICULTY_LEVELS);
-
 /**
  * Shape of one question as requested from the model. It is turned into the
  * strict JSON Schema of the structured output, so it only uses keywords that
@@ -60,9 +62,9 @@ export const modelQuestionSchema = z.object({
     ),
   difficulty: z
     .int()
-    .min(minDifficulty)
-    .max(maxDifficulty)
-    .describe("Difficulté : 1 facile, 2 moyenne, 3 difficile."),
+    .min(DIFFICULTY_MIN)
+    .max(DIFFICULTY_MAX)
+    .describe("Difficulté de 0 (notion de base) à 10 (raisonnement, cas piège), 5 au milieu."),
   lessonKey: z
     .string()
     .describe("Clé de la notion que la question vérifie : une notion existante ou nouvelle."),

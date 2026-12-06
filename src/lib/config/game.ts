@@ -4,7 +4,7 @@
  */
 
 import { ANSWER_FORMATS, type AnswerFormat } from "./answers";
-import type { DIFFICULTY_LEVELS } from "./generation";
+import { DIFFICULTY_LEVELS } from "./generation";
 
 /** Identifiers of the available mini-games. */
 export const GAME_IDS = [
@@ -36,8 +36,37 @@ export function isGameId(value: unknown): value is GameId {
 /** Difficulty of a question, one of `DIFFICULTY_LEVELS`. */
 export type Difficulty = (typeof DIFFICULTY_LEVELS)[number];
 
+/** Colour family of a difficulty band, drawn from the badge tones. */
+export type DifficultyTone = "success" | "warning" | "danger";
+
+/** A named range of difficulty levels, shown with its own colour. */
+export interface DifficultyBand {
+  key: "easy" | "medium" | "hard";
+  label: string;
+  /** Lowest level of the band, included. */
+  min: Difficulty;
+  /** Highest level of the band, included. */
+  max: Difficulty;
+  tone: DifficultyTone;
+}
+
+/** Bands that cover every level once, from easiest to hardest. */
+export const DIFFICULTY_BANDS: readonly DifficultyBand[] = [
+  { key: "easy", label: "Facile", min: 0, max: 3, tone: "success" },
+  { key: "medium", label: "Moyen", min: 4, max: 6, tone: "warning" },
+  { key: "hard", label: "Difficile", min: 7, max: 10, tone: "danger" },
+];
+
+/** Base points of a correct answer at level 0. */
+export const POINTS_BASE = 100;
+
+/** Base points added by each difficulty level: level 10 is worth 300. */
+export const POINTS_PER_LEVEL = 20;
+
 /** Base points of a correct answer, by difficulty. */
-export const POINTS_BY_DIFFICULTY: Record<Difficulty, number> = { 1: 100, 2: 200, 3: 300 };
+export const POINTS_BY_DIFFICULTY: Record<Difficulty, number> = Object.fromEntries(
+  DIFFICULTY_LEVELS.map((level) => [level, POINTS_BASE + POINTS_PER_LEVEL * level]),
+) as Record<Difficulty, number>;
 
 /** Largest speed bonus, as a share of the base points (instant answer). */
 export const SPEED_BONUS_MAX_RATIO = 0.5;

@@ -14,6 +14,8 @@ export type Database = {
           email: string;
           display_name: string;
           password_hash: string;
+          /** Whether the account may create courses of its own. */
+          can_create_courses: boolean;
           created_at: string;
         };
         Insert: {
@@ -21,6 +23,7 @@ export type Database = {
           email: string;
           display_name: string;
           password_hash: string;
+          can_create_courses?: boolean;
           created_at?: string;
         };
         Update: {
@@ -28,6 +31,7 @@ export type Database = {
           email?: string;
           display_name?: string;
           password_hash?: string;
+          can_create_courses?: boolean;
           created_at?: string;
         };
         Relationships: [];
@@ -76,6 +80,8 @@ export type Database = {
           disabled_games: string[];
           /** One of GAME_SPEEDS; absent until migration 20261207110000 is applied. */
           game_speed: string;
+          /** Path of the cover image in the course-covers bucket; null shows the subject illustration. */
+          cover_path: string | null;
         };
         Insert: {
           id?: string;
@@ -95,6 +101,7 @@ export type Database = {
           overview?: string;
           disabled_games?: string[];
           game_speed?: string;
+          cover_path?: string | null;
         };
         Update: {
           id?: string;
@@ -114,6 +121,7 @@ export type Database = {
           overview?: string;
           disabled_games?: string[];
           game_speed?: string;
+          cover_path?: string | null;
         };
         Relationships: [];
       };
@@ -191,6 +199,7 @@ export type Database = {
           choices: string[];
           correct_index: number;
           explanation: string;
+          /** Difficulty level, 0..10. */
           difficulty: number;
           created_at: string;
           lesson_id: string | null;
@@ -204,6 +213,7 @@ export type Database = {
           choices: string[];
           correct_index: number;
           explanation?: string;
+          /** Difficulty level, 0..10. */
           difficulty: number;
           created_at?: string;
           lesson_id?: string | null;
@@ -217,6 +227,7 @@ export type Database = {
           choices?: string[];
           correct_index?: number;
           explanation?: string;
+          /** Difficulty level, 0..10. */
           difficulty?: number;
           created_at?: string;
           lesson_id?: string | null;
@@ -317,6 +328,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      course_favorites: {
+        Row: {
+          account_id: string;
+          course_id: string;
+          created_at: string;
+        };
+        Insert: {
+          account_id: string;
+          course_id: string;
+          created_at?: string;
+        };
+        Update: {
+          account_id?: string;
+          course_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       scores: {
         Row: {
           course_id: string;
@@ -357,8 +386,8 @@ export type Database = {
           /** `null` for a timeout. */
           p_choice_index: number | null;
           p_elapsed_ms: number;
-          /** Points of a right answer for difficulty 1, 2 and 3. */
-          p_points_by_difficulty: number[];
+          /** Points of a right answer: 11 values, index difficulty + 1, levels 0..10. */
+          p_points_by_level: number[];
           /** Games whose runs take choices. */
           p_choice_games: string[];
           p_limited_game: string;
@@ -398,6 +427,10 @@ export type Database = {
           p_sort: "popular" | "recent";
           p_limit: number;
           p_offset: number;
+          /** Marks `is_favorite` for this account; `null` for a visitor. */
+          p_account_id?: string | null;
+          /** Keeps only the courses this account saved as favorites. */
+          p_favorites_only?: boolean;
         };
         Returns: {
           id: string;
@@ -412,6 +445,8 @@ export type Database = {
           player_count: number;
           remix_count: number;
           created_at: string;
+          is_favorite: boolean;
+          cover_path: string | null;
         }[];
       };
       list_player_mistakes: {

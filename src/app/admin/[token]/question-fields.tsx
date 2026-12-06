@@ -1,8 +1,9 @@
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { DIFFICULTY_LABELS } from "@/components/ui/badge";
+import { difficultyLabel } from "@/components/ui/badge";
 import { MAX_CHOICE_LENGTH, MAX_EXPLANATION_LENGTH, MAX_PROMPT_LENGTH } from "@/lib/config/courses";
 import { CHOICES_PER_QUESTION, DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { MAX_CHOICE_EXPLANATION_LENGTH } from "@/lib/config/lessons";
+import { difficultyBand } from "@/lib/game/difficulties";
 import type { QuestionFormValues } from "@/lib/courses/action-state";
 import type { LessonSummary } from "@/lib/lessons/types";
 
@@ -83,7 +84,7 @@ export function QuestionFields({ idPrefix, defaults, lessons }: QuestionFieldsPr
         <Select id={`${idPrefix}-difficulty`} name="difficulty" defaultValue={defaults.difficulty}>
           {DIFFICULTY_LEVELS.map((level) => (
             <option key={level} value={level}>
-              {DIFFICULTY_LABELS[level]}
+              {difficultyLabel(level)} · {difficultyBand(level).label}
             </option>
           ))}
         </Select>

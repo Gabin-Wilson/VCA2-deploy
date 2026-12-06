@@ -43,6 +43,13 @@ export const libraryFiltersSchema = z.object({
   niveau: z.preprocess(emptyAsUndefined, z.enum(LEVEL_KEYS).optional()).catch(undefined),
   tri: z.preprocess(emptyAsUndefined, z.enum(SORT_KEYS)).catch(SORT_KEYS[0]),
   page: z.preprocess(firstValue, z.coerce.number().int().min(1).max(1000)).catch(1),
+  // `?favoris=1` only; anything else means « all courses ».
+  favoris: z
+    .preprocess(
+      firstValue,
+      z.literal("1").transform(() => true),
+    )
+    .catch(false),
 });
 
 /** Validated library filters. */
@@ -110,6 +117,7 @@ export function libraryHref(path: string, filters: LibraryFilters): string {
   if (filters.matiere) params.set("matiere", filters.matiere);
   if (filters.niveau) params.set("niveau", filters.niveau);
   if (filters.tri !== SORT_KEYS[0]) params.set("tri", filters.tri);
+  if (filters.favoris) params.set("favoris", "1");
   if (filters.page > 1) params.set("page", String(filters.page));
   const query = params.toString();
   return query ? `${path}?${query}` : path;

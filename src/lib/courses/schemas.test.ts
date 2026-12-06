@@ -42,9 +42,15 @@ describe("questionInputSchema", () => {
     expect(questionInputSchema.safeParse({ ...valid, correctIndex: 1.5 }).success).toBe(false);
   });
 
+  it("accepts the ends of the scale, 0 and 10", () => {
+    expect(questionInputSchema.safeParse({ ...valid, difficulty: 0 }).success).toBe(true);
+    expect(questionInputSchema.safeParse({ ...valid, difficulty: 10 }).success).toBe(true);
+  });
+
   it("rejects an unknown difficulty", () => {
-    expect(questionInputSchema.safeParse({ ...valid, difficulty: 0 }).success).toBe(false);
-    expect(questionInputSchema.safeParse({ ...valid, difficulty: 4 }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, difficulty: -1 }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, difficulty: 11 }).success).toBe(false);
+    expect(questionInputSchema.safeParse({ ...valid, difficulty: "" }).success).toBe(false);
   });
 
   it("defaults to no lesson and no choice explanations", () => {

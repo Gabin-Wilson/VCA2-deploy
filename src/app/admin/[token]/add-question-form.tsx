@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { AdminAccessFields } from "@/components/teacher/admin-access-fields";
+import { DEFAULT_QUESTION_DIFFICULTY } from "@/lib/config/generation";
 import type { ActionState, QuestionFormValues } from "@/lib/courses/action-state";
 import type { AdminAccess } from "@/lib/courses/admin-access";
 import type { LessonSummary } from "@/lib/lessons/types";
@@ -18,7 +19,7 @@ const EMPTY_VALUES: QuestionFormValues = {
   choices: [],
   correctIndex: "0",
   explanation: "",
-  difficulty: "1",
+  difficulty: String(DEFAULT_QUESTION_DIFFICULTY),
   lessonId: "",
   choiceExplanations: [],
 };

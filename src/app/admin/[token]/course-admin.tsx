@@ -2,12 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/layout/page";
-import { Badge, DIFFICULTY_LABELS } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { GenerationPanel } from "@/components/teacher/generation-panel";
 import { Card } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
-import { DIFFICULTY_LEVELS } from "@/lib/config/generation";
+import { DIFFICULTY_BANDS } from "@/lib/config/game";
 import { getPublicConfig } from "@/lib/config/public";
 import type { AdminAccess } from "@/lib/courses/admin-access";
 import { rowToQuestion } from "@/lib/courses/mappers";
@@ -45,7 +45,7 @@ export interface CourseAdminProps {
 /**
  * Teacher space of one course: documents and AI generation, publication and
  * sharing, lesson and question review. Shared by the admin link page (`/admin/[token]`)
- * and the owner page (`/prof/cours/[courseId]`), which authorize the course
+ * and the owner page (`/mes-cours/[courseId]`), which authorize the course
  * before rendering it.
  */
 export async function CourseAdmin({ course, access, notice, librarySlot }: CourseAdminProps) {
@@ -67,7 +67,7 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
   return (
     <>
       <PageHeader
-        eyebrow="Espace professeur"
+        eyebrow="Mon cours"
         title={course.title}
         badges={
           <>
@@ -109,18 +109,9 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
                   />
                 ),
               },
-              {
-                id: "notions",
-                label: <TabLabel text="Notions" count={lessons.length} />,
-                content: (
-                  <LessonsSection
-                    access={access}
-                    overview={course.overview}
-                    lessons={lessons}
-                    questionCounts={questionCounts}
-                  />
-                ),
-              },
+              ...(librarySlot
+                ? [{ id: "bibliotheque", label: "Bibliothèque", content: librarySlot }]
+                : []),
               {
                 id: "questions",
                 label: <TabLabel text="Questions" count={questions.length} />,
@@ -161,9 +152,18 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
                   </section>
                 ),
               },
-              ...(librarySlot
-                ? [{ id: "bibliotheque", label: "Bibliothèque", content: librarySlot }]
-                : []),
+              {
+                id: "notions",
+                label: <TabLabel text="Notions" count={lessons.length} />,
+                content: (
+                  <LessonsSection
+                    access={access}
+                    overview={course.overview}
+                    lessons={lessons}
+                    questionCounts={questionCounts}
+                  />
+                ),
+              },
             ]}
           />
         </div>
@@ -176,7 +176,9 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
             <PublishControl
               access={access}
               status={course.status}
+              visibility={course.visibility}
               questionCount={questions.length}
+              canBePublic={course.owner_id !== null}
             />
             {published ? <SharePanel appUrl={appUrl} shareCode={course.share_code} /> : null}
           </section>
@@ -218,13 +220,15 @@ function QuestionsByDifficulty({
 }) {
   return (
     <>
-      {DIFFICULTY_LEVELS.map((level) => {
-        const group = questions.filter((question) => question.difficulty === level);
+      {DIFFICULTY_BANDS.map((band) => {
+        const group = questions
+          .filter((question) => question.difficulty >= band.min && question.difficulty <= band.max)
+          .sort((a, b) => a.difficulty - b.difficulty);
         if (group.length === 0) return null;
         return (
-          <div key={level} className="flex flex-col gap-3">
+          <div key={band.key} className="flex flex-col gap-3">
             <h3 className="font-display text-lg font-semibold">
-              {DIFFICULTY_LABELS[level]} ({group.length})
+              {band.label} ({group.length})
             </h3>
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
               {group.map((question) => (

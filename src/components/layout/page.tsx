@@ -1,9 +1,10 @@
 import type { HTMLAttributes, ReactNode } from "react";
 
 import { SiteHeader } from "./site-header";
+import { PAGE_PADDING } from "./spacing";
 
 /** Width of a page's content. */
-export type PageWidth = "narrow" | "reading" | "default" | "wide";
+export type PageWidth = "narrow" | "reading" | "default" | "wide" | "full";
 
 const WIDTHS: Record<PageWidth, string> = {
   // A form on its own (sign-in, course creation).
@@ -13,6 +14,8 @@ const WIDTHS: Record<PageWidth, string> = {
   default: "max-w-6xl",
   // The projected leaderboard uses the whole screen.
   wide: "max-w-[96rem]",
+  // Edge to edge: children set their own margins (a flush side panel).
+  full: "",
 };
 
 /** Props of {@link Page}. */
@@ -28,11 +31,14 @@ export interface PageProps extends HTMLAttributes<HTMLElement> {
  * so they have no site header by construction.
  */
 export function Page({ width = "default", className, children, ...props }: PageProps) {
-  const base = `mx-auto flex w-full ${WIDTHS[width]} flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10`;
+  const base =
+    width === "full"
+      ? "flex w-full flex-1 flex-col"
+      : `mx-auto flex w-full ${WIDTHS[width]} flex-1 flex-col gap-8 ${PAGE_PADDING}`;
   return (
     <>
-      {/* The header lines up with wide pages; narrower pages keep the standard header. */}
-      <SiteHeader wide={width === "wide"} />
+      {/* The header lines up with the page width; "full" pages get an unbounded header. */}
+      <SiteHeader width={width === "full" ? "full" : width === "wide" ? "wide" : "default"} />
       <main className={className ? `${base} ${className}` : base} {...props}>
         {children}
       </main>
@@ -40,36 +46,4 @@ export function Page({ width = "default", className, children, ...props }: PageP
   );
 }
 
-/** Props of {@link PageHeader}. */
-export interface PageHeaderProps {
-  title: ReactNode;
-  /** Small line above the title, such as the section name. */
-  eyebrow?: ReactNode;
-  /** One or two sentences under the title. */
-  description?: ReactNode;
-  /** Actions, aligned to the right on wide screens. */
-  actions?: ReactNode;
-  /** Badges next to the title. */
-  badges?: ReactNode;
-}
-
-/** Title block of a page: eyebrow, title with badges, description and actions. */
-export function PageHeader({ title, eyebrow, description, actions, badges }: PageHeaderProps) {
-  return (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-2">
-        {eyebrow ? <p className="text-sm font-bold text-muted-foreground">{eyebrow}</p> : null}
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-            {title}
-          </h1>
-          {badges}
-        </div>
-        {description ? (
-          <p className="max-w-3xl text-lg leading-7 text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
-      {actions ? <div className="flex shrink-0 flex-wrap gap-3">{actions}</div> : null}
-    </header>
-  );
-}
+export { PageHeader, type PageHeaderProps } from "./page-header";

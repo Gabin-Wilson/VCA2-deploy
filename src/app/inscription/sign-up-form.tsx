@@ -20,12 +20,10 @@ const INITIAL_STATE: AuthFormState = {};
 export interface SignUpFormProps {
   /** Path to open once the account exists. */
   next: string;
-  /** Shows the « Code professeur » field, when the server requires a teacher access code. */
-  requireTeacherCode: boolean;
 }
 
-/** Sign-up form of a teacher account. */
-export function SignUpForm({ next, requireTeacherCode }: SignUpFormProps) {
+/** Sign-up form. */
+export function SignUpForm({ next }: SignUpFormProps) {
   const [state, action, pending] = useActionState(signUpAction, INITIAL_STATE);
   const describedBy = state.error ? "sign-up-error" : undefined;
 
@@ -35,7 +33,7 @@ export function SignUpForm({ next, requireTeacherCode }: SignUpFormProps) {
       <Field
         label="Nom affiché"
         htmlFor="displayName"
-        hint="Visible des autres professeurs sur les cours que tu partages dans la bibliothèque."
+        hint="Visible des autres comptes sur les cours que tu partages dans la bibliothèque."
       >
         <Input
           id="displayName"
@@ -43,7 +41,7 @@ export function SignUpForm({ next, requireTeacherCode }: SignUpFormProps) {
           required
           autoComplete="name"
           maxLength={MAX_DISPLAY_NAME_LENGTH}
-          placeholder="Ex. Mme Martin"
+          placeholder="Ex. Camille M."
           defaultValue={state.displayName}
           aria-describedby={describedBy}
         />
@@ -76,22 +74,6 @@ export function SignUpForm({ next, requireTeacherCode }: SignUpFormProps) {
           aria-describedby={describedBy}
         />
       </Field>
-      {requireTeacherCode ? (
-        <Field
-          label="Code professeur"
-          htmlFor="teacherCode"
-          hint="Demandé pour créer un compte sur ce site."
-        >
-          <Input
-            id="teacherCode"
-            name="teacherCode"
-            type="password"
-            required
-            autoComplete="off"
-            aria-describedby={describedBy}
-          />
-        </Field>
-      ) : null}
       {state.error ? (
         <p id="sign-up-error" role="alert" className="text-danger">
           {state.error}

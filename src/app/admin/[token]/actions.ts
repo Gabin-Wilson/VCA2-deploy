@@ -32,6 +32,7 @@ import {
   updateQuestion,
 } from "@/lib/courses/teacher";
 import { deleteCourseWithFiles } from "@/lib/generation/service";
+import { setCourseVisibility } from "@/lib/library/service";
 import type { CourseRow } from "@/lib/supabase/types";
 
 const GENERIC_ERROR = "Une erreur est survenue. Réessaie dans un instant.";
@@ -82,7 +83,8 @@ function parseQuestionForm(formData: FormData): Parsed {
     // An unchecked radio group yields "", which Number() would read as 0.
     correctIndex: values.correctIndex === "" ? Number.NaN : Number(values.correctIndex),
     explanation: values.explanation,
-    difficulty: Number(values.difficulty),
+    // Level 0 is valid, so an empty field must not read as 0 here either.
+    difficulty: values.difficulty === "" ? Number.NaN : Number(values.difficulty),
     lessonId: values.lessonId === "" ? null : values.lessonId,
     choiceExplanations: values.choiceExplanations,
   });
@@ -182,6 +184,42 @@ export async function setStatusAction(
     return { saved: true };
   } catch (error) {
     console.error("setStatusAction failed", error);
+    return { error: GENERIC_ERROR };
+  }
+}
+
+/**
+ * "Enregistrer" of the publication box: publishes the course (students can
+ * join with its code) and, for a course owned by an account, shows it in the
+ * public library or hides it (`public` checkbox). A public course needs a
+ * subject and a level, chosen in the library tab: without them nothing changes.
+ */
+export async function saveCourseAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const course = await authorize(formData);
+    if (!course) return { error: FORBIDDEN_ERROR };
+    // Only an owned course can be listed: a course managed by its admin link stays private.
+    const wantsPublic = course.owner_id !== null && formData.get("public") === "on";
+    if (wantsPublic && (!course.subject || !course.level)) {
+      return {
+        error:
+          "Pour rendre le cours public, choisis d'abord sa matière et son niveau dans l'onglet « Bibliothèque ».",
+      };
+    }
+    const result = await setCourseStatus(course.id, "published");
+    if (result === "no-questions") {
+      return { error: "Ajoute au moins une question avant d'enregistrer le cours." };
+    }
+    if (course.owner_id !== null) {
+      await setCourseVisibility(course.id, wantsPublic ? "public" : "private");
+    }
+    refresh();
+    return { saved: true };
+  } catch (error) {
+    console.error("saveCourseAction failed", error);
     return { error: GENERIC_ERROR };
   }
 }
@@ -361,7 +399,7 @@ export async function deleteCourseAction(
   try {
     course = await authorize(formData);
     if (!course) return { error: FORBIDDEN_ERROR };
-    await deleteCourseWithFiles(course.id);
+    await deleteCourseWithFiles(course.id, course.cover_path);
   } catch (error) {
     console.error("deleteCourseAction failed", error);
     return { error: GENERIC_ERROR };

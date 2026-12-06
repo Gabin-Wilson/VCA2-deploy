@@ -45,5 +45,8 @@ export const MAX_LIBRARY_SEARCH_LENGTH = 100;
 /** Longest course description, in characters (matches the `courses.description` check). */
 export const MAX_COURSE_DESCRIPTION_LENGTH = 500;
 
+/** Most favorites listed at once (account page). */
+export const MAX_FAVORITES_LISTED = 100;
+
 /** Path of the library page. */
 export const LIBRARY_PATH = "/bibliotheque";

@@ -3,13 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
 import { LIBRARY_PATH } from "@/lib/config/library";
 
-const NAV = [
-  { href: LIBRARY_PATH, label: "Bibliothèque" },
-  { href: TEACHER_HOME_PATH, label: "Espace prof" },
-] as const;
+const NAV = [{ href: LIBRARY_PATH, label: "Bibliothèque" }] as const;
 
 /** Links of the site header; with `highlightCurrent`, the current section is marked. */
 export function NavLinks({ highlightCurrent = false }: { highlightCurrent?: boolean }) {

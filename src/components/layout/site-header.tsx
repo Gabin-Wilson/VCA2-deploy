@@ -2,17 +2,25 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { NavLinks } from "./nav-links";
-import { ThemeToggle } from "./theme-toggle";
+import { AccountMenu } from "./account-menu";
+
+const HEADER_WIDTHS = {
+  default: "max-w-6xl",
+  wide: "max-w-[96rem]",
+  // Edge to edge, like a full-width page.
+  full: "",
+} as const;
 
 /**
  * Header of every standard page (rendered by `Page`): logo back to the home
- * page, the two places anyone can go from anywhere, and the theme switch.
+ * page, the library, and the account menu (which also holds the theme choice).
+ * `width` follows the page below it; `full` has no maximum width.
  */
-export function SiteHeader({ wide = false }: { wide?: boolean }) {
+export function SiteHeader({ width = "default" }: { width?: "default" | "wide" | "full" }) {
   return (
     <header className="border-b border-border bg-card">
       <div
-        className={`mx-auto flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 ${wide ? "max-w-[96rem]" : "max-w-6xl"}`}
+        className={`mx-auto flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 ${HEADER_WIDTHS[width]}`}
       >
         <Link
           href="/"
@@ -26,7 +34,17 @@ export function SiteHeader({ wide = false }: { wide?: boolean }) {
           <Suspense fallback={<NavLinks />}>
             <NavLinks highlightCurrent />
           </Suspense>
-          <ThemeToggle />
+          {/* Same-size placeholder: no layout shift, and no signed-out flash while the session streams in. */}
+          <Suspense
+            fallback={
+              <span
+                aria-hidden="true"
+                className="size-11 shrink-0 rounded-full border border-border bg-muted"
+              />
+            }
+          >
+            <AccountMenu />
+          </Suspense>
         </nav>
       </div>
     </header>

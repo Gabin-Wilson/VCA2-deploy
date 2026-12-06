@@ -1,6 +1,6 @@
 # 0015. Choisir les niveaux de difficulté et la vitesse des jeux
 
-- Status: accepted
+- Status: accepted, difficulty part superseded by 0018 (échelle de 0 à 10) ; la vitesse des jeux reste en vigueur
 - Date: 2026-12-07
 
 ## Context

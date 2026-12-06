@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { getCurrentAccount } from "@/lib/accounts/session";
-import { generateSecretToken, hashToken } from "@/lib/security/tokens";
+import { hashToken } from "@/lib/security/tokens";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CourseRow } from "@/lib/supabase/types";
 
@@ -70,27 +70,4 @@ export async function resolveAdminCourse(credentials: {
     return account ? findOwnedCourse(credentials.courseId, account.id) : null;
   }
   return null;
-}
-
-/**
- * Attaches a course managed by its admin link to an account. The admin token
- * is replaced by a random one nobody knows, so the old link stops working
- * and the account becomes the only way in.
- *
- * @returns The claimed course, or `null` when the token matches no course without an owner.
- * @throws If a query fails.
- */
-export async function claimCourse(token: string, accountId: string): Promise<CourseRow | null> {
-  const course = await findCourseByAdminToken(token);
-  if (!course) return null;
-  const { data, error } = await getSupabaseAdmin()
-    .from("courses")
-    .update({ owner_id: accountId, admin_token_hash: hashToken(generateSecretToken()) })
-    .eq("id", course.id)
-    // Guards against two accounts claiming the same course at once.
-    .is("owner_id", null)
-    .select("*")
-    .maybeSingle();
-  if (error) throw new Error(`Course claim failed: ${error.message}`);
-  return data;
 }

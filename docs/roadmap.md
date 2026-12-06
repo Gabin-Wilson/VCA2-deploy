@@ -24,7 +24,7 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
 - Goal : à partir des documents déposés, produire des QCM classés par difficulté et les enregistrer.
 - Done when :
   - chaque format accepté (PDF, texte collé, `.txt`, `.md`, PowerPoint, Word, image) produit des questions à partir d'un fichier d'exemple ;
-  - chaque question enregistrée a 4 choix, une bonne réponse, une explication et une difficulté ;
+  - chaque question enregistrée a 4 choix, une bonne réponse, une explication et une difficulté de 0 à 10 (ADR 0018) ;
   - une sortie invalide du modèle est rejetée avec un message clair, sans planter ;
   - la clé de l'API Claude n'apparaît dans aucun fichier envoyé au navigateur ;
   - les plafonds de taille de document et de nombre de questions sont appliqués.
@@ -76,17 +76,19 @@ Elle sert le professeur, qui gagne du temps, et l'élève, qui apprend en jouant
 - Depends on : 2, 3, 4, 5.
 - Status : planned (cours de démonstration `supabase/seed.sql` fait ; reste le déploiement, le test sur 3 téléphones, la limite de dépense de l'API Claude, le pitch et le plan de secours)
 
-### 7. Comptes professeurs et bibliothèque
+### 7. Comptes et bibliothèque
 
-- Goal : le professeur retrouve ses cours dans un compte, partage les siens dans une bibliothèque publique et duplique ceux des autres.
+- Goal : un compte unique retrouve ses cours, ses favoris, partage les siens dans une bibliothèque publique et duplique ceux des autres ; la création de cours est ouverte par un code d'accès, futur point d'accroche d'un abonnement (ADR 0019).
 - Done when :
-  - un professeur crée un compte, se connecte, se déconnecte, et retrouve ses cours sur `/prof` ;
-  - créer un cours exige un compte ; un ancien lien d'administration se rattache à un compte et cesse de fonctionner ;
+  - un visiteur crée un compte, se connecte, se déconnecte par le menu de compte, et retrouve ses cours sur `/mes-cours` (les anciennes adresses `/prof` redirigent) ;
+  - créer ou dupliquer un cours exige un compte ayant saisi le code d'accès, si `TEACHER_ACCESS_CODE` est défini ; l'inscription reste ouverte ;
+  - un ancien cours sans propriétaire reste géré par son lien d'administration (le rattachement à un compte est supprimé) ;
+  - un compte met un cours en favori (étoile), le retrouve dans « Mes cours » et filtre la bibliothèque dessus ;
   - un cours public et publié apparaît dans `/bibliotheque`, cherchable par titre, filtrable par matière et par niveau ;
-  - un professeur connecté duplique un cours public en brouillon privé, questions comprises, sans appel à l'API Claude ;
+  - un compte autorisé duplique un cours public en brouillon privé, questions comprises, sans appel à l'API Claude ;
   - un visiteur non connecté joue un cours de la bibliothèque mais ne peut pas le dupliquer.
 - Depends on : 3.
-- Status : in progress (code fait, migration testée sur un Postgres local ; reste à appliquer la migration sur le projet Supabase et à tester le parcours de bout en bout)
+- Status : in progress (code fait, migrations `20261205210000`, `20261208090000` et `20261208100000` testées sur un Postgres local ; reste à les appliquer sur le projet Supabase dans l'ordre du README, à définir `TEACHER_ACCESS_CODE` en production et à tester le parcours de bout en bout)
 
 ### 8. Fiches de cours et révision
 

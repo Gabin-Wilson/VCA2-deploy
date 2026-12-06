@@ -15,19 +15,6 @@ import type { ListingFormState, ListingFormValues } from "./listing-form-state";
 
 const INITIAL_STATE: ListingFormState = {};
 
-const VISIBILITY_OPTIONS = [
-  {
-    value: "private",
-    label: "Privé",
-    hint: "Seuls ceux qui ont le lien ou le code du cours peuvent y jouer.",
-  },
-  {
-    value: "public",
-    label: "Public",
-    hint: "Le cours apparaît dans la bibliothèque : tout le monde peut y jouer, et les professeurs peuvent le dupliquer si tu l'autorises.",
-  },
-] as const;
-
 /** Props of {@link ListingForm}. */
 export interface ListingFormProps {
   courseId: string;
@@ -35,7 +22,10 @@ export interface ListingFormProps {
   saved: ListingFormValues;
 }
 
-/** Library settings of a course: visibility, subject, level, description, duplication. */
+/**
+ * Library settings of a course: subject, level, description, duplication. Whether
+ * the course is listed is chosen in the publication box ("Rendre public").
+ */
 export function ListingForm({ courseId, saved }: ListingFormProps) {
   const [state, action, pending] = useActionState(updateListingAction, INITIAL_STATE);
   const values = state.values ?? saved;
@@ -46,27 +36,16 @@ export function ListingForm({ courseId, saved }: ListingFormProps) {
     <form key={JSON.stringify(values)} action={action} className="flex flex-col gap-4">
       <input type="hidden" name="courseId" value={courseId} />
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-sm font-medium">Visibilité</legend>
-        {VISIBILITY_OPTIONS.map((option) => (
-          <label key={option.value} className="flex items-start gap-3">
-            <input
-              type="radio"
-              name="visibility"
-              value={option.value}
-              defaultChecked={values.visibility === option.value}
-              className="mt-1 size-5 shrink-0 accent-primary"
-            />
-            <span className="flex flex-col">
-              <span className="font-medium">{option.label}</span>
-              <span className="text-sm text-muted-foreground">{option.hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      {/* Visibility is chosen in the publication box; sent back unchanged so the checks
+          below (a public course needs a subject and a level) still apply. */}
+      <input type="hidden" name="visibility" value={values.visibility} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Matière" htmlFor="listing-subject" hint="Obligatoire pour un cours public.">
+        <Field
+          label="Matière"
+          htmlFor="listing-subject"
+          hint="Obligatoire pour un cours visible dans la bibliothèque."
+        >
           <Select id="listing-subject" name="subject" defaultValue={values.subject}>
             <option value="">Choisir…</option>
             {LIBRARY_SUBJECTS.map((subject) => (
@@ -76,7 +55,11 @@ export function ListingForm({ courseId, saved }: ListingFormProps) {
             ))}
           </Select>
         </Field>
-        <Field label="Niveau" htmlFor="listing-level" hint="Obligatoire pour un cours public.">
+        <Field
+          label="Niveau"
+          htmlFor="listing-level"
+          hint="Obligatoire pour un cours visible dans la bibliothèque."
+        >
           <Select id="listing-level" name="level" defaultValue={values.level}>
             <option value="">Choisir…</option>
             {LIBRARY_LEVELS.map((level) => (
@@ -111,8 +94,8 @@ export function ListingForm({ courseId, saved }: ListingFormProps) {
         <span className="flex flex-col">
           <span className="font-medium">Autoriser la duplication</span>
           <span className="text-sm text-muted-foreground">
-            Les professeurs connectés peuvent copier le cours et ses questions, réponses comprises,
-            pour l&apos;adapter à leur classe.
+            Les comptes connectés peuvent copier le cours et ses questions, réponses comprises, pour
+            l&apos;adapter à leur classe.
           </span>
         </span>
       </label>

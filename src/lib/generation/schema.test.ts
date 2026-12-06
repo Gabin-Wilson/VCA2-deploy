@@ -88,7 +88,8 @@ describe("validateGeneratedQuestions", () => {
     ["repeated choices", { ...valid, choices: ["Paris", "paris ", "Lyon", "Nice"] }],
     ["an answer out of range", { ...valid, correctIndex: 4 }],
     ["a fractional answer", { ...valid, correctIndex: 1.5 }],
-    ["an unknown difficulty", { ...valid, difficulty: 4 }],
+    ["an unknown difficulty", { ...valid, difficulty: 11 }],
+    ["a negative difficulty", { ...valid, difficulty: -1 }],
     ["a missing field", { prompt: "Q ?", choices: ["a", "b", "c", "d"] }],
     ["a non-object", "question"],
   ])("drops %s", (_label, item) => {

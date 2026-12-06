@@ -1,6 +1,7 @@
 import type { HTMLAttributes } from "react";
 
 import type { Difficulty } from "@/lib/config/game";
+import { difficultyBand } from "@/lib/game/difficulties";
 
 /** Colour family of a badge, drawn from the theme tokens. */
 export type BadgeTone = "neutral" | "success" | "warning" | "danger";
@@ -23,33 +24,12 @@ export function Badge({ tone = "neutral", className, ...props }: BadgeProps) {
   return <span className={className ? `${base} ${className}` : base} {...props} />;
 }
 
-/** French label of each difficulty level. */
-export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
-  1: "Facile",
-  2: "Moyen",
-  3: "Difficile",
-};
+/** Short label of a difficulty level, such as "Niv. 7". */
+export function difficultyLabel(level: Difficulty): string {
+  return `Niv. ${level}`;
+}
 
-const DIFFICULTY_TONES: Record<Difficulty, BadgeTone> = {
-  1: "success",
-  2: "warning",
-  3: "danger",
-};
-
-/** Badge showing a question difficulty: Facile, Moyen or Difficile. */
+/** Badge showing a question difficulty ("Niv. 7"), coloured by its band. */
 export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
-  return (
-    <Badge tone={DIFFICULTY_TONES[difficulty]}>
-      {/* One to three filled dots, so the level reads without the colour. */}
-      <span className="inline-flex gap-0.5" aria-hidden="true">
-        {([1, 2, 3] as const).map((level) => (
-          <span
-            key={level}
-            className={`size-1.5 rounded-full bg-current ${level <= difficulty ? "" : "opacity-30"}`}
-          />
-        ))}
-      </span>
-      {DIFFICULTY_LABELS[difficulty]}
-    </Badge>
-  );
+  return <Badge tone={difficultyBand(difficulty).tone}>{difficultyLabel(difficulty)}</Badge>;
 }

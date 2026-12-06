@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Field, Select } from "@/components/ui/input";
 
 /** Rank chip colours of the podium; other ranks sit on the muted surface. */
 const PODIUM: Record<number, string> = {
@@ -18,6 +19,11 @@ import {
   LEADERBOARD_SIZE_PROJECTED,
 } from "@/lib/config/leaderboard";
 import { applyScoreChange, rankScores, type ScoreChange } from "@/lib/leaderboard/rank";
+import {
+  leaderboardOptions,
+  resolveSelection,
+  type LeaderboardSelection,
+} from "@/lib/leaderboard/selection";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 import type { ScoreRow } from "@/lib/supabase/types";
 
@@ -28,15 +34,18 @@ export interface LiveLeaderboardProps {
   highlightPlayerId?: string;
   /** Lines shown per board; defaults to the size configured for the variant. */
   size?: number;
-  /** `embedded` for the player page, `projected` for the large shared screen (no tabs: global board only). */
+  /** `embedded` for the player page, `projected` for the large shared screen (no selector: global board only). */
   variant?: "embedded" | "projected";
-  /** Restricts the component to one game's board, without tabs. Used by the projected page columns. */
+  /** Restricts the component to one game's board, without selector. Used by the projected page columns. */
   gameId?: GameId;
-  /** Games that get a tab: the ones the course offers. Every registered game when absent. */
+  /** Games offered by the selector: the ones the course offers. Every registered game when absent. */
   gameIds?: readonly GameId[];
+  /** Board shown in the selector. Makes the component controlled; internal state when absent. */
+  selection?: LeaderboardSelection;
+  /** Called when the user picks another board in the selector. */
+  onSelectionChange?: (selection: LeaderboardSelection) => void;
 }
 
-type Tab = "global" | GameId;
 type Status = "loading" | "ready" | "error";
 
 /**
@@ -60,13 +69,15 @@ export function LiveLeaderboard({
   variant = "embedded",
   gameId,
   gameIds = GAME_IDS,
+  selection,
+  onSelectionChange,
 }: LiveLeaderboardProps) {
   const projected = variant === "projected";
   const limit = size ?? (projected ? LEADERBOARD_SIZE_PROJECTED : LEADERBOARD_SIZE_EMBEDDED);
   const [rows, setRows] = useState<ScoreRow[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [live, setLive] = useState(false);
-  const [tab, setTab] = useState<Tab>("global");
+  const [internalSelection, setInternalSelection] = useState<LeaderboardSelection>("global");
   // useId returns colons (":r1:"): keep to characters safe in a topic name.
   const instanceId = useId().replace(/[^A-Za-z0-9_-]/g, "");
 
@@ -120,7 +131,10 @@ export function LiveLeaderboard({
     };
   }, [courseId, instanceId]);
 
-  const activeGame: GameId | undefined = gameId ?? (tab === "global" ? undefined : tab);
+  const current = resolveSelection(selection ?? internalSelection, gameIds);
+  const options = useMemo(() => leaderboardOptions(gameIds), [gameIds]);
+  const selectId = `${instanceId}-board`;
+  const activeGame: GameId | undefined = gameId ?? (current === "global" ? undefined : current);
   const ranked = useMemo(() => rankScores(rows, { gameId: activeGame }), [rows, activeGame]);
   const shown = ranked.slice(0, limit);
   const title = gameId ? GAME_LABELS[gameId] : GLOBAL_LABEL;
@@ -133,23 +147,24 @@ export function LiveLeaderboard({
             {title}
           </h2>
         ) : (
-          <div role="tablist" aria-label="Classements" className="grid w-full grid-cols-2 gap-2">
-            {(["global", ...gameIds] as Tab[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={`min-h-11 rounded-md px-2 py-1 text-sm leading-tight font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  tab === id
-                    ? "bg-primary text-on-primary"
-                    : "bg-muted text-muted-foreground hover:text-foreground"
-                }`}
+          <div className="min-w-0 flex-1">
+            <Field label="Classement à afficher" htmlFor={selectId}>
+              <Select
+                id={selectId}
+                value={current}
+                onChange={(event) => {
+                  const next = event.target.value as LeaderboardSelection;
+                  setInternalSelection(next);
+                  onSelectionChange?.(next);
+                }}
               >
-                {id === "global" ? GLOBAL_LABEL : GAME_LABELS[id]}
-              </button>
-            ))}
+                {options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </div>
         )}
         {live ? (

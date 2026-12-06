@@ -11,7 +11,9 @@ import { arrowWords } from "./arrow-words";
  * component that implements `GameProps`, add its id to `GAME_IDS` in
  * `src/lib/config/game.ts`, add its `GAME_META` entry there (answerFormats,
  * minQuestions, input) and its `GAME_LABELS` entry, give it a tile in
- * `src/components/play/game-visual.tsx`, then add a `GameDefinition` entry to
+ * `src/components/play/game-visual.tsx`, add its illustration in
+ * `src/components/illustrations/games/` and register it in `GAME_ILLUSTRATIONS`
+ * (`src/components/illustrations/game-illustration.tsx`), then add a `GameDefinition` entry to
  * this array. Nothing else needs to change.
  */
 export const GAMES: GameDefinition[] = [

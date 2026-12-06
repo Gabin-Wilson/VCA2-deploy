@@ -20,6 +20,7 @@ import {
   updateCourseOverview,
 } from "@/lib/lessons/service";
 import { detectAnswerFormat } from "@/lib/game/answer-format";
+import { removeCourseCoverFile } from "@/lib/library/covers";
 import type { Difficulty } from "@/lib/game/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { DocumentRow } from "@/lib/supabase/types";
@@ -185,11 +186,14 @@ async function removeObjects(paths: string[]): Promise<void> {
  * Deletes a whole course: its row, which takes along everything stored with it
  * (questions, lessons, documents, players, runs, answers, scores: every foreign
  * key cascades), then its document files, which the database does not hold.
- * Courses duplicated from it keep living, without their origin link.
+ * Its cover image (`coverPath`) goes too. Courses duplicated from it keep living, without their origin link.
  *
  * @throws If the database delete fails; a file left in storage is only logged.
  */
-export async function deleteCourseWithFiles(courseId: string): Promise<void> {
+export async function deleteCourseWithFiles(
+  courseId: string,
+  coverPath?: string | null,
+): Promise<void> {
   const db = getSupabaseAdmin();
   // Read the file paths first: the cascade removes their records with the course.
   const { data: documents, error: listError } = await db
@@ -200,6 +204,7 @@ export async function deleteCourseWithFiles(courseId: string): Promise<void> {
   const { error } = await db.from("courses").delete().eq("id", courseId);
   if (error) throw new Error(`Course delete failed: ${error.message}`);
   if (documents.length > 0) await removeObjects(documents.map((row) => row.storage_path));
+  await removeCourseCoverFile(coverPath);
 }
 
 /**

@@ -32,8 +32,20 @@ export const MAX_EXISTING_QUESTIONS_IN_PROMPT = 500;
 /** Answer choices per question. */
 export const CHOICES_PER_QUESTION = 4;
 
-/** Difficulty levels, from easiest to hardest. */
-export const DIFFICULTY_LEVELS = [1, 2, 3] as const;
+/** Easiest difficulty level. */
+export const DIFFICULTY_MIN = 0 as const;
+
+/** Hardest difficulty level. */
+export const DIFFICULTY_MAX = 10 as const;
+
+/**
+ * Difficulty levels, from easiest to hardest. The `questions_difficulty_check`
+ * constraint repeats the bounds (migration `20261208100000_difficulty_scale`).
+ */
+export const DIFFICULTY_LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
+/** Level given to a question written by hand, and preselected in the form. */
+export const DEFAULT_QUESTION_DIFFICULTY = 5;
 
 /**
  * Document formats a teacher may upload, with their canonical MIME type and

@@ -4,6 +4,7 @@ import { SHARE_CODE_MAX_ATTEMPTS } from "@/lib/config/courses";
 import type { GameSpeed } from "@/lib/config/game";
 import { detectAnswerFormat } from "@/lib/game/answer-format";
 import { generateSecretToken, generateShareCode, hashToken } from "@/lib/security/tokens";
+import { isMissingNamedColumnError } from "@/lib/supabase/missing-schema";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CourseRow, QuestionRow } from "@/lib/supabase/types";
 
@@ -46,7 +47,7 @@ export async function createCourse(title: string, ownerId: string): Promise<Cour
 /** A course in the owner's list. */
 export type OwnedCourse = Pick<
   CourseRow,
-  "id" | "title" | "status" | "visibility" | "forked_from" | "created_at"
+  "id" | "title" | "subject" | "status" | "visibility" | "forked_from" | "created_at" | "cover_path"
 >;
 
 /**
@@ -55,13 +56,23 @@ export type OwnedCourse = Pick<
  * @throws If the query fails.
  */
 export async function listOwnedCourses(accountId: string): Promise<OwnedCourse[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("courses")
-    .select("id, title, status, visibility, forked_from, created_at")
-    .eq("owner_id", accountId)
-    .order("created_at", { ascending: false });
+  const columns = "id, title, subject, status, visibility, forked_from, created_at";
+  const query = (select: string) =>
+    getSupabaseAdmin()
+      .from("courses")
+      .select(select)
+      .eq("owner_id", accountId)
+      .order("created_at", { ascending: false })
+      .returns<OwnedCourse[]>();
+  let { data, error } = await query(`${columns}, cover_path`);
+  // The database predates the covers migration: list without covers. Remove
+  // once 20261208110000 is applied everywhere.
+  if (isMissingNamedColumnError(error, "cover_path")) {
+    ({ data, error } = await query(columns));
+    data = data?.map((course) => ({ ...course, cover_path: null })) ?? null;
+  }
   if (error) throw new Error(`Course listing failed: ${error.message}`);
-  return data;
+  return data ?? [];
 }
 
 /**
