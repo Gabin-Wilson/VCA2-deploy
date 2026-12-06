@@ -1,17 +1,20 @@
 import { Illustration, Sparkle } from "../illustration";
 
-const CELL = 22;
-const GAP = 3;
-const ORIGIN_X = 30;
-const ORIGIN_Y = 20;
+const CELL = 19;
+const GAP = 2;
+const ORIGIN_X = 28;
+const ORIGIN_Y = 16;
 
 /**
- * Cells of the 4 x 3 grid: `>` and `v` are clue cells with their arrow, a
- * letter is a found letter, `.` an empty letter cell.
+ * A small but real arrow-words grid, 5 x 4. `>` and `v` are clue cells whose
+ * arrow points into the first letter of their word, a letter is a found
+ * letter, `.` an empty letter cell, a space no cell. The clue on the left of
+ * row 2 gives MARS across; the two clues above give MER and ROI down, which
+ * cross MARS on its M and its R. The I of ROI is still to find.
  */
-const GRID = [">JEU", "v.N.", "QUIZ"];
+const GRID = [" v v ", ">MARS", " E O ", " R . "];
 
-/** Arrow words: a grid on a sheet of paper, some words found, and a pencil. */
+/** Arrow words: a grid on a sheet of paper, two words found and one nearly, and a pencil. */
 export function ArrowWordsIllustration() {
   return (
     <Illustration background="fill-success-soft">
@@ -21,6 +24,7 @@ export function ArrowWordsIllustration() {
           [...row].map((cell, c) => {
             const x = ORIGIN_X + c * (CELL + GAP);
             const y = ORIGIN_Y + r * (CELL + GAP);
+            if (cell === " ") return null;
             const clue = cell === ">" || cell === "v";
             return (
               <g key={`${r}-${c}`}>
@@ -35,23 +39,23 @@ export function ArrowWordsIllustration() {
                 />
                 {cell === ">" ? (
                   <path
-                    d={`M${x + 5} ${y + 9} H${x + 12} V${y + 6} L${x + 17} ${y + 11} L${x + 12} ${y + 16} V${y + 13} H${x + 5} Z`}
+                    d={`M${x + 3} ${y + 8} H${x + 10} V${y + 5} L${x + 16} ${y + 9.5} L${x + 10} ${y + 14} V${y + 11} H${x + 3} Z`}
                     className="fill-on-success"
                   />
                 ) : null}
                 {cell === "v" ? (
                   <path
-                    d={`M${x + 9} ${y + 5} V${y + 12} H${x + 6} L${x + 11} ${y + 17} L${x + 16} ${y + 12} H${x + 13} V${y + 5} Z`}
+                    d={`M${x + 8} ${y + 3} V${y + 10} H${x + 5} L${x + 9.5} ${y + 16} L${x + 14} ${y + 10} H${x + 11} V${y + 3} Z`}
                     className="fill-on-success"
                   />
                 ) : null}
                 {!clue && cell !== "." ? (
                   <text
                     x={x + CELL / 2}
-                    y={y + 16}
+                    y={y + 14}
                     textAnchor="middle"
                     className="fill-foreground font-display"
-                    fontSize="13"
+                    fontSize="12"
                     fontWeight="700"
                   >
                     {cell}
