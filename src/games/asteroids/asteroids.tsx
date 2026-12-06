@@ -11,10 +11,12 @@ import {
 } from "react";
 
 import { AnswerFeedback } from "@/components/play/answer-feedback";
+import { Badge, DifficultyBadge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { DifficultyBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
+  ASTEROID_CHECK_DELAY_MS,
+  ASTEROID_EXPLOSION_MS,
   ASTEROID_FALL_DURATION_MS,
   ASTEROID_MAX_ON_SCREEN,
   ASTEROID_SPAWN_SHARE,
@@ -22,7 +24,7 @@ import {
   ASTEROID_UNTIMED_STOP,
 } from "@/lib/config/game";
 import type { GameProps } from "@/lib/game/contract";
-import type { AnswerResult } from "@/lib/game/types";
+import type { AnswerResult, PublicQuestion } from "@/lib/game/types";
 
 import {
   ASTEROID_LANES,
@@ -30,7 +32,6 @@ import {
   asteroidProgress,
   isSubmittableNumber,
   isWaveOver,
-  removeAsteroid,
   sanitizeNumberInput,
   startWave,
   toggleSign,
@@ -45,22 +46,27 @@ function now(): number {
 }
 
 /**
- * What the game is doing. Asteroids fall only while `playing`: a shot being
- * graded, a verdict or an error pauses the whole field, so the student can
- * read the explanation without losing another asteroid meanwhile.
+ * What happened to an asteroid that is no longer falling freely. A shot one
+ * stays where it was hit (`pending`) until the server's verdict; then it
+ * explodes (`destroyed`), turns red (`crashed`), or it reached the base
+ * (`landed`). It leaves the field `ASTEROID_EXPLOSION_MS` after the verdict.
  */
-type Phase =
-  | { kind: "playing" }
-  | { kind: "submitting"; asteroid: WaveAsteroid }
-  | {
-      kind: "revealed";
-      asteroid: WaveAsteroid;
-      typed: string;
-      result: AnswerResult;
-      timedOut?: boolean;
-    }
-  | { kind: "missed"; asteroid: WaveAsteroid }
-  | { kind: "error"; asteroid: WaveAsteroid; message: string };
+interface Resolution {
+  kind: "pending" | "destroyed" | "crashed" | "landed";
+  /** Game clock when the state began. */
+  atMs: number;
+  /** Height where the asteroid stays, from 0 (top) to 1 (base). */
+  progress: number;
+}
+
+/** Outcome of one question, kept for the summary at the end of the run. */
+interface Verdict {
+  questionIndex: number;
+  typed: string;
+  timedOut: boolean;
+  /** The server's verdict; absent when the answer could not be sent. */
+  result?: AnswerResult;
+}
 
 /** A laser shot from the cannon tip to the target, in pixels of the play area. */
 interface Shot {
@@ -70,15 +76,24 @@ interface Shot {
   to: { x: number; y: number };
 }
 
+/** A short, non-blocking line under the answer field after each shot or impact. */
+interface Flash {
+  id: number;
+  tone: "success" | "danger";
+  text: string;
+}
+
 /**
  * Astéroïdes: round asteroids carrying the questions fall toward the base,
  * up to `ASTEROID_MAX_ON_SCREEN` at a time in separate lanes. The cannon
  * always aims at the lowest one, whose question is repeated above the answer
- * field; the student types the number to destroy it. The answer is graded by
- * the server; the game only learns the right one from the verdict. An
- * asteroid that lands is a miss, sent as a timeout (ADR 0013).
+ * field; the student types the number to destroy it. The game never stops:
+ * each verdict is a short line, and the explanations all come in a summary
+ * at the end of the run. Answers are graded by the server; the game only
+ * learns the right one from the verdict. An asteroid that lands is a miss,
+ * sent as a timeout (ADR 0013).
  */
-export function Asteroids({ questions, submitAnswer, onFinish, timing }: GameProps) {
+export function Asteroids({ questions, submitAnswer, tryAnswer, onFinish, timing }: GameProps) {
   // Time an asteroid takes to land; null when the course has no time limit: they then
   // come down at the base pace and hover halfway, waiting for the answer (ADR 0015).
   const fallMs = timing.answerTimeLimitMs;
@@ -89,81 +104,113 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
     spawnEveryMs: Math.round(paceMs * ASTEROID_SPAWN_SHARE),
   };
   const [wave, setWaveState] = useState<Wave>(() => advanceWave(startWave(), 0, rules));
-  // Mirror of `wave` for the timer, which reads the latest wave outside render.
+  const [resolutions, setResolutionsState] = useState<Record<number, Resolution>>({});
+  // Mirrors of the state for the timer and the answer callbacks, which run outside render.
   const waveRef = useRef(wave);
-  const [phase, setPhase] = useState<Phase>({ kind: "playing" });
+  const resolutionsRef = useRef(resolutions);
+  // One verdict per question, the recorded one winning over a failed send.
+  const [verdictsByQuestion, setVerdicts] = useState<Record<number, Verdict>>({});
+  const verdicts = Object.values(verdictsByQuestion);
+  // Spellings already tried on each asteroid (`<question index>:<text>`), and the pending
+  // automatic check while the student is still typing.
+  const tried = useRef(new Set<string>());
+  const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [shots, setShots] = useState<Record<number, Shot>>({});
   const [score, setScore] = useState(0);
-  const [resolved, setResolved] = useState(0);
   const [text, setText] = useState("");
-  const [shot, setShot] = useState<Shot | null>(null);
+  const [flash, setFlash] = useState<Flash | null>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const cannonRef = useRef<HTMLSpanElement>(null);
   const rockRefs = useRef(new Map<number, HTMLDivElement>());
-  const formRef = useRef<HTMLFormElement>(null);
 
-  const playing = phase.kind === "playing";
-  const target = wave.asteroids[0];
+  // Over once every asteroid has come down and every answer has its verdict.
+  const over = isWaveOver(wave, questions.length) && verdicts.length >= questions.length;
 
   function setWave(next: Wave) {
     waveRef.current = next;
     setWaveState(next);
   }
 
-  function progressOf(asteroid: WaveAsteroid): number {
-    const progress = asteroidProgress(wave.clockMs - asteroid.spawnedAtMs, paceMs);
+  function setResolution(questionIndex: number, resolution: Resolution) {
+    const next = { ...resolutionsRef.current, [questionIndex]: resolution };
+    resolutionsRef.current = next;
+    setResolutionsState(next);
+  }
+
+  function fallProgress(asteroid: WaveAsteroid, clockMs: number): number {
+    const progress = asteroidProgress(clockMs - asteroid.spawnedAtMs, paceMs);
     return fallMs === null ? Math.min(ASTEROID_UNTIMED_STOP, progress) : progress;
   }
 
-  // The game clock only runs while playing; a slow tick (tab in the background)
-  // counts at most a few ticks, so nothing jumps to the base on return. When the
-  // lowest asteroid reaches the base, the field pauses and the miss is recorded.
+  function progressOf(asteroid: WaveAsteroid): number {
+    return resolutions[asteroid.questionIndex]?.progress ?? fallProgress(asteroid, wave.clockMs);
+  }
+
+  /** Keeps a verdict for the summary and shows its short line. */
+  function record(verdict: Verdict, line: Flash["text"], tone: Flash["tone"]) {
+    setVerdicts((previous) => {
+      const existing = previous[verdict.questionIndex];
+      if (existing?.result && !verdict.result) return previous;
+      return { ...previous, [verdict.questionIndex]: verdict };
+    });
+    setFlash({ id: verdict.questionIndex, tone, text: line });
+    if (verdict.result) {
+      const runPoints = verdict.result.runPoints;
+      // Verdicts may come back out of order: the run total only grows.
+      setScore((previous) => Math.max(previous, runPoints));
+    }
+  }
+
+  /** A landed asteroid is sent as a timeout: the server records the miss (ADR 0013). */
+  function sendTimeout(asteroid: WaveAsteroid) {
+    const question = questions[asteroid.questionIndex];
+    const base = { questionIndex: asteroid.questionIndex, typed: "", timedOut: true };
+    submitAnswer({ questionId: question.id, elapsedMs: paceMs, timedOut: true }).then(
+      (result) =>
+        record(
+          { ...base, result },
+          `Touché ! C'était ${question.choices[result.correctIndex]}.`,
+          "danger",
+        ),
+      () => record(base, "Touché ! Réponse non enregistrée.", "danger"),
+    );
+  }
+
+  // The game clock runs until the end of the run; a slow tick (tab in the background)
+  // counts at most a few ticks, so nothing jumps to the base on return. Each tick lands
+  // the asteroids that reached the base and clears those whose explosion is over.
   useEffect(() => {
-    if (!playing) return;
+    if (over) return;
     let last = now();
     const timer = setInterval(() => {
       const current = now();
       const delta = Math.min(current - last, ASTEROID_TICK_MS * 4);
       last = current;
-      const next = advanceWave(waveRef.current, delta, rules);
-      setWave(next);
-      const lowest = next.asteroids[0];
-      if (
-        fallMs !== null &&
-        lowest &&
-        asteroidProgress(next.clockMs - lowest.spawnedAtMs, fallMs) >= 1
-      ) {
-        setPhase({ kind: "missed", asteroid: lowest });
+      const advanced = advanceWave(waveRef.current, delta, rules);
+      const clockMs = advanced.clockMs;
+      for (const asteroid of advanced.asteroids) {
+        if (resolutionsRef.current[asteroid.questionIndex] || fallMs === null) continue;
+        if (fallProgress(asteroid, clockMs) >= 1) {
+          setResolution(asteroid.questionIndex, { kind: "landed", atMs: clockMs, progress: 1 });
+          sendTimeout(asteroid);
+        }
       }
+      setWave({
+        ...advanced,
+        asteroids: advanced.asteroids.filter((asteroid) => {
+          const resolution = resolutionsRef.current[asteroid.questionIndex];
+          return (
+            !resolution ||
+            resolution.kind === "pending" ||
+            clockMs - resolution.atMs < ASTEROID_EXPLOSION_MS
+          );
+        }),
+      });
     }, ASTEROID_TICK_MS);
     return () => clearInterval(timer);
-    // The rules and the fall time only change with the run, which remounts the game.
+    // The rules, the fall time and the callbacks only change with the run, which remounts the game.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing]);
-
-  // A landed asteroid is sent as a timeout: the server records the miss and reveals the
-  // right answer and its explanation (ADR 0013).
-  useEffect(() => {
-    if (phase.kind !== "missed") return;
-    const { asteroid } = phase;
-    let cancelled = false;
-    submitAnswer({
-      questionId: questions[asteroid.questionIndex].id,
-      elapsedMs: paceMs,
-      timedOut: true,
-    }).then(
-      (result) => {
-        if (cancelled) return;
-        setScore(result.runPoints);
-        setPhase({ kind: "revealed", asteroid, typed: "", result, timedOut: true });
-      },
-      () => {
-        // Not revealed (network, run over): the "touched your base" box stays, with its button.
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [phase, questions, submitAnswer, paceMs]);
+  }, [over]);
 
   /** Measures the shot from the cannon tip to the bottom of the target, in the play area. */
   function aim(asteroid: WaveAsteroid): Shot | null {
@@ -182,67 +229,129 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
     };
   }
 
-  async function fire(event: FormEvent) {
-    event.preventDefault();
-    if (!playing || !target || !isSubmittableNumber(text)) return;
-    const typed = text.trim();
-    setShot(aim(target));
-    setPhase({ kind: "submitting", asteroid: target });
-    try {
-      const result = await submitAnswer({
-        questionId: questions[target.questionIndex].id,
-        elapsedMs: Math.round(wave.clockMs - target.spawnedAtMs),
-        typed,
-      });
-      setScore(result.runPoints);
-      setPhase({ kind: "revealed", asteroid: target, typed, result });
-    } catch (error) {
-      setPhase({
-        kind: "error",
-        asteroid: target,
-        message: error instanceof Error ? error.message : "Réponse non envoyée.",
-      });
-    }
-  }
+  // The cannon aims at the lowest asteroid still falling: they all fall at the same
+  // speed, so it is the first one in arrival order without a resolution.
+  const target = wave.asteroids.find((asteroid) => !resolutions[asteroid.questionIndex]);
 
-  /** Clears the resolved asteroid and resumes the fall, or ends the run after the last one. */
-  function resume() {
-    if (phase.kind === "playing" || phase.kind === "submitting") return;
-    const remaining = removeAsteroid(wave, phase.asteroid.questionIndex);
-    if (isWaveOver(remaining, questions.length)) {
-      onFinish({ points: score });
+  /**
+   * Tries the typed number on the lowest falling asteroid. With retries
+   * (ADR 0020) a wrong number does nothing and stays in the field to be
+   * corrected; a right one destroys the asteroid and empties the field. Each
+   * spelling is tried once per asteroid. Without retries (an engine that does
+   * not offer `tryAnswer`), the number is a single shot, right or wrong.
+   */
+  function shoot(typed: string) {
+    const target = waveRef.current.asteroids.find(
+      (asteroid) => !resolutionsRef.current[asteroid.questionIndex],
+    );
+    if (!target || !isSubmittableNumber(typed)) return;
+    const key = `${target.questionIndex}:${typed}`;
+    if (tried.current.has(key)) return;
+    tried.current.add(key);
+    const question = questions[target.questionIndex];
+    const clockMs = waveRef.current.clockMs;
+    const answer = {
+      questionId: question.id,
+      elapsedMs: Math.round(clockMs - target.spawnedAtMs),
+      typed,
+    };
+    const base = { questionIndex: target.questionIndex, typed, timedOut: false };
+    const hit = (result: AnswerResult) => {
+      const shot = aim(target);
+      if (shot) setShots((previous) => ({ ...previous, [target.questionIndex]: shot }));
+      const atMs = waveRef.current.clockMs;
+      setResolution(target.questionIndex, {
+        kind: result.correct ? "destroyed" : "crashed",
+        atMs,
+        progress: fallProgress(target, atMs),
+      });
+      record(
+        { ...base, result },
+        result.correct
+          ? `Détruit ! +${result.points} pts`
+          : `Raté ! C'était ${question.choices[result.correctIndex]}.`,
+        result.correct ? "success" : "danger",
+      );
+    };
+    const failed = (error: unknown) => {
+      tried.current.delete(key);
+      // Landed meanwhile: its own line already says so, the refusal adds nothing.
+      if (resolutionsRef.current[target.questionIndex]) return;
+      setFlash({
+        id: target.questionIndex,
+        tone: "danger",
+        text: error instanceof Error ? error.message : "Réponse non envoyée.",
+      });
+    };
+
+    if (!tryAnswer) {
+      setText("");
+      submitAnswer(answer).then(hit, failed);
       return;
     }
-    setResolved(resolved + 1);
-    setWave(advanceWave(remaining, 0, rules));
-    setText("");
-    setShot(null);
-    setPhase({ kind: "playing" });
-    formRef.current?.querySelector("input")?.focus();
+    tryAnswer(answer).then((result) => {
+      if (!result) return;
+      // Right: the field empties, unless the student already typed something else.
+      setText((current) => (current.trim() === typed ? "" : current));
+      // It may have landed while the answer travelled: the verdict still counts.
+      if (resolutionsRef.current[target.questionIndex]) {
+        record({ ...base, result }, `Détruit ! +${result.points} pts`, "success");
+        return;
+      }
+      hit(result);
+    }, failed);
   }
 
-  if (!target) return null;
+  /** Field changes: the number is tried by itself once the student pauses typing. */
+  function onType(value: string) {
+    const next = sanitizeNumberInput(value);
+    setText(next);
+    if (checkTimer.current) clearTimeout(checkTimer.current);
+    if (!isSubmittableNumber(next)) return;
+    checkTimer.current = setTimeout(() => shoot(next.trim()), ASTEROID_CHECK_DELAY_MS);
+  }
 
-  const revealed = phase.kind === "revealed" ? phase : null;
-  const focus = phase.kind === "playing" ? null : phase.asteroid;
-  const destroyed = revealed?.result.correct === true;
-  // The laser shows the shot: while the server grades it, and on a hit.
-  const laser = shot !== null && (phase.kind === "submitting" || destroyed);
-  // An asteroid reached the base: impact and shake.
-  const hitBase = phase.kind === "missed" || revealed?.timedOut === true;
-  const lastOne = isWaveOver(removeAsteroid(wave, focus?.questionIndex ?? -1), questions.length);
-  const nextLabel = lastOne ? "Terminer" : "Continuer";
-  const targetQuestion = questions[target.questionIndex];
-  const focusQuestion = focus ? questions[focus.questionIndex] : targetQuestion;
+  /** "Tirer" or Enter: tries the number at once. */
+  function fire(event: FormEvent) {
+    event.preventDefault();
+    if (checkTimer.current) clearTimeout(checkTimer.current);
+    shoot(text.trim());
+  }
 
-  const targetRemainingMs = fallMs === null ? 0 : (1 - progressOf(target)) * fallMs;
+  // No automatic check left behind when the game goes away.
+  useEffect(
+    () => () => {
+      if (checkTimer.current) clearTimeout(checkTimer.current);
+    },
+    [],
+  );
+
+  if (over) {
+    return (
+      <RunSummary
+        questions={questions}
+        verdicts={verdicts}
+        score={score}
+        onFinish={() => onFinish({ points: score })}
+      />
+    );
+  }
+
+  const resolvedCount = verdicts.length;
+  const targetQuestion = target ? questions[target.questionIndex] : null;
+  const targetRemainingMs =
+    fallMs === null || !target ? 0 : (1 - fallProgress(target, wave.clockMs)) * fallMs;
+  const landing = Object.values(resolutions).find(
+    (resolution) =>
+      resolution.kind === "landed" && wave.clockMs - resolution.atMs < ASTEROID_EXPLOSION_MS,
+  );
   const cssVars = { "--asteroid-tick-ms": `${ASTEROID_TICK_MS}ms` } as CSSProperties;
 
   return (
-    <section className="flex flex-col gap-4" style={cssVars} aria-live="polite">
+    <section className="flex flex-col gap-4" style={cssVars}>
       <header className="flex items-center justify-between gap-3">
         <span className="font-medium">
-          Astéroïdes {resolved}/{questions.length}
+          Astéroïdes {resolvedCount}/{questions.length}
         </span>
         <span className="font-display text-xl font-semibold tabular-nums text-primary">
           {score} pts
@@ -253,17 +362,15 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
       <div
         ref={fieldRef}
         data-theme="dark"
-        className={`asteroid-field relative h-[60dvh] min-h-96 overflow-hidden rounded-md bg-background text-foreground ${hitBase ? "asteroid-shake" : ""}`}
+        className={`asteroid-field relative h-[60dvh] min-h-96 overflow-hidden rounded-md bg-background text-foreground ${landing ? "asteroid-shake" : ""}`}
       >
         <SpaceBackdrop />
         {wave.asteroids.map((asteroid) => {
-          const isFocus = focus?.questionIndex === asteroid.questionIndex;
+          const resolution = resolutions[asteroid.questionIndex];
           const state =
-            isFocus && revealed
-              ? revealed.result.correct
-                ? "destroyed"
-                : "crashed"
-              : isFocus && phase.kind === "missed"
+            resolution?.kind === "destroyed"
+              ? "destroyed"
+              : resolution?.kind === "crashed" || resolution?.kind === "landed"
                 ? "crashed"
                 : "falling";
           return (
@@ -278,21 +385,35 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
               lane={ASTEROID_LANES[asteroid.lane]}
               progress={progressOf(asteroid)}
               state={state}
-              targeted={asteroid === target && (playing || isFocus)}
+              targeted={asteroid === target}
             />
           );
         })}
-        {laser ? <Laser shot={shot} /> : null}
-        <Base firing={laser} cannonRef={cannonRef} />
-        {hitBase && focus ? (
-          <div
-            className="absolute inset-0"
-            style={{ transform: `translateX(${ASTEROID_LANES[focus.lane] - 50}%)` }}
-            aria-hidden="true"
-          >
-            <Burst tone="danger" className="asteroid-impact" />
-          </div>
-        ) : null}
+        {wave.asteroids.map((asteroid) => {
+          const kind = resolutions[asteroid.questionIndex]?.kind;
+          const shot = shots[asteroid.questionIndex];
+          return shot && (kind === "pending" || kind === "destroyed") ? (
+            <Laser key={`laser-${asteroid.questionIndex}`} shot={shot} />
+          ) : null;
+        })}
+        <Base
+          firing={wave.asteroids.some(
+            (asteroid) => resolutions[asteroid.questionIndex]?.kind === "pending",
+          )}
+          cannonRef={cannonRef}
+        />
+        {wave.asteroids.map((asteroid) =>
+          resolutions[asteroid.questionIndex]?.kind === "landed" ? (
+            <div
+              key={`impact-${asteroid.questionIndex}`}
+              className="absolute inset-0"
+              style={{ transform: `translateX(${ASTEROID_LANES[asteroid.lane] - 50}%)` }}
+              aria-hidden="true"
+            >
+              <Burst tone="danger" className="asteroid-impact" />
+            </div>
+          ) : null,
+        )}
       </div>
 
       {/* The question of the targeted asteroid, readable whatever its size on the rock. */}
@@ -301,12 +422,12 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
           <span className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
             Cible
           </span>
-          <DifficultyBadge difficulty={focusQuestion.difficulty} />
+          {targetQuestion ? <DifficultyBadge difficulty={targetQuestion.difficulty} /> : null}
         </div>
-        <p className="font-display text-xl font-bold leading-tight sm:text-2xl">
-          {focusQuestion.prompt}
+        <p className="font-display text-xl font-bold leading-tight sm:text-2xl" aria-live="polite">
+          {targetQuestion ? targetQuestion.prompt : "Prochain astéroïde en approche…"}
         </p>
-        {fallMs === null || !playing ? null : (
+        {fallMs === null || !target ? null : (
           <div
             role="progressbar"
             aria-label="Temps avant l'impact"
@@ -326,12 +447,11 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
         )}
       </div>
 
-      <form ref={formRef} onSubmit={(event) => void fire(event)} className="flex gap-2">
+      <form onSubmit={fire} className="flex gap-2">
         <button
           type="button"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setText(toggleSign(text))}
-          disabled={!playing}
           aria-label="Changer le signe"
           className={`${buttonClasses({ variant: "secondary", size: "lg" })} shrink-0 px-4`}
         >
@@ -339,61 +459,115 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
         </button>
         <Input
           value={text}
-          onChange={(event) => setText(sanitizeNumberInput(event.target.value))}
+          onChange={(event) => onType(event.target.value)}
           inputMode="decimal"
           enterKeyHint="send"
           autoComplete="off"
           autoFocus
-          disabled={!playing}
           aria-label="Ta réponse (un nombre)"
           placeholder="Ta réponse"
           className="min-h-14 text-xl"
         />
-        <Button type="submit" size="lg" disabled={!playing || !isSubmittableNumber(text)}>
+        <Button type="submit" size="lg" disabled={!target || !isSubmittableNumber(text)}>
           Tirer
         </Button>
       </form>
 
-      {revealed ? (
-        <div className="flex flex-col gap-3">
-          <p
-            className={`rounded-md px-4 py-3 text-lg font-bold ${revealed.result.correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}
-          >
-            {revealed.result.correct
-              ? `Détruit ! +${revealed.result.points} pts`
-              : `${revealed.timedOut ? "L'astéroïde a touché ta base ! La" : "Raté, la"} réponse était ${focusQuestion.choices[revealed.result.correctIndex]}`}
-          </p>
-          <AnswerFeedback result={revealed.result} choice={0} choices={[revealed.typed]} />
-          <Button size="lg" fullWidth onClick={resume}>
-            {nextLabel}
-          </Button>
-        </div>
-      ) : null}
+      {/* One short line per verdict: the game goes on, the explanations wait for the end. */}
+      <p
+        key={flash?.id}
+        role="status"
+        className={`min-h-7 text-lg font-bold ${flash?.tone === "success" ? "text-success" : "text-danger"}`}
+      >
+        {flash?.text}
+      </p>
+    </section>
+  );
+}
 
-      {phase.kind === "missed" ? (
-        <div className="flex flex-col gap-3">
-          <p className="rounded-md bg-warning-soft px-4 py-3 text-lg font-bold text-warning">
-            L&apos;astéroïde a touché ta base !
-          </p>
-          <Button size="lg" fullWidth onClick={resume}>
-            {nextLabel}
-          </Button>
-        </div>
-      ) : null}
+/**
+ * End of the run: every question with the student's answer, the right one
+ * and the explanation. Mistakes come first, fully explained; right answers
+ * keep their explanation one click away.
+ */
+function RunSummary({
+  questions,
+  verdicts,
+  score,
+  onFinish,
+}: {
+  questions: PublicQuestion[];
+  verdicts: Verdict[];
+  score: number;
+  onFinish: () => void;
+}) {
+  const ordered = [...verdicts].sort(
+    (a, b) =>
+      Number(a.result?.correct ?? false) - Number(b.result?.correct ?? false) ||
+      a.questionIndex - b.questionIndex,
+  );
+  const destroyed = verdicts.filter((verdict) => verdict.result?.correct).length;
 
-      {phase.kind === "error" ? (
-        <div className="flex flex-col gap-3">
-          <p
-            role="alert"
-            className="rounded-md bg-danger-soft px-4 py-3 text-lg font-bold text-danger"
-          >
-            {phase.message}
-          </p>
-          <Button size="lg" fullWidth onClick={resume}>
-            {nextLabel}
-          </Button>
-        </div>
-      ) : null}
+  return (
+    <section className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1">
+        <h2 className="font-display text-2xl font-semibold">Vague terminée</h2>
+        <p className="text-muted-foreground">
+          {destroyed} astéroïde{destroyed > 1 ? "s" : ""} détruit{destroyed > 1 ? "s" : ""} sur{" "}
+          {questions.length} · <span className="font-bold text-primary">{score} pts</span>
+        </p>
+      </header>
+      <Button size="lg" fullWidth onClick={onFinish}>
+        Terminer
+      </Button>
+      <ol className="flex flex-col gap-3">
+        {ordered.map((verdict) => {
+          const question = questions[verdict.questionIndex];
+          const result = verdict.result;
+          const right = result ? question.choices[result.correctIndex] : null;
+          return (
+            <li
+              key={verdict.questionIndex}
+              className="flex flex-col gap-3 rounded-md border border-border bg-card p-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="font-display text-lg font-semibold leading-tight">
+                  {question.prompt}
+                </p>
+                {result?.correct ? (
+                  <Badge tone="success">Détruit</Badge>
+                ) : verdict.timedOut ? (
+                  <Badge tone="danger">Touché</Badge>
+                ) : (
+                  <Badge tone="danger">Raté</Badge>
+                )}
+              </div>
+              <p className="text-sm">
+                {verdict.timedOut ? "Pas de réponse" : `Ta réponse : ${verdict.typed}`}
+                {right && !result?.correct ? (
+                  <>
+                    {" · "}
+                    <span className="font-bold">Bonne réponse : {right}</span>
+                  </>
+                ) : null}
+              </p>
+              {result && !result.correct ? (
+                <AnswerFeedback result={result} choice={0} choices={[verdict.typed]} />
+              ) : null}
+              {result?.correct && result.explanation ? (
+                <details className="text-sm">
+                  <summary className="cursor-pointer font-semibold text-primary">
+                    Voir l&apos;explication
+                  </summary>
+                  <div className="mt-2">
+                    <AnswerFeedback result={result} choice={0} choices={[verdict.typed]} />
+                  </div>
+                </details>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }

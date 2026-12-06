@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { MAX_TYPED_ANSWER_LENGTH } from "@/lib/config/answers";
 import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
 
-import { answerRequestSchema, joinRequestSchema, startRunRequestSchema } from "./schemas";
+import {
+  answerRequestSchema,
+  attemptRequestSchema,
+  joinRequestSchema,
+  startRunRequestSchema,
+} from "./schemas";
 
 const UUID = "3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 
@@ -158,5 +163,26 @@ describe("answerRequestSchema", () => {
       );
       expect(answerRequestSchema.safeParse({ ...base, timedOut: false }).success).toBe(false);
     });
+  });
+});
+
+describe("attemptRequestSchema", () => {
+  const valid = {
+    runId: UUID,
+    playerId: UUID,
+    playerToken: "token",
+    questionId: UUID,
+    elapsedMs: 1200,
+    typed: "lune",
+  };
+
+  it("accepts a typed attempt", () => {
+    expect(attemptRequestSchema.parse(valid)).toEqual(valid);
+  });
+
+  it("refuses a choice, a timeout or an empty word", () => {
+    expect(attemptRequestSchema.safeParse({ ...valid, choiceIndex: 0 }).success).toBe(false);
+    expect(attemptRequestSchema.safeParse({ ...valid, timedOut: true }).success).toBe(false);
+    expect(attemptRequestSchema.safeParse({ ...valid, typed: "  " }).success).toBe(false);
   });
 });

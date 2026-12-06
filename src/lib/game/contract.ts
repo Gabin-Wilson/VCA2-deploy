@@ -4,7 +4,7 @@ import type { GameId, GameMeta } from "@/lib/config/game";
 
 import type { CrosswordLayout } from "./crossword";
 import type { GameTiming } from "./timing";
-import type { AnswerResult, AnswerSubmission, PublicQuestion } from "./types";
+import type { AnswerResult, AnswerSubmission, PublicQuestion, TypedAttempt } from "./types";
 
 /** What a mini-game reports when its run ends. */
 export interface GameSummary {
@@ -20,6 +20,13 @@ export interface GameProps {
    * of the missed question (ADR 0013).
    */
   submitAnswer(answer: AnswerSubmission): Promise<AnswerResult>;
+  /**
+   * Tries a typed answer without spending the question (ADR 0020), in the
+   * games of `RETRY_GAME_IDS`: resolves with the verdict when the answer is
+   * right (it is then recorded like `submitAnswer`), or with `null` when it is
+   * wrong (nothing recorded, nothing revealed). Absent elsewhere.
+   */
+  tryAnswer?(answer: TypedAttempt): Promise<AnswerResult | null>;
   /** Called once when the run is over. */
   onFinish(summary: GameSummary): void;
   /**

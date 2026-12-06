@@ -9,13 +9,13 @@ import { LessonSheet } from "@/components/lessons/lesson-sheet";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getGame } from "@/games/registry";
-import { isGameId, REVIEW_GAME_ID } from "@/lib/config/game";
+import { isGameId, RETRY_GAME_IDS, REVIEW_GAME_ID } from "@/lib/config/game";
 import type { GameSummary } from "@/lib/game/contract";
 import { gameTiming } from "@/lib/game/timing";
-import type { AnswerResult, AnswerSubmission } from "@/lib/game/types";
+import type { AnswerResult, AnswerSubmission, TypedAttempt } from "@/lib/game/types";
 import { collectLessonsToReview } from "@/lib/lessons/review";
 import type { Lesson } from "@/lib/lessons/types";
-import { ApiClientError, startRun, submitAnswer } from "@/lib/play/api-client";
+import { ApiClientError, startRun, submitAnswer, tryAnswer } from "@/lib/play/api-client";
 import type { StartRunResponse } from "@/lib/play/client-types";
 import { useRouter } from "next/navigation";
 
@@ -56,6 +56,7 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
   // Verdicts of the current run, read by the end screen; the games keep their own state.
   const verdictsRef = useRef<AnswerResult[]>([]);
   const review = gameId === REVIEW_GAME_ID;
+  const isRetryGame = (RETRY_GAME_IDS as readonly string[]).includes(gameId);
 
   const handleError = useCallback(
     (error: unknown) => {
@@ -106,6 +107,24 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
       return submitAnswer(player, runIdRef.current, answer).then(
         (result) => {
           verdictsRef.current.push(result);
+          return result;
+        },
+        (error: unknown) => {
+          if (error instanceof ApiClientError && error.status === 401) clear();
+          throw error;
+        },
+      );
+    },
+    [player, clear],
+  );
+
+  // A retry: only a right answer is recorded, so only it joins the verdicts of the run.
+  const tryTyped = useCallback(
+    (answer: TypedAttempt) => {
+      if (!player || !runIdRef.current) return Promise.reject(new Error("No active run"));
+      return tryAnswer(player, runIdRef.current, answer).then(
+        (result) => {
+          if (result) verdictsRef.current.push(result);
           return result;
         },
         (error: unknown) => {
@@ -222,6 +241,7 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
           key={state.run.runId}
           questions={state.run.questions}
           submitAnswer={submit}
+          tryAnswer={isRetryGame ? tryTyped : undefined}
           timing={gameTiming(state.run.speed)}
           crossword={state.run.crossword}
           onFinish={(summary: GameSummary) =>
