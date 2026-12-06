@@ -405,7 +405,7 @@ export async function submitAnswer(input: AnswerRequest): Promise<AnswerResult> 
     p_choice_index: choiceIndex,
     p_elapsed_ms: elapsedMs,
     // The scoring rules stay here: the database only picks the question's difficulty.
-    p_points_by_difficulty: rightAnswerPointsByDifficulty(elapsedMs),
+    p_points_by_level: rightAnswerPointsByDifficulty(elapsedMs),
     p_choice_games: [...CHOICE_RUN_GAMES],
     // Survival ends after its last life; the other games are capped by the run's question list.
     p_limited_game: "survival",
