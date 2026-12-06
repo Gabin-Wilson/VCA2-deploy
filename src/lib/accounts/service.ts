@@ -159,6 +159,17 @@ export async function createSession(
   return { token, expiresAt };
 }
 
+/** A session row with its account embedded (the generated types declare no relationships). */
+interface SessionWithAccount {
+  account_id: string;
+  accounts: {
+    id: string;
+    email: string;
+    display_name: string;
+    can_create_courses: boolean;
+  } | null;
+}
+
 /**
  * Finds the account of a live session.
  *
@@ -171,31 +182,24 @@ export async function findAccountBySessionToken(token: string): Promise<CurrentA
   // The session expiry is checked against the current time, which must be read
   // per request: io() tells Next.js so (it resolves at once during a request).
   await io();
-  const db = getSupabaseAdmin();
-  const { data: session, error } = await db
-    .from("sessions")
-    .select("account_id")
-    .eq("token_hash", hashToken(token))
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
-  if (error) throw new Error(`Session lookup failed: ${error.message}`);
-  if (!session) return null;
-
-  let { data: account, error: accountError } = await db
-    .from("accounts")
-    .select("id, email, display_name, can_create_courses")
-    .eq("id", session.account_id)
-    .maybeSingle();
-  if (isMissingCreationColumn(accountError)) {
-    const legacy = await db
-      .from("accounts")
-      .select("id, email, display_name")
-      .eq("id", session.account_id)
-      .maybeSingle();
-    accountError = legacy.error;
-    account = legacy.data && { ...legacy.data, can_create_courses: legacyCanCreateCourses() };
+  // One round trip: the account is embedded through the `sessions.account_id`
+  // foreign key, instead of a second query once the session is found.
+  const lookup = (columns: string) =>
+    getSupabaseAdmin()
+      .from("sessions")
+      .select(`account_id, accounts(${columns})`)
+      .eq("token_hash", hashToken(token))
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle<SessionWithAccount>();
+  let { data: session, error } = await lookup(`id, email, display_name, ${CREATION_COLUMN}`);
+  if (isMissingCreationColumn(error)) {
+    ({ data: session, error } = await lookup("id, email, display_name"));
+    if (session?.accounts) {
+      session.accounts.can_create_courses = legacyCanCreateCourses();
+    }
   }
-  if (accountError) throw new Error(`Account lookup failed: ${accountError.message}`);
+  if (error) throw new Error(`Session lookup failed: ${error.message}`);
+  const account = session?.accounts;
   if (!account) return null;
   return {
     id: account.id,
