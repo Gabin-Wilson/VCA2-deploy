@@ -20,7 +20,14 @@ export const MAX_GENERATIONS_PER_COURSE = 5;
 export const DEFAULT_QUESTIONS_PER_GENERATION = 15;
 
 /** Most questions one generation may request. */
-export const MAX_QUESTIONS_PER_GENERATION = 30;
+export const MAX_QUESTIONS_PER_GENERATION = 100;
+
+/**
+ * Most existing question statements listed to the model so it does not write
+ * them again. Each costs a few dozen input tokens; past this, the most recent
+ * ones are kept.
+ */
+export const MAX_EXISTING_QUESTIONS_IN_PROMPT = 500;
 
 /** Answer choices per question. */
 export const CHOICES_PER_QUESTION = 4;
@@ -57,6 +64,9 @@ export const ACCEPTED_DOCUMENT_TYPES = [
 /** Longest text a teacher may paste instead of (or besides) documents, in characters. */
 export const MAX_PASTED_TEXT_CHARS = 50_000;
 
+/** Longest course topic a teacher may give (subject, theme, level), in characters. */
+export const MAX_TOPIC_CHARS = 300;
+
 /**
  * Longest text kept from one text, Word or PowerPoint document, in
  * characters. Longer text is truncated to cap the cost of a generation.
@@ -92,7 +102,7 @@ export const GENERATION_MAX_DURATION_S = 300;
  * `GENERATION_MAX_DURATION_S` so the route can still answer with a readable
  * error when the model is too slow.
  */
-export const CLAUDE_TIMEOUT_MS = 240_000;
+export const CLAUDE_TIMEOUT_MS = 280_000;
 
 /** Automatic retries of a failed Claude API call. Each retry can take up to `CLAUDE_TIMEOUT_MS`. */
 export const CLAUDE_MAX_RETRIES = 0;
@@ -102,7 +112,7 @@ export const CLAUDE_MAX_RETRIES = 0;
  * `MAX_QUESTIONS_PER_GENERATION` questions; the call streams so a high value
  * does not hit HTTP timeouts.
  */
-export const CLAUDE_MAX_TOKENS = 32_000;
+export const CLAUDE_MAX_TOKENS = 64_000;
 
 /**
  * Reasoning effort of the model (`low` to `max`). `medium` is enough to write

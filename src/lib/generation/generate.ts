@@ -207,7 +207,11 @@ export async function generateQuestions({
     );
   }
 
-  const result = validateGeneratedQuestions(envelope.data.questions, count);
+  const result = validateGeneratedQuestions(
+    envelope.data.questions,
+    count,
+    context.existingQuestions,
+  );
   if (result.questions.length === 0) {
     throw new GenerationError(
       "Aucune question valide n'a pu être générée. Vérifier que les documents contiennent du contenu de cours, puis réessayer.",

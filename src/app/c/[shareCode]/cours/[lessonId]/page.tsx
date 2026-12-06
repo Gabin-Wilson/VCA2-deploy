@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { LessonContent } from "@/components/lessons/lesson-content";
 import { Page } from "@/components/layout/page";
+import { DownloadIcon } from "@/components/lessons/download-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { lessonIdSchema } from "@/lib/lessons/schemas";
 import { listLessons } from "@/lib/lessons/service";
@@ -46,6 +47,14 @@ async function LessonPageContent({
         · {course.title} · Notion {index + 1}/{lessons.length}
       </p>
       <LessonContent lesson={lesson} titleAs="h1" />
+
+      <Link
+        href={`${base}/${lesson.id}/fiche`}
+        className={`${buttonClasses({ variant: "secondary" })} self-start`}
+      >
+        <DownloadIcon />
+        Télécharger la fiche (PDF)
+      </Link>
 
       <nav aria-label="Autres notions" className="grid grid-cols-2 gap-3">
         {previous ? (

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Page, PageHeader } from "@/components/layout/page";
+import { DownloadIcon } from "@/components/lessons/download-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getCourseOverview, listLessons } from "@/lib/lessons/service";
@@ -44,9 +45,20 @@ async function CourseLessonsContent({ params }: Pick<PageProps<"/c/[shareCode]/c
         title={course.title}
         description="Les notions du cours, à relire avant de jouer ou après une erreur."
         actions={
-          <Link href={home} className={buttonClasses({ size: "lg" })}>
-            Jouer
-          </Link>
+          <>
+            {lessons.length > 0 ? (
+              <Link
+                href={`${home}/cours/fiches`}
+                className={buttonClasses({ variant: "secondary", size: "lg" })}
+              >
+                <DownloadIcon />
+                Toutes les fiches (PDF)
+              </Link>
+            ) : null}
+            <Link href={home} className={buttonClasses({ size: "lg" })}>
+              Jouer
+            </Link>
+          </>
         }
       />
 

@@ -99,6 +99,11 @@ export async function CourseAdmin({ course, access, notice, librarySlot }: Cours
                         access={access}
                         initialDocuments={await listDocumentsForPanel(course.id)}
                         courseStatus={course.status}
+                        defaultTopic={[course.title, course.subject, course.level]
+                          .filter(Boolean)
+                          .join(", ")}
+                        questionsTabId="questions"
+                        lessonsTabId="notions"
                       />
                     }
                   />

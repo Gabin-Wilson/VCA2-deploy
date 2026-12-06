@@ -2,7 +2,11 @@ import { z } from "zod";
 
 import { ANSWER_FORMAT_TARGETS, DEFAULT_ANSWER_FORMAT_TARGET } from "@/lib/config/answers";
 import { difficultyListSchema } from "@/lib/game/difficulties";
-import { MAX_PASTED_TEXT_CHARS, MAX_QUESTIONS_PER_GENERATION } from "@/lib/config/generation";
+import {
+  MAX_PASTED_TEXT_CHARS,
+  MAX_QUESTIONS_PER_GENERATION,
+  MAX_TOPIC_CHARS,
+} from "@/lib/config/generation";
 
 /**
  * Contract of the admin document and generation routes, shared by the route
@@ -38,6 +42,8 @@ export const deleteDocumentRequestSchema = z.object({
 export const generateRequestSchema = z.object({
   count: z.int().min(1).max(MAX_QUESTIONS_PER_GENERATION),
   pastedText: z.string().max(MAX_PASTED_TEXT_CHARS).optional(),
+  /** Topic of the course (subject, theme, level): enough on its own, without documents (ADR 0017). */
+  topic: z.string().trim().max(MAX_TOPIC_CHARS).optional(),
   answerFormatTarget: z.enum(ANSWER_FORMAT_TARGETS).default(DEFAULT_ANSWER_FORMAT_TARGET),
   /** Difficulty levels to generate; all of them when omitted. */
   difficulties: difficultyListSchema.optional(),

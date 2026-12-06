@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { LiveLeaderboard } from "@/components/leaderboard/live-leaderboard";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { LessonSheet } from "@/components/lessons/lesson-sheet";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getGame } from "@/games/registry";
@@ -237,8 +238,10 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
 }
 
 /**
- * End-of-run box: the lessons of the questions missed in the run, each a link
- * to its page in the course menu, and the way into "Réviser mes erreurs".
+ * End-of-run box: the lessons of the questions missed in the run, and the way
+ * into "Réviser mes erreurs". Each lesson opens in a sheet over the end
+ * screen rather than on its own page: the end screen only lives in memory, so
+ * leaving it would lose the results and going back would start a new run.
  */
 function ReviewSummary({
   shareCode,
@@ -258,12 +261,11 @@ function ReviewSummary({
           <ul className="flex flex-col gap-2">
             {lessons.map((lesson) => (
               <li key={lesson.id}>
-                <Link
-                  href={`/c/${shareCode}/cours/${lesson.id}`}
-                  className="font-bold text-primary-strong underline underline-offset-4"
-                >
-                  {lesson.title}
-                </Link>
+                <LessonSheet
+                  lesson={lesson}
+                  label={lesson.title}
+                  buttonStyle={{ variant: "secondary", fullWidth: true }}
+                />
               </li>
             ))}
           </ul>

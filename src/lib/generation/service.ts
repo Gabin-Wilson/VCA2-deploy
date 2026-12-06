@@ -8,8 +8,10 @@ import { ConfigError } from "@/lib/config/env";
 import {
   MAX_DOCUMENT_SIZE_BYTES,
   MAX_DOCUMENTS_PER_COURSE,
+  MAX_EXISTING_QUESTIONS_IN_PROMPT,
   MAX_GENERATIONS_PER_COURSE,
 } from "@/lib/config/generation";
+import { listQuestions } from "@/lib/courses/teacher";
 import { MAX_LESSONS_PER_COURSE, MAX_LESSONS_PER_GENERATION } from "@/lib/config/lessons";
 import {
   getCourseOverview,
@@ -293,7 +295,8 @@ async function claimGenerationSlot(courseId: string): Promise<void> {
 
 /**
  * What the model needs to know about the course: its lessons, keyed `E1`,
- * `E2`… so questions can reuse them, and whether it still lacks an overview.
+ * `E2`… so questions can reuse them, its questions so they are not written
+ * again, and whether it still lacks an overview.
  *
  * @returns The context and the lesson id behind each key.
  */
@@ -302,9 +305,10 @@ async function loadCourseContext(
   answerFormatTarget: AnswerFormatTarget | undefined,
   difficulties: readonly Difficulty[] | undefined,
 ): Promise<{ context: CourseContext; lessonIds: Map<string, string> }> {
-  const [lessons, overview] = await Promise.all([
+  const [lessons, overview, questions] = await Promise.all([
     listLessons(courseId),
     getCourseOverview(courseId),
+    listQuestions(courseId),
   ]);
   const lessonIds = new Map<string, string>();
   const existingLessons = lessons.map((lesson, index) => {
@@ -315,6 +319,11 @@ async function loadCourseContext(
   return {
     context: {
       existingLessons,
+      // The most recent ones when there are too many: the latest generations are the likeliest to be repeated.
+      existingQuestions: questions
+        .toSorted((a, b) => a.created_at.localeCompare(b.created_at))
+        .slice(-MAX_EXISTING_QUESTIONS_IN_PROMPT)
+        .map((question) => question.prompt),
       needsOverview: overview.trim().length === 0,
       maxNewLessons: Math.max(
         0,
@@ -378,7 +387,7 @@ async function storeNewLessons(
  * generations.
  *
  * @param courseId - Course checked by the caller.
- * @param options - Questions requested, optional pasted text, answer format target and difficulty levels.
+ * @param options - Questions requested, optional pasted text and topic, answer format target and difficulty levels.
  * @throws {GenerationError} With a French message for the teacher, 429 when the
  *   course has no generation left.
  */
@@ -387,6 +396,7 @@ export async function runGeneration(
   options: {
     count: number;
     pastedText?: string;
+    topic?: string;
     answerFormatTarget?: AnswerFormatTarget;
     difficulties?: readonly Difficulty[];
   },
@@ -396,7 +406,11 @@ export async function runGeneration(
 
   const rows = await listDocuments(courseId);
   const documents = await Promise.all(rows.map(downloadDocument));
-  const input = await prepareModelInput({ documents, pastedText: options.pastedText });
+  const input = await prepareModelInput({
+    documents,
+    pastedText: options.pastedText,
+    topic: options.topic,
+  });
   const { context, lessonIds } = await loadCourseContext(
     courseId,
     options.answerFormatTarget,
@@ -410,7 +424,7 @@ export async function runGeneration(
     model,
     inputs: input.parts,
     count: options.count,
-    context,
+    context: { ...context, hasMaterial: input.hasMaterial },
   });
 
   const newLessonIds = await storeNewLessons(courseId, output, lessonIds);
