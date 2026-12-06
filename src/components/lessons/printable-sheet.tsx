@@ -10,7 +10,7 @@ const POINT_CHIPS = [
   "bg-answer-d-key text-on-answer-key",
 ] as const;
 
-/** The four squares of the VCA2 logo, as a small mark. */
+/** The four squares of the Arcademy logo, as a small mark. */
 function LogoMark({ className = "size-6" }: { className?: string }) {
   return (
     <span aria-hidden="true" className={`grid shrink-0 grid-cols-2 gap-0.5 ${className}`}>

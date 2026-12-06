@@ -7,8 +7,6 @@ import type { GameId } from "./game";
 /** French display name of each mini-game. Kept here so client code need not import the game registry. */
 export const GAME_LABELS: Record<GameId, string> = {
   "quiz-chrono": "Quiz chrono",
-  survival: "Survie",
-  "falling-answers": "Réponses qui tombent",
   asteroids: "Astéroïdes",
   "arrow-words": "Mots fléchés",
 };

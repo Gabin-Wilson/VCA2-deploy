@@ -68,7 +68,7 @@ describe("joinRequestSchema", () => {
 });
 
 describe("startRunRequestSchema", () => {
-  const valid = { playerId: UUID, playerToken: "token", gameId: "survival" };
+  const valid = { playerId: UUID, playerToken: "token", gameId: "quiz-chrono" };
 
   it("accepts a valid request", () => {
     expect(startRunRequestSchema.parse(valid)).toEqual(valid);

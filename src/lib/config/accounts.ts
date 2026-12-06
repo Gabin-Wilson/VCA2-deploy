@@ -21,7 +21,10 @@ export const MAX_EMAIL_LENGTH = 254;
 /** Lifetime of a session, in days. The account holder signs in again after it. */
 export const SESSION_DURATION_DAYS = 30;
 
-/** Name of the httpOnly cookie holding the raw session token. */
+/**
+ * Name of the httpOnly cookie holding the raw session token. It keeps the
+ * working name `vca2`: renaming it would sign every account out.
+ */
 export const SESSION_COOKIE_NAME = "vca2_session";
 
 /**

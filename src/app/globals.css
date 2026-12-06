@@ -4,7 +4,7 @@
 @custom-variant dark-theme (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Theme tokens of the VCA2 design system (flat, palette at 65 % between the soft and the vivid
+ * Theme tokens of the Arcademy design system (flat, palette at 65 % between the soft and the vivid
  * versions). Use them through Tailwind classes (bg-background, text-foreground, bg-answer-b...).
  * Each token holds its light and dark value; the theme follows the system preference, and
  * `data-theme="dark"` or `data-theme="light"` on any element forces it for that subtree
@@ -122,76 +122,32 @@
   --radius-md: 4px;
 }
 
-/* "Réponses qui tombent": falling answers and their countdown bar. Durations come from the component.
-   The answers land on the ground strip, not at the very bottom of the field. */
-.falling-field {
-  --falling-item-h: 3.5rem;
-  --falling-ground: 2.75rem;
-}
-
-@keyframes falling-fall {
-  from {
-    top: -4rem;
-  }
-  /* Each answer rests on its row: the second of a column lands on top of the first. */
-  to {
-    top: calc(
-      100% - var(--falling-item-h) - var(--falling-ground) - var(--falling-stack, 0) *
-        (var(--falling-item-h) + 0.5rem)
-    );
-  }
-}
-
-@keyframes falling-countdown {
-  from {
-    width: 100%;
-  }
-  to {
-    width: 0%;
-  }
-}
-
-.falling-item {
-  animation: falling-fall var(--falling-duration) linear var(--falling-delay) both;
-}
-
-.falling-bar {
-  animation: falling-countdown var(--falling-total) linear both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .falling-item {
-    animation: none;
-  }
-}
-
 /*
- * "Astéroïdes": the asteroid's height follows --asteroid-progress (0 top, 1 on the base),
- * set by the component, which also sets --asteroid-tick-ms from the game config. The laser
- * runs from the cannon up to the asteroid's lower edge.
+ * "Astéroïdes": each asteroid's height follows its --asteroid-progress (0 top, 1 on the
+ * base) and its lane its `left`, both set by the component, which also sets
+ * --asteroid-tick-ms from the game config. Asteroids are round and sized on the width of
+ * the play area, so three lanes always fit side by side; the laser is drawn by the
+ * component from the cannon tip to the target.
  */
 .asteroid-field {
-  --asteroid-size: 6rem;
+  container-type: size;
+  --asteroid-size: clamp(5.5rem, min(26cqw, 27cqh), 10rem);
   --asteroid-base: 2.5rem;
-  /* Height of the cannon above the ground: the laser starts at its tip. */
-  --asteroid-cannon: 3rem;
   --asteroid-rest: 1.5rem;
 }
 
 .asteroid {
-  min-height: var(--asteroid-size);
+  width: var(--asteroid-size);
+  height: var(--asteroid-size);
   top: calc((100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0));
   transition:
     top var(--asteroid-tick-ms) linear,
     color 150ms;
 }
 
-.asteroid-laser {
-  top: calc(
-    (100% - var(--asteroid-size) - var(--asteroid-base)) * var(--asteroid-progress, 0) +
-      var(--asteroid-size) * 0.8
-  );
-  bottom: calc(var(--asteroid-base) + var(--asteroid-cannon));
+/* Question text on the rock: scales with the rock, the full text is under the play area. */
+.asteroid-prompt {
+  font-size: clamp(0.75rem, calc(var(--asteroid-size) / 8), 1.125rem);
 }
 
 .asteroid-base {
@@ -289,7 +245,7 @@
   }
 
   .asteroid-laser {
-    top: calc(var(--asteroid-rest) + var(--asteroid-size) * 0.8);
+    display: none;
   }
 
   .asteroid-flame,

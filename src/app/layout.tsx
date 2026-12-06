@@ -18,7 +18,8 @@ const fredoka = Fredoka({
 });
 
 export const metadata: Metadata = {
-  title: "VCA2",
+  // Page titles read "Mes cours · Arcademy"; a page without its own title gets the name alone.
+  title: { default: "Arcademy", template: "%s · Arcademy" },
   description: "Révise ton cours avec des mini-jeux générés à partir des documents de cours.",
 };
 

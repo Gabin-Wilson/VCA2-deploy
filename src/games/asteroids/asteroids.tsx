@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type RefObject,
+} from "react";
 
 import { AnswerFeedback } from "@/components/play/answer-feedback";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -8,209 +16,340 @@ import { DifficultyBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   ASTEROID_FALL_DURATION_MS,
+  ASTEROID_MAX_ON_SCREEN,
+  ASTEROID_SPAWN_SHARE,
   ASTEROID_TICK_MS,
   ASTEROID_UNTIMED_STOP,
 } from "@/lib/config/game";
 import type { GameProps } from "@/lib/game/contract";
 import type { AnswerResult } from "@/lib/game/types";
 
-import { asteroidProgress, isSubmittableNumber, sanitizeNumberInput, toggleSign } from "./field";
+import {
+  ASTEROID_LANES,
+  advanceWave,
+  asteroidProgress,
+  isSubmittableNumber,
+  isWaveOver,
+  removeAsteroid,
+  sanitizeNumberInput,
+  startWave,
+  toggleSign,
+  type Wave,
+  type WaveAsteroid,
+  type WaveRules,
+} from "./field";
 
 /** Monotonic clock in milliseconds, wrapped so event handlers read it outside render. */
 function now(): number {
   return performance.now();
 }
 
+/**
+ * What the game is doing. Asteroids fall only while `playing`: a shot being
+ * graded, a verdict or an error pauses the whole field, so the student can
+ * read the explanation without losing another asteroid meanwhile.
+ */
 type Phase =
-  | { kind: "falling" }
-  | { kind: "submitting" }
-  | { kind: "revealed"; typed: string; result: AnswerResult; timedOut?: boolean }
-  | { kind: "missed" }
-  | { kind: "error"; message: string };
+  | { kind: "playing" }
+  | { kind: "submitting"; asteroid: WaveAsteroid }
+  | {
+      kind: "revealed";
+      asteroid: WaveAsteroid;
+      typed: string;
+      result: AnswerResult;
+      timedOut?: boolean;
+    }
+  | { kind: "missed"; asteroid: WaveAsteroid }
+  | { kind: "error"; asteroid: WaveAsteroid; message: string };
+
+/** A laser shot from the cannon tip to the target, in pixels of the play area. */
+interface Shot {
+  width: number;
+  height: number;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+}
 
 /**
- * Astéroïdes: an asteroid carrying the question falls toward the base and the
- * student types the number to destroy it. The answer is graded by the server;
- * the game only learns the right one from the verdict. An asteroid that lands
- * first is a miss: nothing is sent (the server refuses empty answers) and the
- * question scores nothing, as in the other games.
+ * Astéroïdes: round asteroids carrying the questions fall toward the base,
+ * up to `ASTEROID_MAX_ON_SCREEN` at a time in separate lanes. The cannon
+ * always aims at the lowest one, whose question is repeated above the answer
+ * field; the student types the number to destroy it. The answer is graded by
+ * the server; the game only learns the right one from the verdict. An
+ * asteroid that lands is a miss, sent as a timeout (ADR 0013).
  */
 export function Asteroids({ questions, submitAnswer, onFinish, timing }: GameProps) {
-  // Time the asteroid takes to land; null when the course has no time limit: it then
-  // comes down at the base pace and hovers halfway, waiting for the answer (ADR 0015).
+  // Time an asteroid takes to land; null when the course has no time limit: they then
+  // come down at the base pace and hover halfway, waiting for the answer (ADR 0015).
   const fallMs = timing.answerTimeLimitMs;
-  const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<Phase>({ kind: "falling" });
-  const [progress, setProgress] = useState(0);
+  const paceMs = fallMs ?? ASTEROID_FALL_DURATION_MS;
+  const rules: WaveRules = {
+    total: questions.length,
+    maxOnScreen: ASTEROID_MAX_ON_SCREEN,
+    spawnEveryMs: Math.round(paceMs * ASTEROID_SPAWN_SHARE),
+  };
+  const [wave, setWaveState] = useState<Wave>(() => advanceWave(startWave(), 0, rules));
+  // Mirror of `wave` for the timer, which reads the latest wave outside render.
+  const waveRef = useRef(wave);
+  const [phase, setPhase] = useState<Phase>({ kind: "playing" });
   const [score, setScore] = useState(0);
+  const [resolved, setResolved] = useState(0);
   const [text, setText] = useState("");
-  const startRef = useRef(0);
+  const [shot, setShot] = useState<Shot | null>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const cannonRef = useRef<HTMLSpanElement>(null);
+  const rockRefs = useRef(new Map<number, HTMLDivElement>());
+  const formRef = useRef<HTMLFormElement>(null);
 
-  const question = questions[index];
-  const falling = phase.kind === "falling";
+  const playing = phase.kind === "playing";
+  const target = wave.asteroids[0];
 
+  function setWave(next: Wave) {
+    waveRef.current = next;
+    setWaveState(next);
+  }
+
+  function progressOf(asteroid: WaveAsteroid): number {
+    const progress = asteroidProgress(wave.clockMs - asteroid.spawnedAtMs, paceMs);
+    return fallMs === null ? Math.min(ASTEROID_UNTIMED_STOP, progress) : progress;
+  }
+
+  // The game clock only runs while playing; a slow tick (tab in the background)
+  // counts at most a few ticks, so nothing jumps to the base on return. When the
+  // lowest asteroid reaches the base, the field pauses and the miss is recorded.
   useEffect(() => {
-    if (!falling) return;
-    startRef.current = now();
+    if (!playing) return;
+    let last = now();
     const timer = setInterval(() => {
-      const elapsedMs = now() - startRef.current;
-      if (fallMs === null) {
-        setProgress(
-          Math.min(ASTEROID_UNTIMED_STOP, asteroidProgress(elapsedMs, ASTEROID_FALL_DURATION_MS)),
-        );
-        return;
+      const current = now();
+      const delta = Math.min(current - last, ASTEROID_TICK_MS * 4);
+      last = current;
+      const next = advanceWave(waveRef.current, delta, rules);
+      setWave(next);
+      const lowest = next.asteroids[0];
+      if (
+        fallMs !== null &&
+        lowest &&
+        asteroidProgress(next.clockMs - lowest.spawnedAtMs, fallMs) >= 1
+      ) {
+        setPhase({ kind: "missed", asteroid: lowest });
       }
-      const next = asteroidProgress(elapsedMs, fallMs);
-      setProgress(next);
-      if (next >= 1) setPhase({ kind: "missed" });
     }, ASTEROID_TICK_MS);
     return () => clearInterval(timer);
-  }, [falling, index, fallMs]);
+    // The rules and the fall time only change with the run, which remounts the game.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing]);
 
-  // When the asteroid lands, the timeout is sent like an answer: the server records the miss
-  // and reveals the right answer and its explanation (ADR 0013).
+  // A landed asteroid is sent as a timeout: the server records the miss and reveals the
+  // right answer and its explanation (ADR 0013).
   useEffect(() => {
-    if (phase.kind !== "missed" || !question) return;
+    if (phase.kind !== "missed") return;
+    const { asteroid } = phase;
     let cancelled = false;
     submitAnswer({
-      questionId: question.id,
-      elapsedMs: fallMs ?? 0,
+      questionId: questions[asteroid.questionIndex].id,
+      elapsedMs: paceMs,
       timedOut: true,
     }).then(
       (result) => {
         if (cancelled) return;
         setScore(result.runPoints);
-        setPhase({ kind: "revealed", typed: "", result, timedOut: true });
+        setPhase({ kind: "revealed", asteroid, typed: "", result, timedOut: true });
       },
       () => {
-        // Not revealed (network, run over): the "touched your base" screen stays, with its button.
+        // Not revealed (network, run over): the "touched your base" box stays, with its button.
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [phase.kind, question, submitAnswer, fallMs]);
+  }, [phase, questions, submitAnswer, paceMs]);
 
-  if (!question) return null;
+  /** Measures the shot from the cannon tip to the bottom of the target, in the play area. */
+  function aim(asteroid: WaveAsteroid): Shot | null {
+    const field = fieldRef.current?.getBoundingClientRect();
+    const cannon = cannonRef.current?.getBoundingClientRect();
+    const rock = rockRefs.current.get(asteroid.questionIndex)?.getBoundingClientRect();
+    if (!field || !cannon || !rock) return null;
+    return {
+      width: field.width,
+      height: field.height,
+      from: { x: cannon.left + cannon.width / 2 - field.left, y: cannon.top - field.top },
+      to: {
+        x: rock.left + rock.width / 2 - field.left,
+        y: rock.bottom - rock.height * 0.06 - field.top,
+      },
+    };
+  }
 
   async function fire(event: FormEvent) {
     event.preventDefault();
-    if (!falling || !isSubmittableNumber(text)) return;
-    const elapsedMs = Math.round(now() - startRef.current);
-    setPhase({ kind: "submitting" });
+    if (!playing || !target || !isSubmittableNumber(text)) return;
+    const typed = text.trim();
+    setShot(aim(target));
+    setPhase({ kind: "submitting", asteroid: target });
     try {
       const result = await submitAnswer({
-        questionId: question.id,
-        elapsedMs,
-        typed: text.trim(),
+        questionId: questions[target.questionIndex].id,
+        elapsedMs: Math.round(wave.clockMs - target.spawnedAtMs),
+        typed,
       });
       setScore(result.runPoints);
-      setPhase({ kind: "revealed", typed: text.trim(), result });
+      setPhase({ kind: "revealed", asteroid: target, typed, result });
     } catch (error) {
       setPhase({
         kind: "error",
+        asteroid: target,
         message: error instanceof Error ? error.message : "Réponse non envoyée.",
       });
     }
   }
 
-  function next() {
-    if (index + 1 >= questions.length) {
+  /** Clears the resolved asteroid and resumes the fall, or ends the run after the last one. */
+  function resume() {
+    if (phase.kind === "playing" || phase.kind === "submitting") return;
+    const remaining = removeAsteroid(wave, phase.asteroid.questionIndex);
+    if (isWaveOver(remaining, questions.length)) {
       onFinish({ points: score });
       return;
     }
-    setIndex(index + 1);
+    setResolved(resolved + 1);
+    setWave(advanceWave(remaining, 0, rules));
     setText("");
-    setProgress(0);
-    setPhase({ kind: "falling" });
+    setShot(null);
+    setPhase({ kind: "playing" });
+    formRef.current?.querySelector("input")?.focus();
   }
 
-  const revealed = phase.kind === "revealed" ? phase : null;
-  const destroyed = revealed?.result.correct === true;
-  const crashed = phase.kind === "missed" || (revealed !== null && !revealed.result.correct);
-  // The laser shows the shot: while the server grades it, and on a hit.
-  const laser = phase.kind === "submitting" || destroyed;
-  // The asteroid reached the base: impact and shake.
-  const landed = phase.kind === "missed" || revealed?.timedOut === true;
-  const isLast = index + 1 >= questions.length;
-  const nextLabel = isLast ? "Terminer" : "Question suivante";
+  if (!target) return null;
 
-  const remainingMs = fallMs === null ? 0 : (1 - progress) * fallMs;
+  const revealed = phase.kind === "revealed" ? phase : null;
+  const focus = phase.kind === "playing" ? null : phase.asteroid;
+  const destroyed = revealed?.result.correct === true;
+  // The laser shows the shot: while the server grades it, and on a hit.
+  const laser = shot !== null && (phase.kind === "submitting" || destroyed);
+  // An asteroid reached the base: impact and shake.
+  const hitBase = phase.kind === "missed" || revealed?.timedOut === true;
+  const lastOne = isWaveOver(removeAsteroid(wave, focus?.questionIndex ?? -1), questions.length);
+  const nextLabel = lastOne ? "Terminer" : "Continuer";
+  const targetQuestion = questions[target.questionIndex];
+  const focusQuestion = focus ? questions[focus.questionIndex] : targetQuestion;
+
+  const targetRemainingMs = fallMs === null ? 0 : (1 - progressOf(target)) * fallMs;
   const cssVars = { "--asteroid-tick-ms": `${ASTEROID_TICK_MS}ms` } as CSSProperties;
 
   return (
-    <section className="flex flex-col gap-5" style={cssVars} aria-live="polite">
+    <section className="flex flex-col gap-4" style={cssVars} aria-live="polite">
       <header className="flex items-center justify-between gap-3">
         <span className="font-medium">
-          Question {index + 1}/{questions.length}
+          Astéroïdes {resolved}/{questions.length}
         </span>
-        <DifficultyBadge difficulty={question.difficulty} />
         <span className="font-display text-xl font-semibold tabular-nums text-primary">
           {score} pts
         </span>
       </header>
 
-      {fallMs === null ? null : (
-        <div
-          role="progressbar"
-          aria-label="Temps restant"
-          aria-valuemin={0}
-          aria-valuemax={fallMs}
-          aria-valuenow={Math.round(remainingMs)}
-          className="h-3 w-full overflow-hidden bg-primary-soft"
-        >
-          <div
-            className="h-full bg-primary transition-[width] ease-linear"
-            style={{
-              width: `${(remainingMs / fallMs) * 100}%`,
-              transitionDuration: "var(--asteroid-tick-ms)",
-            }}
-          />
-        </div>
-      )}
-
       {/* Space is always dark, whatever the site theme: the subtree uses the dark tokens. */}
       <div
-        key={`area-${index}`}
+        ref={fieldRef}
         data-theme="dark"
-        className={`asteroid-field relative h-[45dvh] min-h-80 overflow-hidden rounded-md bg-background text-foreground ${landed ? "asteroid-shake" : ""}`}
-        style={{ "--asteroid-progress": progress } as CSSProperties}
+        className={`asteroid-field relative h-[60dvh] min-h-96 overflow-hidden rounded-md bg-background text-foreground ${hitBase ? "asteroid-shake" : ""}`}
       >
         <SpaceBackdrop />
-        {laser ? <Laser /> : null}
-        <Base firing={laser} />
-        <Rock
-          prompt={question.prompt}
-          state={destroyed ? "destroyed" : crashed ? "crashed" : "falling"}
-        />
-        {landed ? <Burst tone="danger" className="asteroid-impact" /> : null}
+        {wave.asteroids.map((asteroid) => {
+          const isFocus = focus?.questionIndex === asteroid.questionIndex;
+          const state =
+            isFocus && revealed
+              ? revealed.result.correct
+                ? "destroyed"
+                : "crashed"
+              : isFocus && phase.kind === "missed"
+                ? "crashed"
+                : "falling";
+          return (
+            <Rock
+              key={asteroid.questionIndex}
+              rockRef={(element) => {
+                if (element) rockRefs.current.set(asteroid.questionIndex, element);
+                else rockRefs.current.delete(asteroid.questionIndex);
+              }}
+              prompt={questions[asteroid.questionIndex].prompt}
+              shape={asteroid.questionIndex % ROCK_SHAPES.length}
+              lane={ASTEROID_LANES[asteroid.lane]}
+              progress={progressOf(asteroid)}
+              state={state}
+              targeted={asteroid === target && (playing || isFocus)}
+            />
+          );
+        })}
+        {laser ? <Laser shot={shot} /> : null}
+        <Base firing={laser} cannonRef={cannonRef} />
+        {hitBase && focus ? (
+          <div
+            className="absolute inset-0"
+            style={{ transform: `translateX(${ASTEROID_LANES[focus.lane] - 50}%)` }}
+            aria-hidden="true"
+          >
+            <Burst tone="danger" className="asteroid-impact" />
+          </div>
+        ) : null}
       </div>
 
-      <form onSubmit={(event) => void fire(event)} className="flex gap-2">
+      {/* The question of the targeted asteroid, readable whatever its size on the rock. */}
+      <div className="flex flex-col gap-2 rounded-md border-2 border-accent bg-card p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
+            Cible
+          </span>
+          <DifficultyBadge difficulty={focusQuestion.difficulty} />
+        </div>
+        <p className="font-display text-xl font-bold leading-tight sm:text-2xl">
+          {focusQuestion.prompt}
+        </p>
+        {fallMs === null || !playing ? null : (
+          <div
+            role="progressbar"
+            aria-label="Temps avant l'impact"
+            aria-valuemin={0}
+            aria-valuemax={fallMs}
+            aria-valuenow={Math.round(targetRemainingMs)}
+            className="h-2 w-full overflow-hidden bg-primary-soft"
+          >
+            <div
+              className="h-full bg-primary transition-[width] ease-linear"
+              style={{
+                width: `${(targetRemainingMs / fallMs) * 100}%`,
+                transitionDuration: "var(--asteroid-tick-ms)",
+              }}
+            />
+          </div>
+        )}
+      </div>
+
+      <form ref={formRef} onSubmit={(event) => void fire(event)} className="flex gap-2">
         <button
           type="button"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setText(toggleSign(text))}
-          disabled={!falling}
+          disabled={!playing}
           aria-label="Changer le signe"
           className={`${buttonClasses({ variant: "secondary", size: "lg" })} shrink-0 px-4`}
         >
           ±
         </button>
         <Input
-          key={index}
           value={text}
           onChange={(event) => setText(sanitizeNumberInput(event.target.value))}
           inputMode="decimal"
           enterKeyHint="send"
           autoComplete="off"
           autoFocus
-          disabled={!falling}
+          disabled={!playing}
           aria-label="Ta réponse (un nombre)"
           placeholder="Ta réponse"
           className="min-h-14 text-xl"
         />
-        <Button type="submit" size="lg" disabled={!falling || !isSubmittableNumber(text)}>
+        <Button type="submit" size="lg" disabled={!playing || !isSubmittableNumber(text)}>
           Tirer
         </Button>
       </form>
@@ -222,10 +361,10 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
           >
             {revealed.result.correct
               ? `Détruit ! +${revealed.result.points} pts`
-              : `${revealed.timedOut ? "L'astéroïde a touché ta base ! La" : "Raté, la"} réponse était ${question.choices[revealed.result.correctIndex]}`}
+              : `${revealed.timedOut ? "L'astéroïde a touché ta base ! La" : "Raté, la"} réponse était ${focusQuestion.choices[revealed.result.correctIndex]}`}
           </p>
           <AnswerFeedback result={revealed.result} choice={0} choices={[revealed.typed]} />
-          <Button size="lg" fullWidth onClick={next}>
+          <Button size="lg" fullWidth onClick={resume}>
             {nextLabel}
           </Button>
         </div>
@@ -236,7 +375,7 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
           <p className="rounded-md bg-warning-soft px-4 py-3 text-lg font-bold text-warning">
             L&apos;astéroïde a touché ta base !
           </p>
-          <Button size="lg" fullWidth onClick={next}>
+          <Button size="lg" fullWidth onClick={resume}>
             {nextLabel}
           </Button>
         </div>
@@ -250,7 +389,7 @@ export function Asteroids({ questions, submitAnswer, onFinish, timing }: GamePro
           >
             {phase.message}
           </p>
-          <Button size="lg" fullWidth onClick={next}>
+          <Button size="lg" fullWidth onClick={resume}>
             {nextLabel}
           </Button>
         </div>
@@ -309,20 +448,42 @@ function SpaceBackdrop() {
   );
 }
 
-/** Lumpy outline of the rock, stretched to the size of the question it carries. */
-const ROCK_BODY =
-  "M14 18 L30 6 L62 3 L84 8 L112 2 L148 5 L174 10 L192 22 L197 38 L186 52 L160 57 L128 55 L100 59 L66 56 L36 58 L12 50 L3 34 Z";
-/** Shadowed lower side and lit upper-left facet: two flat tones give the rock its volume. */
-const ROCK_SHADOW =
-  "M3 34 L12 50 L36 58 L66 56 L100 59 L128 55 L160 57 L186 52 L197 38 L180 46 L150 49 L120 47 L90 51 L60 48 L30 50 L12 44 Z";
-const ROCK_LIGHT = "M14 18 L30 6 L62 3 L84 8 L66 11 L38 12 L22 22 Z";
+/**
+ * Outlines of the asteroids: near circles with a few bumps, so each rock looks
+ * a little different. Radii are given every 30 degrees on a 100x100 box and
+ * joined with smooth curves through the midpoints.
+ */
+const ROCK_RADII = [
+  [46, 43, 47, 44, 46, 42, 47, 45, 43, 47, 44, 46],
+  [44, 47, 43, 46, 45, 47, 42, 46, 47, 44, 46, 43],
+  [47, 44, 46, 47, 43, 45, 47, 43, 46, 45, 47, 44],
+] as const;
 
-/** Craters (left or right %, top %, size class), kept near the edges, away from the text. */
+function blobPath(radii: readonly number[]): string {
+  const points = radii.map((radius, i) => {
+    const angle = (Math.PI * 2 * i) / radii.length;
+    return [50 + radius * Math.sin(angle), 50 - radius * Math.cos(angle)] as const;
+  });
+  const mid = (a: readonly [number, number], b: readonly [number, number]) =>
+    [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
+  const start = mid(points[points.length - 1], points[0]);
+  let d = `M${start[0].toFixed(1)} ${start[1].toFixed(1)}`;
+  points.forEach((point, i) => {
+    const end = mid(point, points[(i + 1) % points.length]);
+    d += ` Q${point[0].toFixed(1)} ${point[1].toFixed(1)} ${end[0].toFixed(1)} ${end[1].toFixed(1)}`;
+  });
+  return `${d} Z`;
+}
+
+const ROCK_SHAPES = ROCK_RADII.map(blobPath);
+
+/** Craters (cx, cy, r on the 100x100 box), along the rim, away from the text. */
 const CRATERS = [
-  { side: "left", x: 5, y: 34, size: "size-4" },
-  { side: "left", x: 15, y: 62, size: "size-2.5" },
-  { side: "right", x: 6, y: 28, size: "size-5" },
-  { side: "right", x: 18, y: 64, size: "size-3" },
+  [24, 22, 6],
+  [78, 30, 4.5],
+  [20, 70, 4],
+  [74, 76, 7],
+  [50, 88, 3.5],
 ] as const;
 
 const ROCK_TONES = {
@@ -332,39 +493,69 @@ const ROCK_TONES = {
 } as const;
 
 /**
- * The falling asteroid, carrying the question. On fire while it falls; once
- * the verdict is in, green (destroyed, with an explosion) or red (it got
- * through). Its height comes from `--asteroid-progress` (see globals.css).
+ * A falling asteroid, carrying its question. On fire while it falls; once the
+ * verdict is in, green (destroyed, with an explosion) or red (it got
+ * through). The targeted one wears a dashed ring. Its height comes from
+ * `--asteroid-progress` and its lane from `left` (see globals.css).
  */
-function Rock({ prompt, state }: { prompt: string; state: keyof typeof ROCK_TONES }) {
+function Rock({
+  rockRef,
+  prompt,
+  shape,
+  lane,
+  progress,
+  state,
+  targeted,
+}: {
+  rockRef: (element: HTMLDivElement | null) => void;
+  prompt: string;
+  shape: number;
+  lane: number;
+  progress: number;
+  state: keyof typeof ROCK_TONES;
+  targeted: boolean;
+}) {
   const tone = ROCK_TONES[state];
+  const clipId = useId();
   return (
     <div
-      className={`asteroid absolute left-1/2 flex w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 items-center justify-center px-10 py-7 text-center text-lg font-bold leading-tight ${tone.text}`}
+      ref={rockRef}
+      className={`asteroid absolute flex -translate-x-1/2 items-center justify-center p-[calc(var(--asteroid-size)*0.17)] text-center font-bold leading-tight ${tone.text}`}
+      style={{ left: `${lane}%`, "--asteroid-progress": progress } as CSSProperties}
     >
       {state === "falling" ? <Flames /> : null}
       {state === "destroyed" ? <Burst tone="success" debris /> : null}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 200 60"
-        preserveAspectRatio="none"
-        className="absolute inset-0 size-full"
-      >
-        <path d={ROCK_BODY} className={`${tone.fill} transition-[fill] duration-150`} />
-        <path d={ROCK_SHADOW} className="fill-background opacity-25" />
-        <path d={ROCK_LIGHT} className="fill-foreground opacity-20" />
+      {targeted ? (
+        <span
+          aria-hidden="true"
+          className="absolute -inset-2 rounded-full border-[3px] border-dashed border-accent"
+        />
+      ) : null}
+      <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 size-full">
+        <defs>
+          <clipPath id={clipId}>
+            <path d={ROCK_SHAPES[shape]} />
+          </clipPath>
+        </defs>
+        <path d={ROCK_SHAPES[shape]} className={`${tone.fill} transition-[fill] duration-150`} />
+        <g clipPath={`url(#${clipId})`}>
+          {/* Shadowed lower right and lit upper left: two flat tones give the rock its volume. */}
+          <circle cx="66" cy="68" r="46" className="fill-background opacity-25" />
+          <circle cx="30" cy="26" r="16" className="fill-foreground opacity-15" />
+          {state === "falling"
+            ? CRATERS.map(([cx, cy, r]) => (
+                <circle
+                  key={`${cx}-${cy}`}
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  className="fill-background opacity-30"
+                />
+              ))
+            : null}
+        </g>
       </svg>
-      {state === "falling"
-        ? CRATERS.map((crater) => (
-            <span
-              key={`${crater.side}-${crater.x}`}
-              aria-hidden="true"
-              className={`absolute rounded-full bg-background opacity-25 ${crater.size}`}
-              style={{ [crater.side]: `${crater.x}%`, top: `${crater.y}%` }}
-            />
-          ))
-        : null}
-      <span className="relative">{prompt}</span>
+      <span className="asteroid-prompt relative line-clamp-4 break-words">{prompt}</span>
     </div>
   );
 }
@@ -376,7 +567,7 @@ function Flames() {
       aria-hidden="true"
       viewBox="0 0 100 50"
       preserveAspectRatio="none"
-      className="asteroid-flame absolute bottom-[75%] left-1/2 h-24 w-[60%] -translate-x-1/2"
+      className="asteroid-flame absolute bottom-[88%] left-1/2 h-[45%] w-[45%] -translate-x-1/2"
     >
       <path d="M4 50 C10 30 30 14 50 0 C70 14 90 30 96 50 Z" className="fill-danger opacity-70" />
       <path d="M20 50 C26 34 38 22 50 12 C62 22 74 34 80 50 Z" className="fill-accent" />
@@ -420,7 +611,7 @@ function Burst({
 }) {
   return (
     <>
-      <svg aria-hidden="true" viewBox="0 0 100 100" className={`${className} absolute size-56`}>
+      <svg aria-hidden="true" viewBox="0 0 100 100" className={`${className} absolute size-[160%]`}>
         <polygon points={BURST_POINTS} className="fill-accent" />
         <polygon
           points={BURST_POINTS}
@@ -449,14 +640,43 @@ function Burst({
   );
 }
 
-/** The laser beam, from the cannon to the asteroid: a glow around a bright core. */
-function Laser() {
+/** The laser beam, from the cannon tip to the targeted asteroid: a glow around a bright core. */
+function Laser({ shot }: { shot: Shot }) {
+  const { from, to } = shot;
   return (
-    <div aria-hidden="true" className="asteroid-laser absolute left-1/2 w-4 -translate-x-1/2">
-      <span className="absolute inset-0 rounded-full bg-accent opacity-30" />
-      <span className="absolute inset-y-0 left-1/2 w-1.5 -translate-x-1/2 bg-accent" />
-      <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-foreground" />
-    </div>
+    <svg
+      aria-hidden="true"
+      viewBox={`0 0 ${shot.width} ${shot.height}`}
+      className="asteroid-laser pointer-events-none absolute inset-0 size-full"
+    >
+      <line
+        x1={from.x}
+        y1={from.y}
+        x2={to.x}
+        y2={to.y}
+        strokeWidth={14}
+        strokeLinecap="round"
+        className="stroke-accent opacity-30"
+      />
+      <line
+        x1={from.x}
+        y1={from.y}
+        x2={to.x}
+        y2={to.y}
+        strokeWidth={5}
+        strokeLinecap="round"
+        className="stroke-accent"
+      />
+      <line
+        x1={from.x}
+        y1={from.y}
+        x2={to.x}
+        y2={to.y}
+        strokeWidth={2}
+        strokeLinecap="round"
+        className="stroke-foreground"
+      />
+    </svg>
   );
 }
 
@@ -464,7 +684,13 @@ function Laser() {
  * The student's base at the bottom of the play area: a planet edge with two
  * domes and the cannon in the middle, which flashes when it fires.
  */
-function Base({ firing }: { firing: boolean }) {
+function Base({
+  firing,
+  cannonRef,
+}: {
+  firing: boolean;
+  cannonRef: RefObject<HTMLSpanElement | null>;
+}) {
   return (
     <div
       role="img"
@@ -490,7 +716,7 @@ function Base({ firing }: { firing: boolean }) {
       {/* Cannon: barrel on a turret. */}
       <div className="absolute bottom-full left-1/2 flex -translate-x-1/2 flex-col items-center">
         {firing ? <span className="size-4 -mb-2 rounded-full bg-accent" /> : null}
-        <span className="h-5 w-3 rounded-t-sm bg-foreground" />
+        <span ref={cannonRef} className="h-5 w-3 rounded-t-sm bg-foreground" />
         <span className="h-7 w-16 rounded-t-full bg-primary-strong" />
       </div>
     </div>

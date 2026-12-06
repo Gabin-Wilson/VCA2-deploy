@@ -110,7 +110,7 @@ describe("answerKindRefusal", () => {
 
   it("lets choice games take choices only", () => {
     expect(answerKindRefusal("quiz-chrono", "choice", "phrase")).toBeNull();
-    expect(answerKindRefusal("survival", "typed", "number")).toMatch(/tapant/);
+    expect(answerKindRefusal("quiz-chrono", "typed", "number")).toMatch(/tapant/);
   });
 
   it("lets review runs take choices only", () => {
@@ -148,9 +148,7 @@ describe("typedGradingFormat", () => {
 
 describe("CHOICE_RUN_GAMES", () => {
   it("lists the choice games and the review, not the typed games", () => {
-    expect(CHOICE_RUN_GAMES).toEqual(
-      expect.arrayContaining(["quiz-chrono", "survival", "falling-answers", REVIEW_GAME_ID]),
-    );
+    expect(CHOICE_RUN_GAMES).toEqual(expect.arrayContaining(["quiz-chrono", REVIEW_GAME_ID]));
     expect(CHOICE_RUN_GAMES).not.toContain("asteroids");
   });
 });

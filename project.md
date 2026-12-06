@@ -1,6 +1,6 @@
-# Projet VCA2 : brief
+# Projet Arcademy : brief
 
-Nom de travail : VCA2 (nom du dépôt). Le nom du produit reste à choisir.
+Nom du produit : Arcademy. Le dépôt garde le nom de travail VCA2.
 
 ## Contexte
 

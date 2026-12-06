@@ -216,7 +216,8 @@ export function GameRunner({ shareCode, gameId, courseId, courseTitle }: GameRun
 
   return (
     <GameShell {...shell}>
-      <Card className="lg:p-8">
+      {/* Light padding: the game itself gets as much of the screen as possible. */}
+      <Card className="p-3 sm:p-5">
         <GameComponent
           key={state.run.runId}
           questions={state.run.questions}
@@ -317,7 +318,7 @@ function GameShell({
     <div className="flex flex-1 flex-col">
       <div className="border-b border-border bg-card">
         <div
-          className={`mx-auto flex h-16 w-full items-center gap-3 px-4 sm:px-6 lg:px-8 ${board ? "max-w-6xl" : "max-w-3xl"}`}
+          className={`mx-auto flex h-16 w-full items-center gap-3 px-4 sm:px-6 lg:px-8 ${board ? "max-w-[96rem]" : "max-w-5xl"}`}
         >
           <Link
             href={`/c/${shareCode}`}
@@ -347,8 +348,8 @@ function GameShell({
         </div>
       </div>
       <main
-        className={`mx-auto grid w-full flex-1 grid-cols-1 items-start gap-6 px-4 py-6 sm:px-6 lg:gap-8 lg:px-8 lg:py-8 ${
-          board ? "max-w-6xl lg:grid-cols-[minmax(0,1fr)_22rem]" : "max-w-3xl"
+        className={`mx-auto grid w-full flex-1 grid-cols-1 items-start gap-4 px-2 py-3 sm:px-4 sm:py-4 lg:gap-6 lg:px-6 ${
+          board ? "max-w-[96rem] lg:grid-cols-[minmax(0,1fr)_20rem]" : "max-w-5xl"
         }`}
       >
         <div className="min-w-0">{children}</div>

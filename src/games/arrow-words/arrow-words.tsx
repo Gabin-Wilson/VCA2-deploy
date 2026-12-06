@@ -309,7 +309,7 @@ export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: Gam
         className="mx-auto grid w-full gap-0.5"
         style={{
           gridTemplateColumns: `repeat(${crossword.cols}, minmax(0, 1fr))`,
-          maxWidth: `${crossword.cols * 3}rem`,
+          maxWidth: `${crossword.cols * 4.5}rem`,
         }}
       >
         {Array.from({ length: crossword.rows * crossword.cols }, (_, i) => {

@@ -3,11 +3,9 @@ import { REVIEW_GAME_ID, type RunGameId } from "@/lib/config/game";
 import type { IllustrationComponent } from "./illustration";
 import { ArrowWordsIllustration } from "./games/arrow-words";
 import { AsteroidsIllustration } from "./games/asteroids";
-import { FallingAnswersIllustration } from "./games/falling-answers";
 import { FallbackIllustration } from "./games/fallback";
 import { QuizChronoIllustration } from "./games/quiz-chrono";
 import { ReviewIllustration } from "./games/review";
-import { SurvivalIllustration } from "./games/survival";
 
 /**
  * Illustration of each mini-game and of the review. Typed on `RunGameId` so a
@@ -15,8 +13,6 @@ import { SurvivalIllustration } from "./games/survival";
  */
 export const GAME_ILLUSTRATIONS: Record<RunGameId, IllustrationComponent> = {
   "quiz-chrono": QuizChronoIllustration,
-  survival: SurvivalIllustration,
-  "falling-answers": FallingAnswersIllustration,
   asteroids: AsteroidsIllustration,
   "arrow-words": ArrowWordsIllustration,
   [REVIEW_GAME_ID]: ReviewIllustration,

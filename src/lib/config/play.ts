@@ -15,7 +15,9 @@ export const PLAYER_TOKEN_MAX_LENGTH = 256;
 
 /**
  * Prefix of the `localStorage` key under which the browser keeps a player's
- * credentials; the share code is appended (`vca2:player:<shareCode>`).
+ * credentials; the share code is appended (`vca2:player:<shareCode>`). The
+ * `vca2` prefix (the project's working name, before Arcademy) stays: renaming
+ * it would make every student lose their pseudo and their scores.
  */
 export const PLAYER_STORAGE_KEY_PREFIX = "vca2:player:";
 
