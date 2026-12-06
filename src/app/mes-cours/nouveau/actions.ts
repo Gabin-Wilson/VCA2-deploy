@@ -53,7 +53,12 @@ export async function unlockCourseCreationAction(
     if (!checkTeacherCode(typeof code === "string" ? code : null)) {
       return { error: "Code d'accès incorrect." };
     }
-    await enableCourseCreation(account.id);
+    if (!(await enableCourseCreation(account.id))) {
+      return {
+        error:
+          "La création de cours n'est pas encore disponible : la base de données doit être mise à jour.",
+      };
+    }
   } catch (error) {
     console.error("unlockCourseCreationAction failed", error);
     return {

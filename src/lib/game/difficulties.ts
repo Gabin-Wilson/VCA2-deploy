@@ -9,7 +9,7 @@ import type { Difficulty } from "./types";
  * Sorts a list of difficulty levels and drops repeats, so `[7, 0, 7]` and
  * `[0, 7]` mean the same choice.
  */
-export function normalizeDifficulties(levels: readonly Difficulty[]): Difficulty[] {
+function normalizeDifficulties(levels: readonly Difficulty[]): Difficulty[] {
   return DIFFICULTY_LEVELS.filter((level) => levels.includes(level));
 }
 

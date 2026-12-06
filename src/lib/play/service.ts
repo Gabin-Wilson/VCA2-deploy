@@ -9,6 +9,7 @@ import {
   type RunGameId,
   SURVIVAL_LIVES,
 } from "@/lib/config/game";
+import { MISSING_FUNCTION_RETRY_MS } from "@/lib/config/play";
 import { rowToQuestion } from "@/lib/courses/mappers";
 import { availableGameIds, countByFormat, isGameAvailable } from "@/lib/game/availability";
 import { orderByDifficulty, questionsForGame, toPublicQuestion } from "@/lib/game/progression";
@@ -19,6 +20,7 @@ import { getLesson } from "@/lib/lessons/service";
 import type { Difficulty } from "@/lib/game/types";
 import type { Lesson } from "@/lib/lessons/types";
 import { generateSecretToken, hashToken, normalizeShareCode } from "@/lib/security/tokens";
+import { isMissingFunctionError } from "@/lib/supabase/missing-schema";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { CourseRow, SubmitChoiceAnswerOutcome } from "@/lib/supabase/types";
 
@@ -41,15 +43,6 @@ import type { AnswerRequest } from "./schemas";
 
 /** Postgres error code of a unique violation. */
 const UNIQUE_VIOLATION = "23505";
-/** PostgREST error code when a called database function does not exist. */
-const FUNCTION_NOT_FOUND = "PGRST202";
-
-/**
- * How long the server keeps answering the slower way after finding that
- * `submit_choice_answer` is missing, before trying it again. Without it, every
- * answer would pay a failed round trip until the migration is applied.
- */
-const MISSING_FUNCTION_RETRY_MS = 60_000;
 
 /** When `submit_choice_answer` was last found missing, or null. */
 let choiceFunctionMissingSince: number | null = null;
@@ -413,7 +406,7 @@ export async function submitAnswer(input: AnswerRequest): Promise<AnswerResult> 
   });
   if (error) {
     // Database not migrated yet: answer the slower way rather than fail.
-    if (error.code === FUNCTION_NOT_FOUND) {
+    if (isMissingFunctionError(error)) {
       choiceFunctionMissingSince = Date.now();
       return submitAnswerInSteps(input);
     }

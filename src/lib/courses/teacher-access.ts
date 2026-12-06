@@ -30,6 +30,17 @@ export function checkTeacherCode(input: string | null): boolean {
 }
 
 /**
+ * Whether course creation is open to every account, that is no access code is
+ * configured. Used as the fail-closed fallback when the database cannot store
+ * the per-account right.
+ *
+ * @throws {ConfigError} If the server configuration is invalid.
+ */
+export function teacherCreationOpen(): boolean {
+  return !isTeacherCodeRequired();
+}
+
+/**
  * Whether an account may create and duplicate courses: it unlocked creation
  * (access code typed once), or no code is configured. This is the single
  * check to replace when a paid subscription gates course creation.
@@ -37,5 +48,5 @@ export function checkTeacherCode(input: string | null): boolean {
  * @throws {ConfigError} If the server configuration is invalid.
  */
 export function canCreateCourses(account: Pick<CurrentAccount, "canCreateCourses">): boolean {
-  return account.canCreateCourses || !isTeacherCodeRequired();
+  return account.canCreateCourses || teacherCreationOpen();
 }

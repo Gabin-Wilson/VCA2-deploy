@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { FavoriteButton } from "@/components/favorites/favorite-button";
 import { Page } from "@/components/layout/page";
+import { PAGE_PADDING } from "@/components/layout/spacing";
 import { CourseHome } from "@/components/play/course-home";
 import { getCurrentAccount } from "@/lib/accounts/session";
 import { isFavoriteCourse } from "@/lib/favorites/service";
@@ -17,9 +18,7 @@ export default function CoursePage({ params }: PageProps<"/c/[shareCode]">) {
   return (
     <Page width="full">
       <Suspense
-        fallback={
-          <p className="px-4 py-8 text-muted-foreground sm:px-6 lg:px-8">Chargement du cours…</p>
-        }
+        fallback={<p className={`${PAGE_PADDING} text-muted-foreground`}>Chargement du cours…</p>}
       >
         <CourseContent params={params} />
       </Suspense>
