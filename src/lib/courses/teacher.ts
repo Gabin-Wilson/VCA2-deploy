@@ -1,5 +1,6 @@
 import "server-only";
 
+import { invalidateCourse, invalidateShareCode } from "@/lib/cache/invalidate";
 import { SHARE_CODE_MAX_ATTEMPTS } from "@/lib/config/courses";
 import type { GameSpeed } from "@/lib/config/game";
 import { detectAnswerFormat } from "@/lib/game/answer-format";
@@ -35,7 +36,10 @@ export async function createCourse(title: string, ownerId: string): Promise<Cour
       })
       .select("*")
       .single();
-    if (!error) return data;
+    if (!error) {
+      invalidateShareCode(data.share_code);
+      return data;
+    }
     // A taken share code is the only collision worth retrying with a new one.
     if (error.code !== UNIQUE_VIOLATION) {
       throw new Error(`Course creation failed: ${error.message}`);
@@ -111,6 +115,7 @@ export async function addQuestion(courseId: string, input: QuestionInput): Promi
       answer_format: detectAnswerFormat(input.choices),
     });
   if (error) throw new Error(`Question creation failed: ${error.message}`);
+  invalidateCourse(courseId);
 }
 
 /**
@@ -141,6 +146,7 @@ export async function updateQuestion(
     .eq("course_id", courseId)
     .select("id");
   if (error) throw new Error(`Question update failed: ${error.message}`);
+  invalidateCourse(courseId);
   return data.length > 0;
 }
 
@@ -158,6 +164,7 @@ export async function deleteQuestion(courseId: string, questionId: string): Prom
     .eq("course_id", courseId)
     .select("id");
   if (error) throw new Error(`Question deletion failed: ${error.message}`);
+  invalidateCourse(courseId);
   return data.length > 0;
 }
 
@@ -183,6 +190,7 @@ export async function setCourseStatus(
   }
   const { error } = await db.from("courses").update({ status }).eq("id", courseId);
   if (error) throw new Error(`Course status update failed: ${error.message}`);
+  invalidateCourse(courseId);
   return "ok";
 }
 
@@ -198,6 +206,7 @@ export async function setDisabledGames(courseId: string, disabledGames: string[]
     .update({ disabled_games: disabledGames })
     .eq("id", courseId);
   if (error) throw new Error(`Disabled games update failed: ${error.message}`);
+  invalidateCourse(courseId);
 }
 
 /**
@@ -212,4 +221,5 @@ export async function setGameSpeed(courseId: string, speed: GameSpeed): Promise<
     .update({ game_speed: speed })
     .eq("id", courseId);
   if (error) throw new Error(`Game speed update failed: ${error.message}`);
+  invalidateCourse(courseId);
 }

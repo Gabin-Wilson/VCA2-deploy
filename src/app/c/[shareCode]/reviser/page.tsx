@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { GameRunner } from "@/components/play/game-runner";
 import { REVIEW_GAME_ID } from "@/lib/config/game";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
+import { getPublishedCourseByShareCode } from "@/lib/courses/public";
 
 /** "Réviser mes erreurs": replays the questions the student last missed, without points. */
 export default function ReviewPage({ params }: PageProps<"/c/[shareCode]/reviser">) {

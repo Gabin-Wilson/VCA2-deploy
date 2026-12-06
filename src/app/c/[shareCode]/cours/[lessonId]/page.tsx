@@ -7,8 +7,7 @@ import { Page } from "@/components/layout/page";
 import { DownloadIcon } from "@/components/lessons/download-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { lessonIdSchema } from "@/lib/lessons/schemas";
-import { listLessons } from "@/lib/lessons/service";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
+import { getPublishedCourseByShareCode, listCourseLessons } from "@/lib/courses/public";
 
 /** One lesson ("notion") of a published course, with links to the previous and next ones. */
 export default function LessonPage({ params }: PageProps<"/c/[shareCode]/cours/[lessonId]">) {
@@ -30,7 +29,7 @@ async function LessonPageContent({
   const course = await getPublishedCourseByShareCode(shareCode);
   if (!course) notFound();
 
-  const lessons = await listLessons(course.id);
+  const lessons = await listCourseLessons(course.id);
   const index = lessons.findIndex((lesson) => lesson.id === lessonId);
   if (index === -1) notFound();
   const lesson = lessons[index];
@@ -60,6 +59,7 @@ async function LessonPageContent({
         {previous ? (
           <Link
             href={`${base}/${previous.id}`}
+            prefetch
             className={buttonClasses({ variant: "secondary", fullWidth: true })}
           >
             ← Précédente
@@ -70,6 +70,7 @@ async function LessonPageContent({
         {next ? (
           <Link
             href={`${base}/${next.id}`}
+            prefetch
             className={buttonClasses({ variant: "secondary", fullWidth: true })}
           >
             Suivante →

@@ -5,9 +5,8 @@ import { Suspense } from "react";
 import { LessonSheet } from "@/components/lessons/printable-sheet";
 import { PrintToolbar } from "@/components/lessons/print-toolbar";
 import { lessonIdSchema } from "@/lib/lessons/schemas";
-import { listLessons } from "@/lib/lessons/service";
+import { getPublishedCourseByShareCode, listCourseLessons } from "@/lib/courses/public";
 import { sheetFooter } from "@/lib/lessons/sheet-footer";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
 
 type Props = PageProps<"/c/[shareCode]/cours/[lessonId]/fiche">;
 
@@ -16,7 +15,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { shareCode, lessonId } = await params;
   if (!lessonIdSchema.safeParse(lessonId).success) return { title: "Fiche" };
   const course = await getPublishedCourseByShareCode(shareCode);
-  const lesson = course ? (await listLessons(course.id)).find((l) => l.id === lessonId) : null;
+  const lesson = course
+    ? (await listCourseLessons(course.id)).find((l) => l.id === lessonId)
+    : null;
   return {
     title: lesson ? `Fiche - ${lesson.title}` : "Fiche",
     robots: { index: false, follow: false },
@@ -44,7 +45,7 @@ async function LessonSheetContent({ params }: Pick<Props, "params">) {
   const course = await getPublishedCourseByShareCode(shareCode);
   if (!course) notFound();
   const [lessons, footer] = await Promise.all([
-    listLessons(course.id),
+    listCourseLessons(course.id),
     sheetFooter(course.share_code),
   ]);
   const index = lessons.findIndex((lesson) => lesson.id === lessonId);

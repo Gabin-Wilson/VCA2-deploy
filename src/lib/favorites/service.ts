@@ -83,6 +83,15 @@ export async function isFavoriteCourse(accountId: string, courseId: string): Pro
   return data !== null;
 }
 
+/** A favorite with its course embedded (the generated types declare no relationships). */
+interface FavoriteRow {
+  course_id: string;
+  courses: Pick<
+    CourseRow,
+    "id" | "title" | "share_code" | "subject" | "level" | "status" | "owner_id" | "cover_path"
+  > | null;
+}
+
 /**
  * Lists the favorites of an account that can still be opened (published, or
  * the account's own courses), newest favorite first, at most
@@ -91,40 +100,32 @@ export async function isFavoriteCourse(accountId: string, courseId: string): Pro
  * @throws If the query fails.
  */
 export async function listFavoriteCourses(accountId: string): Promise<FavoriteCourse[]> {
-  const db = getSupabaseAdmin();
-  // Two queries instead of an embedded select: the generated types declare
-  // no relationships, so an embed would not be type-checked.
-  const { data: rows, error } = await db
-    .from("course_favorites")
-    .select("course_id")
-    .eq("account_id", accountId)
-    .order("created_at", { ascending: false });
+  // One round trip: the course is embedded through the `course_favorites.course_id` foreign key.
+  const query = (courseColumns: string) =>
+    getSupabaseAdmin()
+      .from("course_favorites")
+      .select(`course_id, courses(${courseColumns})`)
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false })
+      .returns<FavoriteRow[]>();
+  const columns = "id, title, share_code, subject, level, status, owner_id";
+  let { data: rows, error } = await query(`${columns}, cover_path`);
+  // The database predates the covers migration. Remove once 20261208110000 is applied everywhere.
+  if (isMissingNamedColumnError(error, "cover_path")) {
+    ({ data: rows, error } = await query(columns));
+    rows =
+      rows?.map((row) => ({
+        ...row,
+        courses: row.courses && { ...row.courses, cover_path: null },
+      })) ?? null;
+  }
   // Table not migrated yet: no favorites. Remove once the migration is everywhere.
   if (isMissingTableError(error)) return [];
-  if (error) throw new Error(`Favorites listing failed: ${error.message}`);
-  if (rows.length === 0) return [];
+  if (error || !rows) throw new Error(`Favorites listing failed: ${error?.message ?? "no data"}`);
 
-  const columns = "id, title, share_code, subject, level, status, owner_id";
-  const ids = rows.map((row) => row.course_id);
-  type Row = Pick<
-    CourseRow,
-    "id" | "title" | "share_code" | "subject" | "level" | "status" | "owner_id" | "cover_path"
-  >;
-  const query = (select: string) =>
-    db.from("courses").select(select).in("id", ids).returns<Row[]>();
-  let { data: courses, error: coursesError } = await query(`${columns}, cover_path`);
-  // The database predates the covers migration. Remove once 20261208110000 is applied everywhere.
-  if (isMissingNamedColumnError(coursesError, "cover_path")) {
-    ({ data: courses, error: coursesError } = await query(columns));
-    courses = courses?.map((course) => ({ ...course, cover_path: null })) ?? null;
-  }
-  if (coursesError || !courses)
-    throw new Error(`Favorites listing failed: ${coursesError?.message ?? "no data"}`);
-
-  const byId = new Map(courses.map((course) => [course.id, course]));
   const favorites: FavoriteCourse[] = [];
   for (const row of rows) {
-    const course = byId.get(row.course_id);
+    const course = row.courses;
     if (!course || !canFavorite(course, accountId)) continue;
     favorites.push({
       id: course.id,

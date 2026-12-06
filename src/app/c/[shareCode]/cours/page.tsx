@@ -6,8 +6,7 @@ import { Page, PageHeader } from "@/components/layout/page";
 import { DownloadIcon } from "@/components/lessons/download-icon";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getCourseOverview, listLessons } from "@/lib/lessons/service";
-import { getPublishedCourseByShareCode } from "@/lib/play/service";
+import { getPublishedCourseByShareCode, listCourseLessons } from "@/lib/courses/public";
 
 /**
  * Course menu of a published course: the overview, then every lesson
@@ -28,10 +27,8 @@ async function CourseLessonsContent({ params }: Pick<PageProps<"/c/[shareCode]/c
   const { shareCode } = await params;
   const course = await getPublishedCourseByShareCode(shareCode);
   if (!course) notFound();
-  const [lessons, overview] = await Promise.all([
-    listLessons(course.id),
-    getCourseOverview(course.id),
-  ]);
+  const lessons = await listCourseLessons(course.id);
+  const { overview } = course;
   const home = `/c/${course.share_code}`;
 
   return (
@@ -84,6 +81,8 @@ async function CourseLessonsContent({ params }: Pick<PageProps<"/c/[shareCode]/c
               <li key={lesson.id} className="flex">
                 <Link
                   href={`${home}/cours/${lesson.id}`}
+                  // The lesson page is cached: prefetching it makes the click instant.
+                  prefetch
                   className="flex w-full gap-4 rounded-md border border-border bg-card p-5 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <span

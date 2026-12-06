@@ -142,6 +142,8 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "sear
                   <CourseCover coverPath={course.coverPath} subject={course.subject} />
                   <Link
                     href={`/c/${course.shareCode}`}
+                    // The course page is cached: the prefetch carries it, so the click is instant.
+                    prefetch
                     className="pr-12 font-display text-xl font-semibold after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     {course.title}

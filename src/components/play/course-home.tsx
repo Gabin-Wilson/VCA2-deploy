@@ -256,6 +256,7 @@ function GameList({
             </button>
             <Link
               href={`/c/${shareCode}/jouer/${game.id}`}
+              prefetch
               className={`${buttonClasses({})} absolute inset-x-4 bottom-4 z-10`}
             >
               Jouer
@@ -291,6 +292,8 @@ function StudyLink({
   return (
     <Link
       href={href}
+      // Study pages read only cached course data: the prefetch carries them whole.
+      prefetch
       className="flex items-center gap-4 rounded-md border border-border bg-card p-4 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <span

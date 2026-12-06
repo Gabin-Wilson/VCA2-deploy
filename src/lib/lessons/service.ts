@@ -1,5 +1,6 @@
 import "server-only";
 
+import { invalidateCourse } from "@/lib/cache/invalidate";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { rowToLesson } from "./mappers";
@@ -7,9 +8,10 @@ import type { LessonInput } from "./schemas";
 import type { Lesson } from "./types";
 
 /**
- * Server-side reads and writes of the course lessons and overview. Callers
- * check access first: `resolveAdminCourse` for the teacher, a published
- * course for students.
+ * Server-side reads and writes of the course lessons and overview, read fresh
+ * for the teacher. Callers check access first (`resolveAdminCourse`). Students
+ * read the cached copies of `src/lib/courses/public.ts`, which every write
+ * here invalidates.
  */
 
 /**
@@ -72,6 +74,7 @@ export async function updateCourseOverview(courseId: string, overview: string): 
     .update({ overview })
     .eq("id", courseId);
   if (error) throw new Error(`Overview update failed: ${error.message}`);
+  invalidateCourse(courseId);
 }
 
 /** Next free position in a course: lessons added later come last. */
@@ -107,6 +110,7 @@ export async function addLesson(courseId: string, input: LessonInput): Promise<v
     .from("lessons")
     .insert({ course_id: courseId, position, ...toColumns(input) });
   if (error) throw new Error(`Lesson creation failed: ${error.message}`);
+  invalidateCourse(courseId);
 }
 
 /**
@@ -127,6 +131,7 @@ export async function updateLesson(
     .eq("course_id", courseId)
     .select("id");
   if (error) throw new Error(`Lesson update failed: ${error.message}`);
+  invalidateCourse(courseId);
   return data.length > 0;
 }
 
@@ -145,5 +150,6 @@ export async function deleteLesson(courseId: string, lessonId: string): Promise<
     .eq("course_id", courseId)
     .select("id");
   if (error) throw new Error(`Lesson deletion failed: ${error.message}`);
+  invalidateCourse(courseId);
   return data.length > 0;
 }
