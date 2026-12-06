@@ -27,6 +27,14 @@ export interface StartRunResponse {
   crossword?: CrosswordLayout;
 }
 
+/**
+ * Response of `POST /api/play/attempt`: the verdict when the answer is right
+ * and recorded, `null` when it is wrong (nothing recorded, nothing revealed).
+ */
+export interface AttemptResponse {
+  result: AnswerResult | null;
+}
+
 /** Body of every error response; `error` is a message in French fit for display. */
 export interface ApiError {
   error: string;

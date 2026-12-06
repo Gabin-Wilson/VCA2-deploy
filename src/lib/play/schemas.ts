@@ -92,9 +92,14 @@ export const answerRequestSchema = z.union([
   timedOutSubmissionSchema.extend(answerIdentity),
 ]);
 
+/** Body of `POST /api/play/attempt`: a typed answer to try, plus identity and run (ADR 0020). */
+export const attemptRequestSchema = typedSubmissionSchema.extend(answerIdentity);
+
 /** A validated join request. */
 export type JoinRequest = z.output<typeof joinRequestSchema>;
 /** A validated start-run request. */
 export type StartRunRequest = z.output<typeof startRunRequestSchema>;
 /** A validated answer request. */
 export type AnswerRequest = z.output<typeof answerRequestSchema>;
+/** A validated attempt request. */
+export type AttemptRequest = z.output<typeof attemptRequestSchema>;

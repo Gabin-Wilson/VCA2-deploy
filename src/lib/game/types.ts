@@ -36,6 +36,9 @@ export type AnswerSubmission =
   // The time ran out: always wrong, 0 points, and the verdict reveals the answer (ADR 0013).
   | { questionId: string; elapsedMs: number; timedOut: true };
 
+/** A typed answer tried in a game that allows retries: recorded only when right (ADR 0020). */
+export type TypedAttempt = { questionId: string; elapsedMs: number; typed: string };
+
 /** The server's verdict on an answer, revealed after submission. */
 export interface AnswerResult {
   correct: boolean;

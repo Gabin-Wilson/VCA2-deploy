@@ -1,17 +1,37 @@
-import { Illustration } from "../illustration";
+import { Halo, Illustration, Sparkle } from "../illustration";
 
-/** Flat illustration for English: two speech bubbles. */
+/** English: two speech bubbles saying hello. */
 export function AnglaisIllustration() {
   return (
-    <Illustration>
-      <rect x="16" y="16" width="86" height="52" rx="4" className="fill-primary" />
-      <polygon points="30,68 30,88 52,68" className="fill-primary" />
-      <rect x="30" y="30" width="58" height="6" rx="2" className="fill-on-primary" />
-      <rect x="30" y="46" width="38" height="6" rx="2" className="fill-on-primary" />
-      <rect x="62" y="52" width="82" height="48" rx="4" className="fill-accent" />
-      <polygon points="130,100 130,114 112,100" className="fill-accent" />
-      <rect x="76" y="66" width="54" height="6" rx="2" className="fill-on-accent" />
-      <rect x="76" y="80" width="34" height="6" rx="2" className="fill-on-accent" />
+    <Illustration background="fill-danger-soft">
+      <Halo />
+      <rect x="14" y="16" width="86" height="48" rx="12" className="fill-primary" />
+      <polygon points="32,62 26,82 52,62" className="fill-primary" />
+      <text
+        x="57"
+        y="47"
+        textAnchor="middle"
+        className="fill-on-primary font-display"
+        fontSize="20"
+        fontWeight="700"
+      >
+        Hello!
+      </text>
+      <rect x="66" y="58" width="80" height="44" rx="12" className="fill-accent" />
+      <polygon points="122,100 134,114 132,100" className="fill-accent" />
+      <text
+        x="106"
+        y="87"
+        textAnchor="middle"
+        className="fill-on-accent font-display"
+        fontSize="20"
+        fontWeight="700"
+      >
+        Hi!
+      </text>
+      <Sparkle x={132} y={26} size={6} className="fill-secondary" />
+      <Sparkle x={20} y={98} size={5} />
+      <Sparkle x={148} y={46} size={3} />
     </Illustration>
   );
 }

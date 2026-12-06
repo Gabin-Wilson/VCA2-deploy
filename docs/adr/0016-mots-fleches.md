@@ -1,6 +1,6 @@
 # 0016. Mots fléchés : une grille calculée sur le serveur
 
-- Status: accepted
+- Status: accepted (réponse en un seul essai remplacée par l'ADR 0020)
 - Date: 2026-12-07
 
 ## Context

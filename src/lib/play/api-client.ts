@@ -1,6 +1,6 @@
-import type { AnswerResult, AnswerSubmission, Difficulty } from "@/lib/game/types";
+import type { AnswerResult, AnswerSubmission, Difficulty, TypedAttempt } from "@/lib/game/types";
 
-import type { JoinResponse, StartRunResponse } from "./client-types";
+import type { AttemptResponse, JoinResponse, StartRunResponse } from "./client-types";
 
 /** Error thrown by the API wrappers; `message` is French text fit for display. */
 export class ApiClientError extends Error {
@@ -89,4 +89,24 @@ export function submitAnswer(
         : { choiceIndex: answer.choiceIndex }),
     elapsedMs: Math.round(answer.elapsedMs),
   });
+}
+
+/**
+ * Tries a typed answer in a game that allows retries (`POST /api/play/attempt`,
+ * ADR 0020): the verdict when right and recorded, `null` when wrong.
+ */
+export async function tryAnswer(
+  player: PlayerCredentials,
+  runId: string,
+  attempt: TypedAttempt,
+): Promise<AnswerResult | null> {
+  const response = await post<AttemptResponse>("/api/play/attempt", {
+    runId,
+    playerId: player.playerId,
+    playerToken: player.playerToken,
+    questionId: attempt.questionId,
+    typed: attempt.typed,
+    elapsedMs: Math.round(attempt.elapsedMs),
+  });
+  return response.result;
 }

@@ -36,13 +36,13 @@ function typedLetter(value: string): string {
 
 /**
  * Mots fléchés: a grid laid out by the server from the one-word answers of the
- * course (ADR 0016). Each clue starts on a numbered cell with an arrow; the
- * student fills the word and validates it. The server grades it like any typed
- * answer: one try per word, then its letters are revealed (green when right,
- * red when wrong), which helps with the crossing words. "Je ne sais pas" reveals
- * a word as a miss. No timer: the course speed does not apply.
+ * course (ADR 0016). Each clue starts on a numbered cell with an arrow. As
+ * soon as a word is full, it is checked on the server (ADR 0020): a wrong word
+ * changes nothing and can be corrected; a right one is recorded, turns green
+ * and locks, which helps with the crossing words. "Je ne sais pas" reveals a
+ * word as a miss. No timer: the course speed does not apply.
  */
-export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: GameProps) {
+export function ArrowWords({ questions, submitAnswer, tryAnswer, onFinish, crossword }: GameProps) {
   const words = useMemo<Word[]>(() => {
     const byId = new Map(questions.map((question) => [question.id, question]));
     return (crossword?.entries ?? []).flatMap((entry) => {
@@ -59,8 +59,19 @@ export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: Gam
     return map;
   }, [words]);
 
-  const [letters, setLetters] = useState<Record<string, string>>({});
-  const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
+  const [letters, setLettersState] = useState<Record<string, string>>({});
+  const [verdicts, setVerdictsState] = useState<Record<string, Verdict>>({});
+  // Mirrors for the checks, whose answers come back after other letters may have been typed.
+  const lettersRef = useRef(letters);
+  const verdictsRef = useRef(verdicts);
+  function setLetters(next: Record<string, string>) {
+    lettersRef.current = next;
+    setLettersState(next);
+  }
+  function setVerdicts(next: Record<string, Verdict>) {
+    verdictsRef.current = next;
+    setVerdictsState(next);
+  }
   const [active, setActive] = useState(0);
   const [cursor, setCursor] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -71,6 +82,11 @@ export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: Gam
   const inputs = useRef(new Map<string, HTMLInputElement>());
   // When each word was first worked on: the answer time of its points.
   const startedAt = useRef(new Map<string, number>());
+  // Last text checked for each word and the words being checked: a full word is
+  // sent once per spelling, never twice at the same time.
+  const checked = useRef(new Map<string, string>());
+  const checking = useRef(new Set<string>());
+  const [checkingIds, setCheckingIds] = useState<string[]>([]);
 
   const word = words[active];
   const answered = (index: number) => verdicts[words[index].questionId] !== undefined;
@@ -146,10 +162,28 @@ export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: Gam
     if (other !== undefined) setActive(other);
   }
 
+  /**
+   * Checks the words through these cells that the letters just made full, once
+   * per spelling: a letter typed in one word can complete a crossing one.
+   */
+  function checkFullWords(nextLetters: Record<string, string>, keys: readonly string[]) {
+    const indexes = new Set(keys.flatMap((key) => wordsByCell.get(key) ?? []));
+    for (const index of indexes) {
+      const w = words[index];
+      if (verdictsRef.current[w.questionId] || checking.current.has(w.questionId)) continue;
+      const typed = w.cells.map((cell) => nextLetters[cell] ?? "").join("");
+      if (typed.length < w.length || checked.current.get(w.questionId) === typed) continue;
+      checked.current.set(w.questionId, typed);
+      void check(w, typed);
+    }
+  }
+
   function onCellChange(key: string, value: string) {
     if (locked.has(key)) return;
     const letter = typedLetter(value);
-    setLetters((current) => ({ ...current, [key]: letter }));
+    const nextLetters = { ...lettersRef.current, [key]: letter };
+    setLetters(nextLetters);
+    checkFullWords(nextLetters, [key]);
     if (letter && word.cells.includes(key)) {
       const next = step(key, 1);
       if (next) focusCell(next);
@@ -157,16 +191,11 @@ export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: Gam
   }
 
   function onCellKeyDown(event: KeyboardEvent<HTMLInputElement>, key: string) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      void validate();
-      return;
-    }
     if (event.key === "Backspace" && (!letters[key] || locked.has(key))) {
       event.preventDefault();
       const previous = word.cells.includes(key) ? step(key, -1) : null;
       if (previous) {
-        setLetters((current) => ({ ...current, [previous]: "" }));
+        setLetters({ ...lettersRef.current, [previous]: "" });
         focusCell(previous);
       }
       return;
@@ -192,48 +221,79 @@ export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: Gam
     focusCell(next);
   }
 
-  async function send(gaveUp: boolean) {
+  /** Elapsed time on a word since it was first worked on: the answer time of its points. */
+  function elapsedOn(target: Word): number {
+    return Math.round(now() - (startedAt.current.get(target.questionId) ?? now()));
+  }
+
+  /**
+   * Records a verdict: the word locks with the right letters (crossings
+   * included) and, if it was the active word, the next open one becomes active.
+   */
+  function applyVerdict(target: Word, result: AnswerResult, typed: string, gaveUp: boolean) {
+    setScore((previous) => Math.max(previous, result.runPoints));
+    setVerdicts({ ...verdictsRef.current, [target.questionId]: { result, typed, gaveUp } });
+    setShown(target.questionId);
+    // The right answer is known now: its letters fill the word, crossings included.
+    const right = crosswordLetters(target.question.choices[result.correctIndex] ?? "");
+    if (right && right.length === target.length) {
+      const next = { ...lettersRef.current };
+      target.cells.forEach((key, k) => (next[key] = right[k]));
+      setLetters(next);
+      // The revealed letters may complete a crossing word the student had filled.
+      checkFullWords(next, target.cells);
+    }
+    const index = words.indexOf(target);
+    if (index !== active) return;
+    // Move on to the next open word, without taking the focus (the verdict is read first).
+    const open = (w: Word, i: number) => i !== index && !verdictsRef.current[w.questionId];
+    const nextOpen = words.findIndex((w, i) => open(w, i) && i > index);
+    const fallback = words.findIndex(open);
+    const nextIndex = nextOpen !== -1 ? nextOpen : fallback;
+    if (nextIndex !== -1) setActive(nextIndex);
+  }
+
+  /**
+   * Checks a full word. With retries (ADR 0020) a wrong word changes nothing;
+   * without them (an engine that does not offer `tryAnswer`) the word is
+   * submitted once, as before.
+   */
+  async function check(target: Word, typed: string) {
+    checking.current.add(target.questionId);
+    setCheckingIds([...checking.current]);
+    const answer = { questionId: target.questionId, elapsedMs: elapsedOn(target), typed };
+    try {
+      const result = tryAnswer ? await tryAnswer(answer) : await submitAnswer(answer);
+      if (result) applyVerdict(target, result, typed, false);
+    } catch (e) {
+      // The word may be checked again once corrected or retyped.
+      checked.current.delete(target.questionId);
+      setError(e instanceof Error ? e.message : "Mot non vérifié.");
+    } finally {
+      checking.current.delete(target.questionId);
+      setCheckingIds([...checking.current]);
+    }
+  }
+
+  /** "Je ne sais pas": the word is revealed and counts as a miss (ADR 0013). */
+  async function giveUp() {
     if (pending || answered(active)) return;
     const current = word;
     const typed = current.cells.map((key) => letters[key] ?? "").join("");
-    if (!gaveUp && typed.length < current.length) return;
-    const elapsedMs = Math.round(now() - (startedAt.current.get(current.questionId) ?? now()));
     setPending(true);
     setError(null);
     try {
-      const result = await submitAnswer(
-        gaveUp
-          ? { questionId: current.questionId, elapsedMs, timedOut: true }
-          : { questionId: current.questionId, elapsedMs, typed },
-      );
-      setScore(result.runPoints);
-      setVerdicts((all) => ({ ...all, [current.questionId]: { result, typed, gaveUp } }));
-      setShown(current.questionId);
-      // The right answer is known now: its letters fill the word, crossings included.
-      const right = crosswordLetters(current.question.choices[result.correctIndex] ?? "");
-      if (right && right.length === current.length) {
-        setLetters((all) => {
-          const next = { ...all };
-          current.cells.forEach((key, k) => (next[key] = right[k]));
-          return next;
-        });
-      }
-      // Move on to the next open word, without taking the focus (the verdict is read first).
-      const nextOpen = words.findIndex(
-        (w, index) => index !== active && !verdicts[w.questionId] && index > active,
-      );
-      const fallback = words.findIndex((w, index) => index !== active && !verdicts[w.questionId]);
-      const target = nextOpen !== -1 ? nextOpen : fallback;
-      if (target !== -1) setActive(target);
+      const result = await submitAnswer({
+        questionId: current.questionId,
+        elapsedMs: elapsedOn(current),
+        timedOut: true,
+      });
+      applyVerdict(current, result, typed, true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Réponse non envoyée.");
     } finally {
       setPending(false);
     }
-  }
-
-  function validate() {
-    return send(false);
   }
 
   const shownWord = shown ? words.find((w) => w.questionId === shown) : undefined;
@@ -265,13 +325,17 @@ export function ArrowWords({ questions, submitAnswer, onFinish, crossword }: Gam
             </span>
           </div>
           <h2 className="text-lg font-bold leading-7 sm:text-xl">{word.question.prompt}</h2>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void validate()} disabled={!filled || pending}>
-              {pending ? "Vérification…" : "Valider le mot"}
-            </Button>
-            <Button variant="ghost" onClick={() => void send(true)} disabled={pending}>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={() => void giveUp()} disabled={pending}>
               Je ne sais pas
             </Button>
+            <p className="text-sm text-muted-foreground">
+              {!filled
+                ? "Le mot se valide tout seul quand il est juste."
+                : checkingIds.includes(word.questionId)
+                  ? "Vérification…"
+                  : "Pas encore ça : corrige une lettre."}
+            </p>
           </div>
           {error ? (
             <p role="alert" className="font-bold text-danger">

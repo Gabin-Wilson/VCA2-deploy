@@ -5,6 +5,7 @@ import {
   ARROW_WORDS_MAX_WORDS,
   type GameId,
   QUESTIONS_PER_RUN,
+  RETRY_GAME_IDS,
   REVIEW_GAME_ID,
   type RunGameId,
 } from "@/lib/config/game";
@@ -38,7 +39,7 @@ import {
   rightAnswerPointsByDifficulty,
   typedGradingFormat,
 } from "./grading";
-import type { AnswerRequest } from "./schemas";
+import type { AnswerRequest, AttemptRequest } from "./schemas";
 
 /** Postgres error code of a unique violation. */
 const UNIQUE_VIOLATION = "23505";
@@ -62,6 +63,7 @@ const RUN_NOT_FOUND = "Partie introuvable";
 const QUESTION_NOT_FOUND = "Question introuvable";
 const TYPED_FORMAT_REFUSED = "Cette question ne peut pas être répondue en tapant";
 const ALREADY_ANSWERED = "Question déjà répondue";
+const RETRY_NOT_ALLOWED = "Ce jeu n'accepte qu'une réponse par question";
 
 /** The public part of a published course: never the admin token hash. */
 export type PublishedCourse = Pick<CourseRow, "id" | "title" | "share_code" | "disabled_games">;
@@ -260,14 +262,29 @@ export async function startRun(
  * Step-by-step version of `submitAnswer`: lookups in parallel, then the
  * recording and the lesson. Used for typed answers, whose grading stays in
  * TypeScript, and as a fallback while the database lacks `submit_choice_answer`.
+ *
+ * With `onlyIfRight` (an attempt, ADR 0020), a wrong answer stops before the
+ * recording and resolves with `null`: nothing is stored or revealed.
  */
-async function submitAnswerInSteps(input: AnswerRequest): Promise<AnswerResult> {
+async function submitAnswerInSteps(input: AnswerRequest): Promise<AnswerResult>;
+async function submitAnswerInSteps(
+  input: AttemptRequest,
+  onlyIfRight: true,
+): Promise<AnswerResult | null>;
+async function submitAnswerInSteps(
+  input: AnswerRequest,
+  onlyIfRight = false,
+): Promise<AnswerResult | null> {
   const db = getSupabaseAdmin();
 
   // One round trip for the three lookups: none needs another's result.
   const [player, runLookup, questionLookup] = await Promise.all([
     authenticatePlayer(input.playerId, input.playerToken),
-    db.from("runs").select("id, player_id, course_id, game_id").eq("id", input.runId).maybeSingle(),
+    db
+      .from("runs")
+      .select("id, player_id, course_id, game_id, question_ids")
+      .eq("id", input.runId)
+      .maybeSingle(),
     db.from("questions").select("*").eq("id", input.questionId).maybeSingle(),
   ]);
 
@@ -281,6 +298,14 @@ async function submitAnswerInSteps(input: AnswerRequest): Promise<AnswerResult> 
   // A question of another course looks like an unknown question.
   if (!question || question.course_id !== run.course_id) {
     throw new PlayError(404, QUESTION_NOT_FOUND);
+  }
+  if (onlyIfRight) {
+    // Retries are a rule of some games only; and a wrong try records nothing, so the
+    // run's question list is checked here rather than by `record_answer`.
+    if (!RETRY_GAME_IDS.includes(run.game_id as GameId)) {
+      throw new PlayError(400, RETRY_NOT_ALLOWED);
+    }
+    if (!run.question_ids.includes(question.id)) throw new PlayError(404, QUESTION_NOT_FOUND);
   }
 
   const refusal = answerKindRefusal(
@@ -316,6 +341,8 @@ async function submitAnswerInSteps(input: AnswerRequest): Promise<AnswerResult> 
   }
   // A review replays known questions: it teaches, it does not score.
   const grade = review ? { ...graded, points: 0 } : graded;
+  // A wrong attempt is dropped here: no recording, no answer in the response.
+  if (onlyIfRight && !grade.correct) return null;
 
   // The lesson does not depend on the recording: both requests go out together.
   const [{ data: runPoints, error: recordError }, lesson] = await Promise.all([
@@ -423,6 +450,21 @@ export async function submitAnswer(input: AnswerRequest): Promise<AnswerResult> 
     points: data.points,
     runPoints: data.run_points,
   };
+}
+
+/**
+ * Tries a typed answer in a game of `RETRY_GAME_IDS` (ADR 0020): a right
+ * answer is graded and recorded exactly like `submitAnswer` and its verdict
+ * revealed; a wrong one resolves with `null`, records nothing and reveals
+ * nothing, so the student can try again.
+ *
+ * @throws {PlayError} 401 when the player token is wrong, 400 when the game
+ *   allows no retry or the question cannot be typed, 404 when the run or the
+ *   question is unknown or not in the run, 409 when the question was already
+ *   answered or the run is over.
+ */
+export function tryTypedAnswer(input: AttemptRequest): Promise<AnswerResult | null> {
+  return submitAnswerInSteps(input, true);
 }
 
 /** HTTP status and message of each refusal code of `submit_choice_answer`. */

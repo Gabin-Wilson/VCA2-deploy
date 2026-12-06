@@ -80,6 +80,12 @@ export const MIN_QUESTIONS_TYPED_GAME = 3;
 /** Time an asteroid takes to reach the base in "asteroids", in milliseconds. */
 export const ASTEROID_FALL_DURATION_MS = ANSWER_TIME_LIMIT_MS;
 
+/**
+ * Games where a typed answer can be tried again until it is right (ADR 0020):
+ * a wrong try is not recorded and reveals nothing, a right one is recorded.
+ */
+export const RETRY_GAME_IDS: readonly GameId[] = ["asteroids", "arrow-words"];
+
 /** Fewest one-word questions "Mots fléchés" needs: fewer make a grid with almost no crossing. */
 export const MIN_QUESTIONS_ARROW_WORDS = 4;
 
@@ -91,6 +97,15 @@ export const ARROW_WORDS_MAX_SIZE = 12;
 
 /** Interval between two refreshes of the asteroid position, in milliseconds. */
 export const ASTEROID_TICK_MS = 50;
+
+/**
+ * Pause in typing after which "Astéroïdes" tries the number by itself, in
+ * milliseconds: long enough not to send "1" while the student types "12".
+ */
+export const ASTEROID_CHECK_DELAY_MS = 450;
+
+/** Time a hit or landed asteroid stays on screen for its explosion, in milliseconds. */
+export const ASTEROID_EXPLOSION_MS = 700;
 
 /** Most asteroids falling at the same time in "Astéroïdes". */
 export const ASTEROID_MAX_ON_SCREEN = 3;
