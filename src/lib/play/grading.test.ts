@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ANSWER_TIME_LIMIT_MS, REVIEW_GAME_ID } from "@/lib/config/game";
 
+import { DIFFICULTY_LEVELS } from "@/lib/config/generation";
 import { computePoints } from "@/lib/game/points";
 
 import {
@@ -14,7 +15,7 @@ import {
   typedGradingFormat,
 } from "./grading";
 
-const question = { correct_index: 1, difficulty: 2 };
+const question = { correct_index: 1, difficulty: 5 };
 
 describe("gradeAnswer", () => {
   it("gives points for the right choice", () => {
@@ -47,7 +48,7 @@ describe("gradeTimeout", () => {
 });
 
 describe("gradeTypedAnswer", () => {
-  const numbers = { correct_index: 1, difficulty: 2, choices: ["3", "3,5", "30", "4"] };
+  const numbers = { correct_index: 1, difficulty: 5, choices: ["3", "3,5", "30", "4"] };
   const words = { correct_index: 2, difficulty: 1, choices: ["Chat", "Chien", "Éléphant", "Ours"] };
 
   it("accepts the right number and scores like a choice", () => {
@@ -157,10 +158,18 @@ describe("CHOICE_RUN_GAMES", () => {
 describe("rightAnswerPointsByDifficulty", () => {
   it("gives what computePoints gives a right answer, for each difficulty", () => {
     expect(rightAnswerPointsByDifficulty(4000)).toEqual(
-      ([1, 2, 3] as const).map((difficulty) =>
+      DIFFICULTY_LEVELS.map((difficulty) =>
         computePoints({ correct: true, difficulty, elapsedMs: 4000 }),
       ),
     );
+  });
+
+  it("gives eleven values, the index being the level", () => {
+    const points = rightAnswerPointsByDifficulty(0);
+    expect(points).toHaveLength(11);
+    expect(points[0]).toBe(150);
+    expect(points[5]).toBe(300);
+    expect(points[10]).toBe(450);
   });
 
   it("clamps the elapsed time like the other grades", () => {

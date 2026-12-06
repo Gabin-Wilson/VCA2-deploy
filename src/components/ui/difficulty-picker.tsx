@@ -1,10 +1,10 @@
 "use client";
 
-import { DIFFICULTY_LEVELS } from "@/lib/config/generation";
-import type { Difficulty } from "@/lib/config/game";
-import { normalizeDifficulties } from "@/lib/game/difficulties";
+import { useId } from "react";
 
-import { DIFFICULTY_LABELS } from "./badge";
+import { DIFFICULTY_MAX, DIFFICULTY_MIN } from "@/lib/config/generation";
+import type { Difficulty } from "@/lib/config/game";
+import { levelRange, levelsBetween } from "@/lib/game/difficulties";
 
 /** Props of {@link DifficultyPicker}. */
 export interface DifficultyPickerProps {
@@ -12,14 +12,19 @@ export interface DifficultyPickerProps {
   hint?: string;
   /** Levels currently chosen. */
   value: readonly Difficulty[];
+  /** Called with every level from the chosen minimum to the chosen maximum. */
   onChange: (levels: Difficulty[]) => void;
   disabled?: boolean;
 }
 
+const RANGE_CLASSES =
+  "h-11 w-full cursor-pointer accent-primary disabled:cursor-default disabled:opacity-60";
+
 /**
- * Choice of difficulty levels as three toggle chips (Facile, Moyen, Difficile),
- * each a real checkbox. The last chosen level cannot be unticked, so the choice
- * is never empty.
+ * Choice of a range of difficulty levels with two native sliders, "Niveau min"
+ * and "Niveau max", and a readout such as "Niv. 2 à 7". The sliders are
+ * separate rather than overlaid, which stays reliable under a finger. The
+ * minimum never goes above the maximum, so the choice is never empty.
  */
 export function DifficultyPicker({
   legend,
@@ -28,50 +33,51 @@ export function DifficultyPicker({
   onChange,
   disabled,
 }: DifficultyPickerProps) {
+  const id = useId();
+  const { min, max } = levelRange(value);
   return (
     <fieldset className="flex flex-col gap-1.5" disabled={disabled}>
       <legend className="mb-1.5 text-sm font-bold">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {DIFFICULTY_LEVELS.map((level) => {
-          const checked = value.includes(level);
-          const last = checked && value.length === 1;
-          return (
-            <label
-              key={level}
-              className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 px-3 font-bold transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary has-[:disabled]:cursor-default has-[:disabled]:opacity-60 ${
-                checked
-                  ? "border-primary bg-primary-soft text-primary-strong"
-                  : "border-border bg-card text-muted-foreground hover:border-border-strong"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                // Keeps at least one level: the last one stays ticked.
-                aria-disabled={last || undefined}
-                onChange={() => {
-                  if (last) return;
-                  onChange(
-                    normalizeDifficulties(
-                      checked ? value.filter((v) => v !== level) : [...value, level],
-                    ),
-                  );
-                }}
-                className="sr-only"
-              />
-              <span aria-hidden="true" className="inline-flex gap-0.5">
-                {DIFFICULTY_LEVELS.map((dot) => (
-                  <span
-                    key={dot}
-                    className={`size-1.5 rounded-full bg-current ${dot <= level ? "" : "opacity-30"}`}
-                  />
-                ))}
-              </span>
-              {DIFFICULTY_LABELS[level]}
-            </label>
-          );
-        })}
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`${id}-min`} className="text-sm text-muted-foreground">
+          Niveau min
+        </label>
+        <input
+          id={`${id}-min`}
+          type="range"
+          min={DIFFICULTY_MIN}
+          max={DIFFICULTY_MAX}
+          step={1}
+          value={min}
+          onChange={(event) => {
+            const next = Number(event.target.value) as Difficulty;
+            // Pushing min past max drags max along, so min <= max always holds.
+            onChange(levelsBetween(next, Math.max(next, max) as Difficulty));
+          }}
+          className={RANGE_CLASSES}
+        />
       </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`${id}-max`} className="text-sm text-muted-foreground">
+          Niveau max
+        </label>
+        <input
+          id={`${id}-max`}
+          type="range"
+          min={DIFFICULTY_MIN}
+          max={DIFFICULTY_MAX}
+          step={1}
+          value={max}
+          onChange={(event) => {
+            const next = Number(event.target.value) as Difficulty;
+            onChange(levelsBetween(Math.min(next, min) as Difficulty, next));
+          }}
+          className={RANGE_CLASSES}
+        />
+      </div>
+      <output className="text-sm font-bold text-primary-strong">
+        Niv. {min} à {max}
+      </output>
       {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
     </fieldset>
   );

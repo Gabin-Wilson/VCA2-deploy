@@ -21,6 +21,7 @@ export const PLAYER_STORAGE_KEY_PREFIX = "vca2:player:";
 
 /**
  * Prefix of the `localStorage` key under which the browser keeps the difficulty
- * levels a student picked for a course (`vca2:levels:<shareCode>`).
+ * levels a student picked for a course (`vca2:levels-v2:<shareCode>`). The
+ * version bump drops choices saved on the old 1 to 3 scale.
  */
-export const LEVELS_STORAGE_KEY_PREFIX = "vca2:levels:";
+export const LEVELS_STORAGE_KEY_PREFIX = "vca2:levels-v2:";

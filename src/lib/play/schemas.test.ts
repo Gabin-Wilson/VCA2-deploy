@@ -81,12 +81,12 @@ describe("startRunRequestSchema", () => {
   });
 
   it("normalises the chosen levels and refuses an empty or unknown one", () => {
-    expect(startRunRequestSchema.parse({ ...valid, difficulties: [3, 1, 3] })).toEqual({
+    expect(startRunRequestSchema.parse({ ...valid, difficulties: [7, 0, 7] })).toEqual({
       ...valid,
-      difficulties: [1, 3],
+      difficulties: [0, 7],
     });
     expect(startRunRequestSchema.safeParse({ ...valid, difficulties: [] }).success).toBe(false);
-    expect(startRunRequestSchema.safeParse({ ...valid, difficulties: [4] }).success).toBe(false);
+    expect(startRunRequestSchema.safeParse({ ...valid, difficulties: [11] }).success).toBe(false);
   });
 });
 

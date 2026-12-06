@@ -35,9 +35,20 @@ export function existingLessonKey(index: number): string {
 }
 
 /**
- * Splits `count` questions as evenly as possible across the chosen difficulty
- * levels, easiest levels first when it does not divide evenly. Levels not
- * chosen get none.
+ * Positions of `count` items spread evenly over `size` slots, first and last
+ * slot included; a single item takes the middle one. `count` is at most `size`,
+ * so the positions are distinct.
+ */
+function spacedIndexes(count: number, size: number): number[] {
+  if (count === 1) return [Math.floor((size - 1) / 2)];
+  return Array.from({ length: count }, (_, i) => Math.round((i * (size - 1)) / (count - 1)));
+}
+
+/**
+ * Splits `count` questions across the chosen difficulty levels, spreading
+ * them over the whole range: an even share per level, and the questions left
+ * over (or all of them when there are fewer than levels) go to evenly spaced
+ * levels rather than to the easiest ones. Levels not chosen get none.
  *
  * @param levels - Levels the teacher asked for; all of them by default.
  * @returns Questions wanted per difficulty level.
@@ -48,11 +59,11 @@ export function distributeDifficulties(
 ): Record<Difficulty, number> {
   const chosen = DIFFICULTY_LEVELS.filter((level) => levels.includes(level));
   const base = Math.floor(count / chosen.length);
-  const remainder = count % chosen.length;
+  const extra = new Set(spacedIndexes(count % chosen.length, chosen.length));
   return Object.fromEntries(
     DIFFICULTY_LEVELS.map((level) => {
       const index = chosen.indexOf(level);
-      return [level, index < 0 ? 0 : base + (index < remainder ? 1 : 0)];
+      return [level, index < 0 ? 0 : base + (extra.has(index) ? 1 : 0)];
     }),
   ) as Record<Difficulty, number>;
 }
@@ -76,7 +87,7 @@ export function buildSystemPrompt(): string {
     "- Varie la position de la bonne réponse d'une question à l'autre.",
     "- Chaque question se comprend seule, sans renvoyer au document (pas de « selon le texte », « dans la figure 2 »).",
     "- L'explication tient en une ou deux phrases et justifie la bonne réponse.",
-    "- Difficulté : 1 = notion de base ou définition, 2 = compréhension ou application directe, 3 = raisonnement, lien entre plusieurs notions ou cas piège.",
+    "- Difficulté, de 0 à 10 : 0 = notion de base ou définition, 5 = compréhension ou application directe, 10 = raisonnement, lien entre plusieurs notions ou cas piège. Les niveaux entre ces repères graduent la difficulté : utilise toute l'échelle demandée, sans te cantonner à 0, 5 et 10.",
     "- Pas de doublon : deux questions ne testent pas le même fait, n'ont pas la même bonne réponse pour la même idée et ne sont pas la reformulation l'une de l'autre (même question à l'envers, mêmes mots dans un autre ordre, simple changement de chiffre).",
     "- Couvre le cours en largeur : répartis les questions sur toutes les notions et varie les angles (définition, cause, conséquence, comparaison, exemple, date, ordre, application) plutôt que de multiplier les questions sur un même passage.",
     "- choiceExplanations donne, pour chaque réponse et dans l'ordre de choices, une phrase qui dit pourquoi elle est juste ou fausse, sans répéter l'énoncé.",

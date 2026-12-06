@@ -82,7 +82,8 @@ function parseQuestionForm(formData: FormData): Parsed {
     // An unchecked radio group yields "", which Number() would read as 0.
     correctIndex: values.correctIndex === "" ? Number.NaN : Number(values.correctIndex),
     explanation: values.explanation,
-    difficulty: Number(values.difficulty),
+    // Level 0 is valid, so an empty field must not read as 0 here either.
+    difficulty: values.difficulty === "" ? Number.NaN : Number(values.difficulty),
     lessonId: values.lessonId === "" ? null : values.lessonId,
     choiceExplanations: values.choiceExplanations,
   });

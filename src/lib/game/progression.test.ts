@@ -17,7 +17,7 @@ describe("orderByDifficulty", () => {
   it("sorts by ascending difficulty", () => {
     const ordered = orderByDifficulty(MOCK_QUESTIONS, sequence([0.1, 0.9, 0.5]));
     const levels = ordered.map((q) => q.difficulty);
-    expect(levels).toEqual([...levels].sort());
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
     expect(ordered).toHaveLength(MOCK_QUESTIONS.length);
   });
 
@@ -34,12 +34,12 @@ describe("orderByDifficulty", () => {
     expect(a.map((q) => q.id)).not.toEqual(b.map((q) => q.id));
     expect(
       a
-        .filter((q) => q.difficulty === 1)
+        .filter((q) => q.difficulty === 2)
         .map((q) => q.id)
         .sort(),
     ).toEqual(
       b
-        .filter((q) => q.difficulty === 1)
+        .filter((q) => q.difficulty === 2)
         .map((q) => q.id)
         .sort(),
     );
@@ -75,7 +75,7 @@ describe("questionsForGame", () => {
     for (const id of ["quiz-chrono", "falling-answers"] as const) {
       const run = questionsForGame(id, MOCK_QUESTIONS, sequence([0.2, 0.7]));
       expect(run).toHaveLength(QUESTIONS_PER_RUN);
-      expect(run.map((q) => q.difficulty)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
+      expect(run.map((q) => q.difficulty)).toEqual([2, 2, 2, 2, 5, 5, 5, 5, 8, 8]);
     }
   });
 });
@@ -90,7 +90,7 @@ describe("questionsForGame format filter", () => {
 });
 
 describe("MOCK_QUESTIONS", () => {
-  it("has well-formed questions, four per difficulty", () => {
+  it("has well-formed questions, four at each of the levels 2, 5 and 8", () => {
     expect(MOCK_QUESTIONS).toHaveLength(12);
     for (const q of MOCK_QUESTIONS) {
       expect(q.choices).toHaveLength(CHOICES_PER_QUESTION);
@@ -98,7 +98,7 @@ describe("MOCK_QUESTIONS", () => {
       expect(q.correctIndex).toBeGreaterThanOrEqual(0);
       expect(q.correctIndex).toBeLessThan(q.choices.length);
     }
-    for (const d of [1, 2, 3]) {
+    for (const d of [2, 5, 8]) {
       expect(MOCK_QUESTIONS.filter((q) => q.difficulty === d)).toHaveLength(4);
     }
   });
