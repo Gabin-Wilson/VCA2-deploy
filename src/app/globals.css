@@ -304,3 +304,50 @@
     display: none;
   }
 }
+
+/*
+ * Printable course sheets (/c/<code>/cours/.../fiche and /fiches): one A4 page per sheet, colours
+ * kept on paper, the site chrome and the toolbar left out. The sheets force the light theme.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-sheets {
+    padding: 0 !important;
+    gap: 0 !important;
+    /* A sheet longer than a page runs on to the next one: on white, not on the screen backdrop. */
+    background: #fff !important;
+  }
+
+  .print-sheet {
+    /* Slightly under 297mm, so rounding never pushes an empty page. */
+    min-height: 296mm;
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-sheet:last-child {
+    break-after: auto;
+  }
+
+  .print-sheet * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
