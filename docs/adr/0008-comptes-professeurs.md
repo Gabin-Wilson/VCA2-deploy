@@ -1,6 +1,6 @@
 # 0008. Comptes professeurs, sessions maison
 
-- Status: accepted
+- Status: accepted, amended by 0019 (un seul type de compte, le code d'accès ne verrouille plus l'inscription, rattachement supprimé)
 - Date: 2026-12-05
 
 ## Context
