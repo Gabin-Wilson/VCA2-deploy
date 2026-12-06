@@ -2,20 +2,22 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 import { LiveLeaderboard } from "@/components/leaderboard/live-leaderboard";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { GameIllustration } from "@/components/illustrations/game-illustration";
 import { Card } from "@/components/ui/card";
 import { DifficultyPicker } from "@/components/ui/difficulty-picker";
 import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/layout/page-header";
+import { PAGE_PADDING } from "@/components/layout/spacing";
 import { GAMES } from "@/games/registry";
 import type { GameId } from "@/lib/config/game";
 import { NICKNAME_MAX_LENGTH } from "@/lib/config/play";
+import type { LeaderboardSelection } from "@/lib/leaderboard/selection";
 import { ApiClientError, joinCourse } from "@/lib/play/api-client";
 
-import { GameIcon } from "./game-visual";
 import { useLevels } from "./use-levels";
 import { usePlayer } from "./use-player";
 
@@ -28,6 +30,8 @@ export interface CourseHomeProps {
   lessonCount: number;
   /** Mini-games the course can offer, in registry order. */
   availableGameIds: readonly GameId[];
+  /** Extra actions of the title block, such as the favorite star (signed-in teacher only). */
+  headerActions?: ReactNode;
 }
 
 /**
@@ -41,22 +45,26 @@ export function CourseHome({
   title,
   lessonCount,
   availableGameIds,
+  headerActions,
 }: CourseHomeProps) {
   const { player, save, clear } = usePlayer(shareCode);
   const [levels, setLevels] = useLevels(shareCode);
+  const [selection, setSelection] = useState<LeaderboardSelection>("global");
 
   if (player === undefined) {
-    return <p className="text-muted-foreground">Chargement…</p>;
+    return <p className={`text-muted-foreground ${PAGE_PADDING}`}>Chargement…</p>;
   }
 
   if (player === null) {
     return (
-      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
+      <div
+        className={`grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 ${PAGE_PADDING}`}
+      >
         <div className="flex flex-col gap-8">
           <PageHeader
-            eyebrow="Cours"
             title={title}
             description="Choisis un pseudo pour jouer et apparaître dans le classement de la classe. Pas besoin de compte."
+            actions={headerActions}
           />
           {lessonCount > 0 ? (
             <StudyLink
@@ -73,7 +81,7 @@ export function CourseHome({
             <ul className="flex flex-col gap-3">
               {GAMES.filter((game) => availableGameIds.includes(game.id)).map((game) => (
                 <li key={game.id} className="flex items-center gap-4">
-                  <GameIcon gameId={game.id} className="size-11" />
+                  <GameIllustration gameId={game.id} className="w-20 shrink-0" />
                   <div>
                     <p className="font-bold">{game.name}</p>
                     <p className="text-muted-foreground">{game.description}</p>
@@ -89,33 +97,39 @@ export function CourseHome({
   }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Cours"
-        title={title}
-        actions={
-          <div className="flex items-center gap-2 rounded-md border border-border bg-card py-1 pr-1 pl-3">
-            <span className="text-sm text-muted-foreground">
-              Pseudo : <span className="font-bold text-foreground">{player.nickname}</span>
-            </span>
-            <Button variant="ghost" onClick={clear} className="min-h-9 px-2 text-sm">
-              Changer
-            </Button>
-          </div>
-        }
-      />
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <section aria-labelledby="games-title" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <h2 id="games-title" className="font-display text-2xl font-semibold">
-              Choisis un mini-jeu
-            </h2>
-            {levels ? (
-              <DifficultyPicker legend="Niveau des questions" value={levels} onChange={setLevels} />
-            ) : null}
-          </div>
-          <GameList shareCode={shareCode} availableGameIds={availableGameIds} />
-          <h2 className="mt-4 font-display text-2xl font-semibold">Réviser</h2>
+    <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className={`flex min-w-0 flex-col gap-8 ${PAGE_PADDING}`}>
+        <PageHeader
+          title={title}
+          actions={
+            <>
+              {headerActions}
+              <div className="flex items-center gap-2 rounded-md border border-border bg-card py-1 pr-1 pl-3">
+                <span className="text-sm text-muted-foreground">
+                  Pseudo : <span className="font-bold text-foreground">{player.nickname}</span>
+                </span>
+                <Button variant="ghost" onClick={clear} className="min-h-9 px-2 text-sm">
+                  Changer
+                </Button>
+              </div>
+            </>
+          }
+        />
+        <section aria-label="Mini-jeux" className="flex flex-col gap-4">
+          {levels ? (
+            <DifficultyPicker legend="Niveau des questions" value={levels} onChange={setLevels} />
+          ) : null}
+          <GameList
+            shareCode={shareCode}
+            availableGameIds={availableGameIds}
+            selection={selection}
+            onSelect={setSelection}
+          />
+        </section>
+        <section aria-labelledby="study-title" className="flex flex-col gap-4">
+          <h2 id="study-title" className="font-display text-2xl font-semibold">
+            Réviser
+          </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {lessonCount > 0 ? (
               <StudyLink
@@ -133,23 +147,26 @@ export function CourseHome({
             />
           </div>
         </section>
-        <aside className="flex flex-col gap-3 lg:sticky lg:top-6">
-          <Card className="flex flex-col gap-4">
-            <LiveLeaderboard
-              courseId={courseId}
-              highlightPlayerId={player.playerId}
-              gameIds={availableGameIds}
-            />
-          </Card>
+      </div>
+      {/* Flush right column from lg: stretches to the page bottom, its content stays in view. */}
+      <aside className="border-t border-border bg-card lg:border-t-0 lg:border-l">
+        <div className="flex flex-col gap-4 p-4 sm:p-6 lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto">
+          <LiveLeaderboard
+            courseId={courseId}
+            highlightPlayerId={player.playerId}
+            gameIds={availableGameIds}
+            selection={selection}
+            onSelectionChange={setSelection}
+          />
           <Link
             href={`/c/${shareCode}/classement`}
             className={buttonClasses({ variant: "secondary", fullWidth: true })}
           >
             Classement plein écran
           </Link>
-        </aside>
-      </div>
-    </>
+        </div>
+      </aside>
+    </div>
   );
 }
 
@@ -206,46 +223,47 @@ function JoinForm({
 function GameList({
   shareCode,
   availableGameIds,
+  selection,
+  onSelect,
 }: {
   shareCode: string;
   availableGameIds: readonly GameId[];
+  selection: LeaderboardSelection;
+  onSelect: (selection: LeaderboardSelection) => void;
 }) {
   const games = GAMES.filter((game) => availableGameIds.includes(game.id));
   if (games.length === 0) {
     return <p className="text-muted-foreground">Aucun jeu disponible pour le moment.</p>;
   }
   return (
-    <ul className="grid gap-4 md:grid-cols-3">
-      {games.map((game) => (
-        <li key={game.id} className="flex">
-          <Link
-            href={`/c/${shareCode}/jouer/${game.id}`}
-            className="group flex w-full items-center gap-4 rounded-md border border-border bg-card p-4 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex-col md:items-stretch md:p-5"
-          >
-            <GameIcon gameId={game.id} className="size-12 md:size-14" />
-            <span className="flex flex-1 flex-col gap-1">
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {games.map((game) => {
+        const selected = selection === game.id;
+        return (
+          <li key={game.id} className="relative flex">
+            {/* The card selects the game's leaderboard; "Jouer" is a sibling, not nested, so each keeps its own tab stop. */}
+            <button
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onSelect(selected ? "global" : game.id)}
+              className={`flex w-full flex-col gap-3 rounded-md border-2 bg-card p-4 pb-20 text-left transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                selected ? "border-primary" : "border-border"
+              }`}
+            >
+              <GameIllustration gameId={game.id} className="w-full" />
               <span className="font-display text-xl font-semibold">{game.name}</span>
               <span className="text-muted-foreground">{game.description}</span>
-            </span>
-            {/* Phones: the whole row is the link, a chevron says so. Wider: an explicit button. */}
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              className="size-6 shrink-0 text-primary md:hidden"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            </button>
+            <Link
+              href={`/c/${shareCode}/jouer/${game.id}`}
+              className={`${buttonClasses({})} absolute inset-x-4 bottom-4 z-10`}
             >
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-            <span className="hidden min-h-11 items-center justify-center rounded-md bg-primary px-4 font-bold text-on-primary transition-colors duration-150 group-hover:bg-primary-strong md:inline-flex">
               Jouer
-            </span>
-          </Link>
-        </li>
-      ))}
+              <span className="sr-only"> à {game.name}</span>
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

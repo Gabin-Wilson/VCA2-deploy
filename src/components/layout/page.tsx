@@ -1,9 +1,10 @@
 import type { HTMLAttributes, ReactNode } from "react";
 
 import { SiteHeader } from "./site-header";
+import { PAGE_PADDING } from "./spacing";
 
 /** Width of a page's content. */
-export type PageWidth = "narrow" | "reading" | "default" | "wide";
+export type PageWidth = "narrow" | "reading" | "default" | "wide" | "full";
 
 const WIDTHS: Record<PageWidth, string> = {
   // A form on its own (sign-in, course creation).
@@ -13,6 +14,8 @@ const WIDTHS: Record<PageWidth, string> = {
   default: "max-w-6xl",
   // The projected leaderboard uses the whole screen.
   wide: "max-w-[96rem]",
+  // Edge to edge: children set their own margins (a flush side panel).
+  full: "",
 };
 
 /** Props of {@link Page}. */
@@ -28,11 +31,14 @@ export interface PageProps extends HTMLAttributes<HTMLElement> {
  * so they have no site header by construction.
  */
 export function Page({ width = "default", className, children, ...props }: PageProps) {
-  const base = `mx-auto flex w-full ${WIDTHS[width]} flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10`;
+  const base =
+    width === "full"
+      ? "flex w-full flex-1 flex-col"
+      : `mx-auto flex w-full ${WIDTHS[width]} flex-1 flex-col gap-8 ${PAGE_PADDING}`;
   return (
     <>
-      {/* The header lines up with wide pages; narrower pages keep the standard header. */}
-      <SiteHeader wide={width === "wide"} />
+      {/* The header lines up with the page width; "full" pages get an unbounded header. */}
+      <SiteHeader width={width === "full" ? "full" : width === "wide" ? "wide" : "default"} />
       <main className={className ? `${base} ${className}` : base} {...props}>
         {children}
       </main>
