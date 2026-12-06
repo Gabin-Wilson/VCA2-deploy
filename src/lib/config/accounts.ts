@@ -41,6 +41,9 @@ export const SCRYPT_KEY_BYTES = 64;
 /** Page a teacher lands on after signing in, when no other page was asked for. */
 export const TEACHER_HOME_PATH = "/prof";
 
+/** Course creation page; a signed-out visitor goes through sign-in (or sign-up) first. */
+export const NEW_COURSE_PATH = "/prof/nouveau";
+
 /** Query parameter set on the teacher home after a course was deleted, to confirm it. */
 export const COURSE_DELETED_PARAM = "supprime";
 

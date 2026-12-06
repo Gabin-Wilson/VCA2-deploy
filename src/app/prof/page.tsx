@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
-import { COURSE_DELETED_PARAM, TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { COURSE_DELETED_PARAM, NEW_COURSE_PATH, TEACHER_HOME_PATH } from "@/lib/config/accounts";
 import { LIBRARY_PATH } from "@/lib/config/library";
 import { listOwnedCourses, type OwnedCourse } from "@/lib/courses/teacher";
 
@@ -43,7 +43,7 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/prof">, "searchPar
         description={`Connecté en tant que ${account.displayName}`}
         actions={
           <>
-            <Link href="/prof/nouveau" className={buttonClasses({ size: "lg" })}>
+            <Link href={NEW_COURSE_PATH} className={buttonClasses({ size: "lg" })}>
               Créer un cours
             </Link>
             <form action={signOutAction}>
@@ -72,7 +72,7 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/prof">, "searchPar
                 Aucun cours pour l&apos;instant. Crée ton premier cours à partir de tes documents,
                 ou duplique un cours de la bibliothèque pour l&apos;adapter à ta classe.
               </p>
-              <Link href="/prof/nouveau" className={buttonClasses()}>
+              <Link href={NEW_COURSE_PATH} className={buttonClasses()}>
                 Créer un cours
               </Link>
             </Card>

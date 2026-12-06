@@ -6,7 +6,8 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SHARE_CODE_LENGTH } from "@/lib/config/access";
-import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { NEW_COURSE_PATH, TEACHER_HOME_PATH } from "@/lib/config/accounts";
+import { GAME_IDS } from "@/lib/config/game";
 import { LIBRARY_PATH } from "@/lib/config/library";
 
 import { joinCourse } from "./actions";
@@ -24,15 +25,16 @@ const STEPS = [
   },
   {
     title: "Les élèves jouent",
-    text: "Trois mini-jeux et un classement en direct, sans créer de compte.",
+    text: `${GAME_IDS.length} mini-jeux et un classement en direct, sans créer de compte.`,
     chip: "bg-answer-d-key text-on-answer-key",
   },
 ] as const;
 
 /**
- * Home page: the student joins with a code right away; the pitch, a preview of
- * a game and the three steps explain the product; the library and the teacher
- * space are the two other ways in.
+ * Home page: the student joins with a code right away; right under it, a
+ * visitor without a code finds the two other ways in (the library, and course
+ * creation for a teacher). The pitch, a preview of a game and the three steps
+ * explain the product; the cards at the bottom repeat the ways in.
  */
 export default function Home() {
   return (
@@ -72,6 +74,27 @@ export default function Home() {
               Ton professeur te donne ce code, ou un lien à ouvrir directement.
             </p>
           </form>
+          <section aria-labelledby="no-code-title" className="flex max-w-xl flex-col gap-3">
+            <h2 id="no-code-title" className="font-bold">
+              Pas de code ?
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <EntryLink
+                href={LIBRARY_PATH}
+                title="Jouer un cours partagé"
+                text="Bibliothèque de cours"
+                tile="bg-secondary text-on-secondary"
+                paths={BOOK_ICON}
+              />
+              <EntryLink
+                href={NEW_COURSE_PATH}
+                title="Je suis professeur"
+                text="Créer un cours"
+                tile="bg-primary text-on-primary"
+                paths={PLUS_ICON}
+              />
+            </div>
+          </section>
         </div>
         <GamePreview />
       </section>
@@ -128,6 +151,72 @@ export default function Home() {
         </Card>
       </section>
     </Page>
+  );
+}
+
+const BOOK_ICON = [
+  "M12 7v14",
+  "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z",
+];
+const PLUS_ICON = ["M12 5v14", "M5 12h14"];
+
+/**
+ * A way in for a visitor without a course code: icon tile, title, one line and
+ * a chevron, the whole card being the link.
+ */
+function EntryLink({
+  href,
+  title,
+  text,
+  tile,
+  paths,
+}: {
+  href: string;
+  title: string;
+  text: string;
+  tile: string;
+  paths: readonly string[];
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex items-center gap-3 rounded-md border-2 border-border bg-card p-3 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <span
+        aria-hidden="true"
+        className={`grid size-11 shrink-0 place-items-center rounded-md ${tile}`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {paths.map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </svg>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-bold leading-6">{title}</span>
+        <span className="text-sm text-muted-foreground">{text}</span>
+      </span>
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="size-5 shrink-0 text-primary transition-transform duration-150 group-hover:translate-x-0.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+    </Link>
   );
 }
 

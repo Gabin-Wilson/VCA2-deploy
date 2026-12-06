@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Page } from "@/components/layout/page";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/accounts/session";
+import { NEW_COURSE_PATH } from "@/lib/config/accounts";
 import { TEACHER_HOME_PATH } from "@/lib/config/accounts";
 
 import { NewCourseForm } from "./new-course-form";
@@ -39,6 +40,6 @@ export default function NewCoursePage() {
 
 /** Sends signed-out visitors to the sign-in page, which brings them back here. */
 async function CourseForm() {
-  await requireAccount("/prof/nouveau");
+  await requireAccount(NEW_COURSE_PATH);
   return <NewCourseForm />;
 }
