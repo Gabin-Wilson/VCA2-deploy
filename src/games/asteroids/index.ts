@@ -7,7 +7,7 @@ import { Asteroids } from "./asteroids";
 export const asteroids: GameDefinition = {
   id: "asteroids",
   name: "Astéroïdes",
-  description: "Tape le bon nombre pour détruire l'astéroïde avant qu'il touche ta base.",
+  description: "Tape le bon nombre pour détruire les astéroïdes avant qu'ils touchent ta base.",
   ...GAME_META.asteroids,
   component: Asteroids,
 };

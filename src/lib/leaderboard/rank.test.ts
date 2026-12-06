@@ -24,21 +24,21 @@ function row(
 describe("rankScores", () => {
   it("orders a game by points then earlier update, ties share a rank", () => {
     const rows = [
-      row("a", "survival", 100, "05"),
-      row("b", "survival", 300, "09"),
-      row("c", "survival", 100, "01"),
+      row("a", "asteroids", 100, "05"),
+      row("b", "asteroids", 300, "09"),
+      row("c", "asteroids", 100, "01"),
       row("d", "quiz-chrono", 999, "01"),
     ];
-    const ranked = rankScores(rows, { gameId: "survival" });
+    const ranked = rankScores(rows, { gameId: "asteroids" });
     expect(ranked.map((e) => e.playerId)).toEqual(["b", "c", "a"]);
     expect(ranked.map((e) => e.rank)).toEqual([1, 2, 2]);
   });
 
   it("sums points per player across games for the global board", () => {
     const rows = [
-      row("a", "survival", 100, "01", "old"),
+      row("a", "asteroids", 100, "01", "old"),
       row("a", "quiz-chrono", 250, "09", "new"),
-      row("b", "survival", 300, "02"),
+      row("b", "asteroids", 300, "02"),
     ];
     const ranked = rankScores(rows);
     expect(ranked).toEqual([
@@ -53,12 +53,12 @@ describe("rankScores", () => {
 });
 
 describe("applyScoreChange", () => {
-  const base = [row("a", "survival", 100, "01")];
+  const base = [row("a", "asteroids", 100, "01")];
 
   it("inserts a new row", () => {
     const next = applyScoreChange(base, {
       eventType: "INSERT",
-      new: row("b", "survival", 5, "02"),
+      new: row("b", "asteroids", 5, "02"),
     });
     expect(next).toHaveLength(2);
   });
@@ -66,7 +66,7 @@ describe("applyScoreChange", () => {
   it("replaces a row with the same player and game on update", () => {
     const next = applyScoreChange(base, {
       eventType: "UPDATE",
-      new: row("a", "survival", 400, "03"),
+      new: row("a", "asteroids", 400, "03"),
     });
     expect(next).toHaveLength(1);
     expect(next[0].best_points).toBe(400);
@@ -75,13 +75,13 @@ describe("applyScoreChange", () => {
   it("removes the row on delete", () => {
     const next = applyScoreChange(base, {
       eventType: "DELETE",
-      old: { player_id: "a", game_id: "survival" },
+      old: { player_id: "a", game_id: "asteroids" },
     });
     expect(next).toEqual([]);
   });
 
   it("does not mutate its input", () => {
-    applyScoreChange(base, { eventType: "DELETE", old: { player_id: "a", game_id: "survival" } });
+    applyScoreChange(base, { eventType: "DELETE", old: { player_id: "a", game_id: "asteroids" } });
     expect(base).toHaveLength(1);
   });
 });

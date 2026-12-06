@@ -1,4 +1,4 @@
-# VCA2
+# Arcademy
 
 Plateforme de révision par mini-jeux : on dépose ses documents de cours ou un thème, une IA en tire des QCM, les élèves jouent et se classent en direct.
 
@@ -59,7 +59,7 @@ Il n'y a qu'un type de compte. Jouer reste possible sans compte ; les favoris, �
   5. Onglet « Bibliothèque » : matière et niveau (obligatoires pour qu'un cours soit visible dans `/bibliotheque`), description, autoriser ou non sa duplication, et une image de couverture facultative (PNG, JPEG ou WebP, 2 Mo au plus) avec l'aperçu de la carte ; sans image, la carte montre l'illustration de la matière. La visibilité elle-même se choisit dans l'encadré « Publication ».
   6. Dans `/bibliotheque`, « Dupliquer » copie un cours public dans ses cours, en brouillon privé, questions comprises.
   7. Un cours créé avant les comptes et jamais rattaché reste gérable par son lien `/admin/<jeton>`. Le rattachement à un compte n'existe plus.
-- Jouer, sans compte : ouvrir `/c/<code>` ou choisir un cours dans `/bibliotheque`, saisir un pseudo, choisir le niveau des questions (un curseur à deux poignées, de « Niv. a » à « Niv. b », de 0 à 10), puis un mini-jeu (`/c/<code>/jouer/<jeu>` : quiz chrono, survie, réponses qui tombent, astéroïdes ; ce dernier, où l'on tape un nombre, n'apparaît que si le cours a au moins 3 questions à réponse numérique). Un clic sur la carte d'un jeu affiche son classement, « Jouer » lance la partie ; le classement global et celui de chaque jeu se suivent en direct. Le pseudo est conservé dans le navigateur.
+- Jouer, sans compte : ouvrir `/c/<code>` ou choisir un cours dans `/bibliotheque`, saisir un pseudo, choisir le niveau des questions (un curseur à deux poignées, de « Niv. a » à « Niv. b », de 0 à 10), puis un mini-jeu (`/c/<code>/jouer/<jeu>` : quiz chrono, astéroïdes, mots fléchés ; astéroïdes, où l'on tape un nombre, n'apparaît que si le cours a au moins 3 questions à réponse numérique). Un clic sur la carte d'un jeu affiche son classement, « Jouer » lance la partie ; le classement global et celui de chaque jeu se suivent en direct. Le pseudo est conservé dans le navigateur.
 
 ## Configuration
 

@@ -1,8 +1,6 @@
 import type { GameDefinition } from "@/lib/game/contract";
 
 import { quizChrono } from "./quiz-chrono";
-import { survival } from "./survival";
-import { fallingAnswers } from "./falling-answers";
 import { asteroids } from "./asteroids";
 import { arrowWords } from "./arrow-words";
 
@@ -16,13 +14,7 @@ import { arrowWords } from "./arrow-words";
  * (`src/components/illustrations/game-illustration.tsx`), then add a `GameDefinition` entry to
  * this array. Nothing else needs to change.
  */
-export const GAMES: GameDefinition[] = [
-  quizChrono,
-  survival,
-  fallingAnswers,
-  asteroids,
-  arrowWords,
-];
+export const GAMES: GameDefinition[] = [quizChrono, asteroids, arrowWords];
 
 /** Finds a registered game by id, or `undefined` when unknown. */
 export function getGame(id: string): GameDefinition | undefined {

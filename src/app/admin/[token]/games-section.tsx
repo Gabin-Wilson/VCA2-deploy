@@ -111,7 +111,7 @@ function speedHint(speed: GameSpeed): string {
 
 /**
  * "Vitesse des jeux": one speed for the whole course, applied to every timed
- * game (Quiz chrono, Survie, Réponses qui tombent, Astéroïdes).
+ * game (Quiz chrono, Astéroïdes).
  */
 function SpeedForm({ access, gameSpeed }: { access: AdminAccess; gameSpeed: GameSpeed }) {
   const [state, action, pending] = useActionState(updateGameSpeedAction, INITIAL_SPEED_STATE);

@@ -27,7 +27,7 @@ export function SiteHeader({ width = "default" }: { width?: "default" | "wide" |
           className="flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
           <LogoMark />
-          <span className="font-display text-xl font-bold tracking-tight">VCA2</span>
+          <span className="font-display text-xl font-bold tracking-tight">Arcademy</span>
         </Link>
         <nav aria-label="Navigation principale" className="flex items-center gap-1 sm:gap-2">
           {/* The current-page highlight needs the URL, which streams in after prerendering. */}

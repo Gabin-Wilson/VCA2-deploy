@@ -7,7 +7,6 @@ import {
   QUESTIONS_PER_RUN,
   REVIEW_GAME_ID,
   type RunGameId,
-  SURVIVAL_LIVES,
 } from "@/lib/config/game";
 import { MISSING_FUNCTION_RETRY_MS } from "@/lib/config/play";
 import { rowToQuestion } from "@/lib/courses/mappers";
@@ -329,8 +328,8 @@ async function submitAnswerInSteps(input: AnswerRequest): Promise<AnswerResult> 
       p_is_correct: grade.correct,
       p_elapsed_ms: grade.elapsedMs,
       p_points: grade.points,
-      // Survival ends after its last life; the other games are capped by the run's question list.
-      p_max_wrong: run.game_id === "survival" ? SURVIVAL_LIVES : null,
+      // No game ends on lives: every run is capped by its question list.
+      p_max_wrong: null,
     }),
     lessonOf(question.course_id, question.lesson_id),
   ]);
@@ -400,9 +399,10 @@ export async function submitAnswer(input: AnswerRequest): Promise<AnswerResult> 
     // The scoring rules stay here: the database only picks the question's difficulty.
     p_points_by_level: rightAnswerPointsByDifficulty(elapsedMs),
     p_choice_games: [...CHOICE_RUN_GAMES],
-    // Survival ends after its last life; the other games are capped by the run's question list.
-    p_limited_game: "survival",
-    p_max_wrong: SURVIVAL_LIVES,
+    // No game ends on lives any more (Survie was removed), but the function still
+    // takes a limited game: name none, so every run is capped by its question list.
+    p_limited_game: "",
+    p_max_wrong: 0,
   });
   if (error) {
     // Database not migrated yet: answer the slower way rather than fail.

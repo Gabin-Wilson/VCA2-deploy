@@ -150,7 +150,9 @@ export function QuizChrono({ questions, submitAnswer, onFinish, timing }: GamePr
         </div>
       )}
 
-      <h2 className="text-xl font-bold leading-8 sm:text-2xl sm:leading-9">{question.prompt}</h2>
+      <h2 className="text-2xl font-bold leading-9 sm:text-3xl sm:leading-10 lg:text-4xl lg:leading-tight">
+        {question.prompt}
+      </h2>
 
       {/* Equal rows, buttons filling them: every answer box has the size of the tallest. */}
       <ul className="grid auto-rows-fr gap-3 sm:grid-cols-2">
@@ -160,7 +162,7 @@ export function QuizChrono({ questions, submitAnswer, onFinish, timing }: GamePr
               type="button"
               disabled={!answering}
               onClick={() => void choose(i)}
-              className={`flex h-full min-h-16 w-full items-center gap-3 rounded-md border-2 px-4 py-3 text-left text-lg font-bold leading-6 transition-[background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default ${answerClasses(i, answerState(i, answerPhase))}`}
+              className={`flex h-full min-h-20 w-full items-center gap-3 rounded-md border-2 px-4 py-3 text-left text-xl font-bold leading-7 sm:min-h-28 lg:min-h-36 lg:px-6 lg:text-2xl lg:leading-8 transition-[background-color,border-color,opacity] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default ${answerClasses(i, answerState(i, answerPhase))}`}
             >
               <AnswerContent index={i} state={answerState(i, answerPhase)}>
                 {choice}

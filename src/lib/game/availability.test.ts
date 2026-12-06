@@ -62,12 +62,10 @@ describe("availableGameIds", () => {
     expect(availableGameIds(NONE, [])).toEqual([]);
   });
 
-  it("hides disabled games and ignores unknown ids", () => {
-    expect(availableGameIds({ ...NONE, number: 3 }, ["survival", "unknown"])).toEqual([
-      "quiz-chrono",
-      "falling-answers",
-      "asteroids",
-    ]);
+  it("hides disabled games and ignores unknown or removed ids", () => {
+    expect(
+      availableGameIds({ ...NONE, number: 3 }, ["quiz-chrono", "survival", "unknown"]),
+    ).toEqual(["asteroids"]);
   });
 });
 
@@ -77,6 +75,6 @@ describe("compatibleQuestionCount", () => {
   });
 
   it("is zero for a course without questions", () => {
-    expect(compatibleQuestionCount("survival", NONE)).toBe(0);
+    expect(compatibleQuestionCount("asteroids", NONE)).toBe(0);
   });
 });

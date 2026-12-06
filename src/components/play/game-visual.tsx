@@ -17,16 +17,6 @@ const VISUALS: Record<RunGameId, GameVisual> = {
     tile: "bg-answer-a-key text-on-answer-key",
     paths: ["M10 2h4", "M12 14l3-3", "M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"],
   },
-  survival: {
-    tile: "bg-danger text-on-danger",
-    paths: [
-      "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
-    ],
-  },
-  "falling-answers": {
-    tile: "bg-answer-b-key text-on-answer-key",
-    paths: ["M12 3v14", "m19 10-7 7-7-7", "M5 21h14"],
-  },
   asteroids: {
     tile: "bg-accent text-on-accent",
     paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M9 9h.01", "M15 11h.01", "M11 15h.01"],

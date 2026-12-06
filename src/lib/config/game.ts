@@ -7,13 +7,7 @@ import { ANSWER_FORMATS, type AnswerFormat } from "./answers";
 import { DIFFICULTY_LEVELS } from "./generation";
 
 /** Identifiers of the available mini-games. */
-export const GAME_IDS = [
-  "quiz-chrono",
-  "survival",
-  "falling-answers",
-  "asteroids",
-  "arrow-words",
-] as const;
+export const GAME_IDS = ["quiz-chrono", "asteroids", "arrow-words"] as const;
 
 /** Identifier of a mini-game. */
 export type GameId = (typeof GAME_IDS)[number];
@@ -77,15 +71,6 @@ export const ANSWER_TIME_LIMIT_MS = 15000;
 /** Questions in one run of the fixed-length games. */
 export const QUESTIONS_PER_RUN = 10;
 
-/** Lives at the start of a survival run. */
-export const SURVIVAL_LIVES = 3;
-
-/** Time an answer takes to fall in "falling answers", in milliseconds. */
-export const FALLING_DURATION_MS = 8000;
-
-/** Delay between the start of two consecutive falling answers, in milliseconds. */
-export const FALLING_STAGGER_MS = 1500;
-
 /** Fewest compatible questions a choice game needs to be offered. */
 export const MIN_QUESTIONS_PER_GAME = 1;
 
@@ -106,6 +91,15 @@ export const ARROW_WORDS_MAX_SIZE = 12;
 
 /** Interval between two refreshes of the asteroid position, in milliseconds. */
 export const ASTEROID_TICK_MS = 50;
+
+/** Most asteroids falling at the same time in "Astéroïdes". */
+export const ASTEROID_MAX_ON_SCREEN = 3;
+
+/**
+ * Time between two asteroids entering the field, as a share of the fall time:
+ * at 0.4, a new one comes in while the previous is not yet halfway down.
+ */
+export const ASTEROID_SPAWN_SHARE = 0.4;
 
 /**
  * Speed of the timed games, set by the teacher for the whole course: the same
@@ -168,8 +162,6 @@ const CHOICE_GAME_META: GameMeta = {
 /** Requirements of each mini-game; the single source for `GameDefinition`. */
 export const GAME_META: Record<GameId, GameMeta> = {
   "quiz-chrono": CHOICE_GAME_META,
-  survival: CHOICE_GAME_META,
-  "falling-answers": CHOICE_GAME_META,
   asteroids: {
     answerFormats: ["number"],
     minQuestions: MIN_QUESTIONS_TYPED_GAME,

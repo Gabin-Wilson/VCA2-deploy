@@ -102,8 +102,8 @@ describe("courseTitleSchema", () => {
 
 describe("disabledGamesSchema", () => {
   it("accepts known game ids and removes duplicates", () => {
-    expect(disabledGamesSchema.parse(["survival", "survival", "quiz-chrono"])).toEqual([
-      "survival",
+    expect(disabledGamesSchema.parse(["asteroids", "asteroids", "quiz-chrono"])).toEqual([
+      "asteroids",
       "quiz-chrono",
     ]);
   });
@@ -117,6 +117,6 @@ describe("disabledGamesSchema", () => {
   });
 
   it("rejects a non-list", () => {
-    expect(disabledGamesSchema.safeParse("survival").success).toBe(false);
+    expect(disabledGamesSchema.safeParse("asteroids").success).toBe(false);
   });
 });
