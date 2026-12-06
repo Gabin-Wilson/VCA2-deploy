@@ -14,8 +14,8 @@ import { joinCourse } from "./actions";
 
 const STEPS = [
   {
-    title: "Le prof dépose son cours",
-    text: "PDF, Word, PowerPoint, images ou texte collé.",
+    title: "Le prof donne son cours",
+    text: "Un simple thème suffit, ou ses documents : PDF, Word, PowerPoint, images.",
     chip: "bg-answer-a-key text-on-answer-key",
   },
   {

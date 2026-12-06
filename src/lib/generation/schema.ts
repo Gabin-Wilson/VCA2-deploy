@@ -155,17 +155,19 @@ export interface ValidatedQuestions {
 /**
  * Keeps the usable questions of a model output: trims text, drops items with
  * empty or repeated choices, an out-of-range answer or difficulty, and
- * questions whose prompt repeats an earlier one.
+ * questions whose prompt repeats an earlier one or one the course already has.
  *
  * @param items - The `questions` array of the model output, unvalidated.
  * @param maxCount - Most questions to keep; extra valid ones count as rejected.
+ * @param reservedPrompts - Statements of the course's questions, never stored twice.
  */
 export function validateGeneratedQuestions(
   items: readonly unknown[],
   maxCount: number,
+  reservedPrompts: readonly string[] = [],
 ): ValidatedQuestions {
   const questions: GeneratedQuestion[] = [];
-  const seenPrompts = new Set<string>();
+  const seenPrompts = new Set(reservedPrompts.map(normalizeText));
   let rejected = 0;
   for (const item of items) {
     const result = storedQuestionSchema.safeParse(item);

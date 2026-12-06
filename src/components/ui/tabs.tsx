@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 /** One tab: its id, its label in the bar, and the panel it shows. */
 export interface TabItem {
@@ -16,6 +25,22 @@ export interface TabsProps {
   defaultId?: string;
   /** Accessible name of the tab list. */
   label: string;
+}
+
+/** What a panel's content can do with the {@link Tabs} around it. */
+export interface TabsControl {
+  /** Opens the tab with this id, moves focus to it and scrolls the bar into view. */
+  select: (id: string) => void;
+}
+
+const TabsContext = createContext<TabsControl | null>(null);
+
+/**
+ * Lets content inside a tab panel open another tab, for example a "see the
+ * result" button. Returns `null` outside {@link Tabs}, so callers can hide it.
+ */
+export function useTabs(): TabsControl | null {
+  return useContext(TabsContext);
 }
 
 /**
@@ -43,6 +68,18 @@ export function Tabs({ items, defaultId, label }: TabsProps) {
     }
   }, [active, items]);
 
+  // The caller is usually far down the previous panel: bring the bar to the top
+  // so the new panel starts on screen, and move focus with it.
+  const control: TabsControl = {
+    select(id) {
+      const index = items.findIndex((item) => item.id === id);
+      if (index === -1) return;
+      setActive(id);
+      listRef.current?.scrollIntoView({ block: "start" });
+      tabRefs.current[index]?.focus({ preventScroll: true });
+    },
+  };
+
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = items.length - 1;
     const target =
@@ -66,51 +103,53 @@ export function Tabs({ items, defaultId, label }: TabsProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div
-        ref={listRef}
-        role="tablist"
-        aria-label={label}
-        className="flex gap-1 overflow-x-auto border-b border-border"
-      >
-        {items.map((item, index) => {
-          const selected = item.id === active;
-          return (
-            <button
-              key={item.id}
-              ref={(node) => {
-                tabRefs.current[index] = node;
-              }}
-              type="button"
-              role="tab"
-              id={`${baseId}-tab-${item.id}`}
-              aria-selected={selected}
-              aria-controls={`${baseId}-panel-${item.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setActive(item.id)}
-              onKeyDown={(event) => onKeyDown(event, index)}
-              className={`-mb-px inline-flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
-                selected
-                  ? "border-primary text-primary-strong"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-      {items.map((item) => (
+    <TabsContext value={control}>
+      <div className="flex flex-col gap-6">
         <div
-          key={item.id}
-          role="tabpanel"
-          id={`${baseId}-panel-${item.id}`}
-          aria-labelledby={`${baseId}-tab-${item.id}`}
-          hidden={item.id !== active}
+          ref={listRef}
+          role="tablist"
+          aria-label={label}
+          className="flex gap-1 overflow-x-auto border-b border-border"
         >
-          {item.content}
+          {items.map((item, index) => {
+            const selected = item.id === active;
+            return (
+              <button
+                key={item.id}
+                ref={(node) => {
+                  tabRefs.current[index] = node;
+                }}
+                type="button"
+                role="tab"
+                id={`${baseId}-tab-${item.id}`}
+                aria-selected={selected}
+                aria-controls={`${baseId}-panel-${item.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setActive(item.id)}
+                onKeyDown={(event) => onKeyDown(event, index)}
+                className={`-mb-px inline-flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
+                  selected
+                    ? "border-primary text-primary-strong"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
-      ))}
-    </div>
+        {items.map((item) => (
+          <div
+            key={item.id}
+            role="tabpanel"
+            id={`${baseId}-panel-${item.id}`}
+            aria-labelledby={`${baseId}-tab-${item.id}`}
+            hidden={item.id !== active}
+          >
+            {item.content}
+          </div>
+        ))}
+      </div>
+    </TabsContext>
   );
 }

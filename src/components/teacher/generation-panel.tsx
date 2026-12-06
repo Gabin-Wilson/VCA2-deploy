@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DifficultyPicker } from "@/components/ui/difficulty-picker";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { useTabs } from "@/components/ui/tabs";
 import {
   ANSWER_FORMAT_TARGET_LABELS,
   ANSWER_FORMAT_TARGETS,
@@ -20,6 +21,7 @@ import {
   MAX_PASTED_TEXT_CHARS,
   DIFFICULTY_LEVELS,
   MAX_QUESTIONS_PER_GENERATION,
+  MAX_TOPIC_CHARS,
 } from "@/lib/config/generation";
 import type { Difficulty } from "@/lib/config/game";
 import { DOCUMENTS_BUCKET } from "@/lib/config/storage";
@@ -44,13 +46,19 @@ export interface GenerationPanelProps {
   initialDocuments: DocumentSummary[];
   /** Whether the course is published: generated questions are then live for students at once. */
   courseStatus: CourseRow["status"];
+  /** Starting value of the topic field: the course title, subject and level. */
+  defaultTopic: string;
+  /** Id of the tab listing the questions, when the panel sits in {@link Tabs}: a link to it follows a generation. */
+  questionsTabId?: string;
+  /** Id of the tab listing the lesson sheets, linked when a generation added some. */
+  lessonsTabId?: string;
 }
 
 type Status =
   | { kind: "idle" }
   | { kind: "uploading" }
   | { kind: "generating" }
-  | { kind: "success"; message: string }
+  | { kind: "success"; message: string; questions: number; lessons: number }
   | { kind: "error"; message: string };
 
 const BYTES_PER_KILOBYTE = 1024;
@@ -68,11 +76,20 @@ function formatSize(bytes: number): string {
  * upload URLs created by the server; every database write goes through the
  * admin API routes.
  */
-export function GenerationPanel({ access, initialDocuments, courseStatus }: GenerationPanelProps) {
+export function GenerationPanel({
+  access,
+  initialDocuments,
+  courseStatus,
+  defaultTopic,
+  questionsTabId,
+  lessonsTabId,
+}: GenerationPanelProps) {
   const router = useRouter();
+  const tabs = useTabs();
   const fieldId = useId();
   const [documents, setDocuments] = useState<DocumentSummary[]>(initialDocuments);
   const [pastedText, setPastedText] = useState("");
+  const [topic, setTopic] = useState(defaultTopic.slice(0, MAX_TOPIC_CHARS));
   const [count, setCount] = useState(DEFAULT_QUESTIONS_PER_GENERATION);
   const [answerFormatTarget, setAnswerFormatTarget] = useState<AnswerFormatTarget>(
     DEFAULT_ANSWER_FORMAT_TARGET,
@@ -164,6 +181,7 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
         answerFormatTarget,
         difficulties,
         ...(text ? { pastedText: text } : {}),
+        ...(topic.trim() ? { topic: topic.trim() } : {}),
       });
       // Questions have no draft flag: they are live as soon as the course is published.
       const added = `${result.inserted} question${result.inserted > 1 ? "s" : ""} ajoutée${result.inserted > 1 ? "s" : ""}.`;
@@ -178,27 +196,50 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
         );
       }
       if (result.overviewSaved) parts.push("Synthèse du cours rédigée.");
-      if (result.rejected > 0) parts.push(`${result.rejected} écartée(s) car invalides.`);
+      if (result.rejected > 0)
+        parts.push(`${result.rejected} écartée(s) car invalides ou en double.`);
       if (result.truncated.length > 0) {
         parts.push(`Texte tronqué pour : ${result.truncated.join(", ")}.`);
       }
-      setStatus({ kind: "success", message: parts.join(" ") });
+      setStatus({
+        kind: "success",
+        message: parts.join(" "),
+        questions: result.inserted,
+        lessons: result.lessonsInserted,
+      });
       router.refresh();
     } catch (error) {
       setStatus({ kind: "error", message: (error as Error).message });
     }
   }
 
-  const canGenerate = !busy && (documents.length > 0 || pastedText.trim().length > 0);
+  // A topic alone is enough: the model then writes from established knowledge (ADR 0017).
+  const canGenerate =
+    !busy && (documents.length > 0 || pastedText.trim().length > 0 || topic.trim().length > 0);
   const roomLeft = documents.length < MAX_DOCUMENTS_PER_COURSE;
 
   return (
     <Card className="flex flex-col gap-6">
       <h2 className="font-display text-xl font-semibold">Générer des questions avec l&apos;IA</h2>
 
+      <Field
+        label="Thème du cours"
+        htmlFor={`${fieldId}-topic`}
+        hint="Matière, thème et niveau. Il suffit seul : sans document, l'IA rédige les questions d'après le programme. Avec des documents, il oriente les questions."
+      >
+        <Input
+          id={`${fieldId}-topic`}
+          value={topic}
+          onChange={(event) => setTopic(event.target.value)}
+          maxLength={MAX_TOPIC_CHARS}
+          disabled={busy}
+          placeholder="Ex. La photosynthèse, SVT, 5e"
+        />
+      </Field>
+
       <div className="flex flex-col gap-3">
         <Field
-          label={`Documents du cours (${documents.length}/${MAX_DOCUMENTS_PER_COURSE})`}
+          label={`Documents du cours (facultatif, ${documents.length}/${MAX_DOCUMENTS_PER_COURSE})`}
           htmlFor={`${fieldId}-files`}
           hint={`PDF, Word, PowerPoint, texte, Markdown ou image, jusqu'à ${formatSize(MAX_DOCUMENT_SIZE_BYTES)} par fichier.`}
         >
@@ -323,9 +364,21 @@ export function GenerationPanel({ access, initialDocuments, courseStatus }: Gene
           </p>
         )}
         {status.kind === "success" && (
-          <p className="text-sm text-success" role="status">
-            {status.message}
-          </p>
+          <div className="flex flex-col gap-3" role="status">
+            <p className="text-sm text-success">{status.message}</p>
+            {tabs && (status.questions > 0 || status.lessons > 0) && (
+              <div className="flex flex-wrap gap-3">
+                {questionsTabId && status.questions > 0 && (
+                  <Button onClick={() => tabs.select(questionsTabId)}>Voir les questions</Button>
+                )}
+                {lessonsTabId && status.lessons > 0 && (
+                  <Button variant="secondary" onClick={() => tabs.select(lessonsTabId)}>
+                    Voir les notions
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         )}
         {status.kind === "error" && (
           <p className="text-sm text-danger" role="alert">

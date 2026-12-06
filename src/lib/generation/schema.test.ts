@@ -60,6 +60,12 @@ describe("validateGeneratedQuestions", () => {
     ]);
   });
 
+  it("drops a question the course already has, whatever its case or accents", () => {
+    const result = validateGeneratedQuestions([valid], 10, ["QUELLE est la formule de l'eau ?"]);
+    expect(result.questions).toEqual([]);
+    expect(result.rejected).toBe(1);
+  });
+
   it("keeps the lesson key and the choice explanations when well formed", () => {
     const [question] = validateGeneratedQuestions([modelQuestion], 10).questions;
     expect(question.lessonKey).toBe("N1");

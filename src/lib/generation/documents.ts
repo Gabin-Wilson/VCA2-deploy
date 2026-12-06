@@ -9,12 +9,13 @@ import {
   MAX_DOCUMENTS_PER_COURSE,
   MAX_EXTRACTED_TEXT_CHARS,
   MAX_PASTED_TEXT_CHARS,
+  MAX_TOPIC_CHARS,
   OFFICE_DECOMPRESSION_LIMITS,
 } from "@/lib/config/generation";
 
 import { resolveDocumentType } from "./document-types";
 import { GenerationError } from "./errors";
-import { DOCUMENT_CLOSE_TAG, DOCUMENT_OPEN_TAG } from "./prompt";
+import { DOCUMENT_CLOSE_TAG, DOCUMENT_OPEN_TAG, TOPIC_TAG } from "./prompt";
 
 /** A course document, already downloaded. */
 export interface SourceDocument {
@@ -28,6 +29,8 @@ export interface ModelInputSource {
   documents: readonly SourceDocument[];
   /** Text pasted by the teacher, optional. */
   pastedText?: string;
+  /** Topic of the course given by the teacher (subject, theme, level), optional. */
+  topic?: string;
 }
 
 /** One content block of the user message sent to the Claude API. */
@@ -55,6 +58,8 @@ export interface PreparedModelInput {
   parts: ModelInputPart[];
   /** Names of the sources whose text was cut at `MAX_EXTRACTED_TEXT_CHARS`. */
   truncated: string[];
+  /** Whether the model gets course material (documents or pasted text), not only a topic. */
+  hasMaterial: boolean;
 }
 
 /** Name given to the pasted text in the model input. */
@@ -81,6 +86,16 @@ export const extractOfficeText: OfficeTextExtractor = async (data, kind) => {
 /** Removes characters that could break the `nom="…"` attribute or the tag. */
 function cleanLabel(name: string): string {
   return name.replace(/["<>\r\n]/g, " ").trim() || "document";
+}
+
+/**
+ * Wraps the course topic in its tag, so the model reads it as data, not as an
+ * instruction: on one line, without any closing tag of its own.
+ */
+export function wrapTopic(topic: string): string {
+  // One line, and no closing tag inside: the topic cannot leave its tag.
+  const safe = topic.replace(/\s+/g, " ").replace(new RegExp(`</${TOPIC_TAG}`, "gi"), "");
+  return `<${TOPIC_TAG}>${safe}</${TOPIC_TAG}>`;
 }
 
 /**
@@ -120,10 +135,16 @@ export async function prepareModelInput(
 ): Promise<PreparedModelInput> {
   const { documents } = source;
   const pastedText = source.pastedText?.trim() ?? "";
+  const topic = source.topic?.trim() ?? "";
 
   if (documents.length > MAX_DOCUMENTS_PER_COURSE) {
     throw new GenerationError(
       `Un cours accepte au plus ${MAX_DOCUMENTS_PER_COURSE} documents. Supprimer des documents puis réessayer.`,
+    );
+  }
+  if (topic.length > MAX_TOPIC_CHARS) {
+    throw new GenerationError(
+      `Le thème dépasse ${MAX_TOPIC_CHARS} caractères. Le raccourcir puis réessayer.`,
     );
   }
   if (pastedText.length > MAX_PASTED_TEXT_CHARS) {
@@ -199,11 +220,14 @@ export async function prepareModelInput(
   }
 
   if (pastedText) addText(PASTED_TEXT_NAME, pastedText);
+  const hasMaterial = parts.length > 0;
+  // The topic goes first: it frames the documents, or stands alone without them.
+  if (topic) parts.unshift({ type: "text", text: wrapTopic(topic) });
 
   if (parts.length === 0) {
     throw new GenerationError(
-      "Aucun contenu à exploiter : déposer au moins un document ou coller du texte.",
+      "Rien à exploiter : donner le thème du cours, déposer un document ou coller du texte.",
     );
   }
-  return { parts, truncated };
+  return { parts, truncated, hasMaterial };
 }
