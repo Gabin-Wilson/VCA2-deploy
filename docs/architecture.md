@@ -50,7 +50,7 @@ flowchart LR
 - `accounts` : compte (e-mail unique sans tenir compte de la casse, nom affiché, empreinte scrypt du mot de passe, `can_create_courses` : droit de créer et dupliquer des cours, vrai après saisie du code d'accès, ADR 0019).
 - `course_favorites` : favoris d'un compte, clé `(account_id, course_id)`, suppression en cascade avec le compte ou le cours ; lisible par la clé secrète seulement. Les actions identifient un favori par le code de partage, jamais par l'identifiant du cours.
 - `sessions` : session d'un compte, empreinte du jeton du cookie, date d'expiration.
-- `courses` : titre, code de partage public, empreinte du jeton d'administration secret, état (`draft` ou `published`), `generation_count` (générations IA consommées), `owner_id` (compte propriétaire, vide pour un cours géré par son lien), `visibility` (`private` ou `public`), `subject`, `level`, `description`, `allow_remix`, `forked_from` (cours d'origine d'une copie), `disabled_games` (identifiants des jeux que le professeur masque), `game_speed` (vitesse des jeux chronométrés : `fast`, `normal`, `slow` ou `none`, voir ADR 0015).
+- `courses` : titre, code de partage public, empreinte du jeton d'administration secret, état (`draft` ou `published`), `generation_count` (générations IA consommées), `owner_id` (compte propriétaire, vide pour un cours géré par son lien), `visibility` (`private` ou `public`), `subject`, `level`, `description`, `allow_remix`, `forked_from` (cours d'origine d'une copie), `disabled_games` (identifiants des jeux que le professeur masque), `game_speed` (vitesse des jeux chronométrés : `fast`, `normal`, `slow` ou `none`, voir ADR 0015), `cover_path` (image de couverture dans le bucket public `course-covers`, `<id du cours>/<uuid>.<ext>`, vide pour l'illustration de la matière ; non copiée par `fork_course`).
 - `documents` : fichier déposé (chemin dans le bucket privé `documents`), rattaché à un cours.
 - `courses.overview` : synthèse du cours entier, rédigée par la première génération puis modifiable par le professeur.
 - `lessons` : notion (fiche de cours) d'un cours : titre, résumé, points clés, exemple, piège fréquent, position.
@@ -83,7 +83,8 @@ flowchart LR
 
 1. Le propriétaire passe son cours en public avec une matière et un niveau ; le cours est listé dès qu'il est publié.
 2. `/bibliotheque` lit les filtres de l'URL, puis appelle `list_public_courses` côté serveur (aucune empreinte de jeton ni e-mail renvoyé).
-3. « Dupliquer » appelle `fork_course` pour le compte connecté : nouveau cours privé en brouillon, questions copiées, aucune génération consommée. Le professeur arrive sur la page de la copie.
+3. Image de couverture : le propriétaire la choisit dans l'onglet « Bibliothèque ». `/api/admin/cover` (`POST`) donne une URL d'envoi signée dans le dossier du cours, le navigateur envoie le fichier directement au Storage, puis `PUT` vérifie le chemin et la taille et enregistre `cover_path` (l'ancienne image est supprimée) ; `DELETE` la retire. Le bucket est public : les cartes lisent l'image par son URL publique (`CourseCover`), sans signature.
+4. « Dupliquer » appelle `fork_course` pour le compte connecté : nouveau cours privé en brouillon, questions copiées, aucune génération consommée. Le professeur arrive sur la page de la copie.
 
 ### Favoris
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { FavoriteButton } from "@/components/favorites/favorite-button";
-import { SubjectIllustration } from "@/components/illustrations/subject-illustration";
+import { CourseCover } from "@/components/illustrations/course-cover";
 import { Page, PageHeader } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -139,7 +139,7 @@ async function TeacherHome({ searchParams }: Pick<PageProps<"/mes-cours">, "sear
                   key={course.id}
                   className="relative flex flex-col gap-3 rounded-md border border-border bg-card p-5"
                 >
-                  <SubjectIllustration subject={course.subject} className="w-full" />
+                  <CourseCover coverPath={course.coverPath} subject={course.subject} />
                   <Link
                     href={`/c/${course.shareCode}`}
                     className="pr-12 font-display text-xl font-semibold after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -169,7 +169,7 @@ function CourseRowCard({ course }: { course: OwnedCourse }) {
       href={ownedCoursePath(course.id)}
       className="flex w-full flex-col gap-3 rounded-md border border-border bg-card p-5 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <SubjectIllustration subject={course.subject} className="w-full" />
+      <CourseCover coverPath={course.cover_path} subject={course.subject} />
       <span className="font-display text-xl font-semibold">{course.title}</span>
       <span className="flex flex-wrap gap-2">
         <Badge tone={published ? "success" : "neutral"}>{published ? "Publié" : "Brouillon"}</Badge>

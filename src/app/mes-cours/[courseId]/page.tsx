@@ -12,6 +12,7 @@ import { LIBRARY_PATH } from "@/lib/config/library";
 import { findOwnedCourse } from "@/lib/courses/admin";
 import type { CourseRow } from "@/lib/supabase/types";
 
+import { CoverField } from "./cover-field";
 import { ListingForm } from "./listing-form";
 
 export const metadata: Metadata = {
@@ -80,6 +81,15 @@ function LibrarySection({ course }: { course: CourseRow }) {
           )}
         </p>
       ) : null}
+      <Card>
+        <CoverField
+          access={{ kind: "owner", courseId: course.id }}
+          title={course.title}
+          subject={course.subject}
+          level={course.level}
+          coverPath={course.cover_path ?? null}
+        />
+      </Card>
       <Card>
         <ListingForm
           courseId={course.id}

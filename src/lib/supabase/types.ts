@@ -80,6 +80,8 @@ export type Database = {
           disabled_games: string[];
           /** One of GAME_SPEEDS; absent until migration 20261207110000 is applied. */
           game_speed: string;
+          /** Path of the cover image in the course-covers bucket; null shows the subject illustration. */
+          cover_path: string | null;
         };
         Insert: {
           id?: string;
@@ -99,6 +101,7 @@ export type Database = {
           overview?: string;
           disabled_games?: string[];
           game_speed?: string;
+          cover_path?: string | null;
         };
         Update: {
           id?: string;
@@ -118,6 +121,7 @@ export type Database = {
           overview?: string;
           disabled_games?: string[];
           game_speed?: string;
+          cover_path?: string | null;
         };
         Relationships: [];
       };
@@ -442,6 +446,7 @@ export type Database = {
           remix_count: number;
           created_at: string;
           is_favorite: boolean;
+          cover_path: string | null;
         }[];
       };
       list_player_mistakes: {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { FavoriteButton } from "@/components/favorites/favorite-button";
-import { SubjectIllustration } from "@/components/illustrations/subject-illustration";
+import { CourseCover } from "@/components/illustrations/course-cover";
 import { Page } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -167,7 +167,7 @@ function CourseCard({
 }) {
   return (
     <Card className="flex w-full flex-col gap-3">
-      <SubjectIllustration subject={course.subject} className="w-full" />
+      <CourseCover coverPath={course.cover_path} subject={course.subject} />
       <div className="flex flex-wrap gap-2">
         <Badge>{subjectLabel(course.subject)}</Badge>
         <Badge>{levelLabel(course.level)}</Badge>

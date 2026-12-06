@@ -63,7 +63,10 @@ export async function listPublicCourses(
   if (error) throw new Error(`Library listing failed: ${error.message}`);
   if (!data) throw new Error("Library listing failed: no data returned");
   return {
-    courses: data.slice(0, LIBRARY_PAGE_SIZE),
+    // Before the covers migration the function returns no `cover_path`.
+    courses: data
+      .slice(0, LIBRARY_PAGE_SIZE)
+      .map((course) => ({ ...course, cover_path: course.cover_path ?? null })),
     hasMore: data.length > LIBRARY_PAGE_SIZE,
   };
 }

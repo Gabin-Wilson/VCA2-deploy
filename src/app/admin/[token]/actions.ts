@@ -399,7 +399,7 @@ export async function deleteCourseAction(
   try {
     course = await authorize(formData);
     if (!course) return { error: FORBIDDEN_ERROR };
-    await deleteCourseWithFiles(course.id);
+    await deleteCourseWithFiles(course.id, course.cover_path);
   } catch (error) {
     console.error("deleteCourseAction failed", error);
     return { error: GENERIC_ERROR };

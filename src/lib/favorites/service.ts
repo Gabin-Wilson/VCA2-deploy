@@ -1,8 +1,9 @@
 import "server-only";
 
 import { MAX_FAVORITES_LISTED } from "@/lib/config/library";
-import { isMissingTableError } from "@/lib/supabase/missing-schema";
+import { isMissingNamedColumnError, isMissingTableError } from "@/lib/supabase/missing-schema";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import type { CourseRow } from "@/lib/supabase/types";
 
 import { canFavorite } from "./rules";
 
@@ -13,6 +14,8 @@ export interface FavoriteCourse {
   shareCode: string;
   subject: string | null;
   level: string | null;
+  /** Cover image chosen by the owner, if any. */
+  coverPath: string | null;
 }
 
 /**
@@ -101,14 +104,22 @@ export async function listFavoriteCourses(accountId: string): Promise<FavoriteCo
   if (error) throw new Error(`Favorites listing failed: ${error.message}`);
   if (rows.length === 0) return [];
 
-  const { data: courses, error: coursesError } = await db
-    .from("courses")
-    .select("id, title, share_code, subject, level, status, owner_id")
-    .in(
-      "id",
-      rows.map((row) => row.course_id),
-    );
-  if (coursesError) throw new Error(`Favorites listing failed: ${coursesError.message}`);
+  const columns = "id, title, share_code, subject, level, status, owner_id";
+  const ids = rows.map((row) => row.course_id);
+  type Row = Pick<
+    CourseRow,
+    "id" | "title" | "share_code" | "subject" | "level" | "status" | "owner_id" | "cover_path"
+  >;
+  const query = (select: string) =>
+    db.from("courses").select(select).in("id", ids).returns<Row[]>();
+  let { data: courses, error: coursesError } = await query(`${columns}, cover_path`);
+  // The database predates the covers migration. Remove once 20261208110000 is applied everywhere.
+  if (isMissingNamedColumnError(coursesError, "cover_path")) {
+    ({ data: courses, error: coursesError } = await query(columns));
+    courses = courses?.map((course) => ({ ...course, cover_path: null })) ?? null;
+  }
+  if (coursesError || !courses)
+    throw new Error(`Favorites listing failed: ${coursesError?.message ?? "no data"}`);
 
   const byId = new Map(courses.map((course) => [course.id, course]));
   const favorites: FavoriteCourse[] = [];
@@ -121,6 +132,7 @@ export async function listFavoriteCourses(accountId: string): Promise<FavoriteCo
       shareCode: course.share_code,
       subject: course.subject,
       level: course.level,
+      coverPath: course.cover_path,
     });
     if (favorites.length >= MAX_FAVORITES_LISTED) break;
   }
