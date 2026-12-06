@@ -24,7 +24,7 @@ export interface ListingFormProps {
 
 /**
  * Library settings of a course: subject, level, description, duplication. Whether
- * the course is listed is chosen in the publication box ("Visible dans la bibliothèque").
+ * the course is listed is chosen in the publication box ("Rendre public").
  */
 export function ListingForm({ courseId, saved }: ListingFormProps) {
   const [state, action, pending] = useActionState(updateListingAction, INITIAL_STATE);

@@ -23,7 +23,7 @@ export interface PublishControlProps {
 }
 
 /**
- * Publication box: a "Visible dans la bibliothèque" checkbox (owned courses
+ * Publication box: a "Rendre public" checkbox (owned courses
  * only) and "Enregistrer", which publishes the course so students can join it
  * with its code and saves the library choice. A published course can go back
  * to draft. Saving needs at least one question.
@@ -46,19 +46,14 @@ export function PublishControl({
       <form key={visibility} action={action} className="flex flex-col gap-3">
         <AdminAccessFields access={access} />
         {canBePublic ? (
-          <label className="flex min-h-11 items-start gap-3">
+          <label className="flex min-h-11 items-center gap-3">
             <input
               type="checkbox"
               name="public"
               defaultChecked={visibility === "public"}
-              className="mt-1 size-5 shrink-0 accent-primary"
+              className="size-5 shrink-0 accent-primary"
             />
-            <span className="flex flex-col">
-              <span className="font-medium">Visible dans la bibliothèque</span>
-              <span className="text-sm text-muted-foreground">
-                Sinon, le cours reste privé : on le rejoint seulement avec son code.
-              </span>
-            </span>
+            <span className="font-medium">Rendre public</span>
           </label>
         ) : null}
         <Button type="submit" size="lg" disabled={pending || blocked}>
